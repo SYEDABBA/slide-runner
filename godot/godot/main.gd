@@ -5,7 +5,11 @@ extends Node3D
 const CHUNK_LEN := 40.0
 const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
-const NAMES := ["ZONE 1: CHERRY BLOSSOM CANAL", "ZONE 2: AUTUMN HARVEST FARM"]
+const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS"]
+const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple"]
+const STEER := [14.0, 18.0, 22.0]
+const RESP := [8.0, 10.0, 13.0]
+const DRAGK := [0.032, 0.035, 0.04]
 
 var state := 0 # 0 ready, 1 playing, 2 over
 var player: Node3D
@@ -89,6 +93,74 @@ var preset := 1
 var gfx := 0
 var speed_group_btns: Array = []
 var restart_btn: Button
+var cur_map := 0
+var map_arg := -1
+var wallet := 0
+var total_dist := 0.0
+var best_combo := 0
+var unlocked: Array = [0]
+var equipped := 0
+var best_map: Array = [0, 0, 0, 0]
+var tilt_on := false
+var pads_on := false
+var streak := 0
+var last_day := 0
+var shields := 0
+var claimed: Array = []
+var country := "IN"
+var combo := 0
+var combo_t := 0.0
+var dash_e := 0.5
+var jump_buf := 0.0
+var coyote := 0.0
+var slide_t := 0.0
+var slam := false
+var pad_dir := 0
+var gesture_cd := 0.0
+var streak_msg := ""
+var modals: Array = []
+var cur_modal: Control = null
+var menu_box: VBoxContainer
+var pause_row: HBoxContainer
+var play_btn: Button
+var maps_panel: Panel
+var skins_panel: Panel
+var streak_panel: Panel
+var board_panel: Panel
+var maps_box: VBoxContainer
+var skins_box: VBoxContainer
+var streak_box: VBoxContainer
+var board_box: VBoxContainer
+var hud_combo: Label
+var energy_bar: ProgressBar
+var boost_btn: Button
+var pad_l: Button
+var pad_r: Button
+var ui_open := ""
+var lb_map := 0
+var lb_tab := 0
+var lb_region := 0
+var ring_mat: StandardMaterial3D
+var stripe_mat: StandardMaterial3D
+var body_a: MeshInstance3D
+var head_a: MeshInstance3D
+var muzzle_a: MeshInstance3D
+var nose_a: MeshInstance3D
+var paws: Array = []
+var ear_nodes: Array = []
+var trail_col := Color(0.75, 0.92, 1.0)
+var gfx_btn: Button
+var PLAYER_NAMES := ["Kenji", "Aiko", "Rahul", "Priya", "Lucas", "Sofia", "Mia", "Jonas", "Arjun", "Hana", "Noah", "Camila", "Yuki", "Ravi", "Emma", "Leo", "Sana", "Tomas", "Ananya", "Mateo", "Zoe", "Dev", "Ines", "Kai"]
+var PLAYER_CC := ["JP", "JP", "IN", "IN", "BR", "BR", "US", "DE", "IN", "JP", "US", "BR", "JP", "IN", "US", "DE", "IN", "DE", "IN", "BR", "US", "IN", "FR", "DE"]
+var REGIONS := ["ALL", "IN", "JP", "US", "BR", "DE", "FR"]
+var SKINS := [
+	{"n": "Classic Mole", "body": Color(0.22, 0.15, 0.12), "belly": Color(0.95, 0.7, 0.6), "nose": Color(1.0, 0.55, 0.65), "ear": Color(0.22, 0.15, 0.12), "ring": Color(0.1, 0.5, 1.0), "stripe": Color(1, 1, 1), "trail": Color(0.75, 0.92, 1.0), "ears": 0, "cost": 0, "how": "Free"},
+	{"n": "Sunny Fox", "body": Color(0.95, 0.5, 0.15), "belly": Color(1.0, 0.95, 0.85), "nose": Color(0.1, 0.08, 0.08), "ear": Color(0.95, 0.5, 0.15), "ring": Color(1.0, 0.8, 0.1), "stripe": Color(1.0, 0.4, 0.1), "trail": Color(1.0, 0.7, 0.2), "ears": 1, "cost": 150, "how": "150 coins"},
+	{"n": "Panda Pal", "body": Color(0.95, 0.95, 0.95), "belly": Color(1, 1, 1), "nose": Color(0.1, 0.1, 0.1), "ear": Color(0.08, 0.08, 0.08), "ring": Color(0.2, 0.85, 0.55), "stripe": Color(1, 1, 1), "trail": Color(0.5, 1.0, 0.6), "ears": 2, "cost": 300, "how": "300 coins"},
+	{"n": "Berry Bunny", "body": Color(1.0, 0.78, 0.85), "belly": Color(1.0, 0.95, 0.97), "nose": Color(1.0, 0.4, 0.55), "ear": Color(1.0, 0.78, 0.85), "ring": Color(0.7, 0.35, 0.95), "stripe": Color(1.0, 0.8, 0.95), "trail": Color(1.0, 0.55, 0.8), "ears": 3, "cost": 600, "how": "600 coins or combo x10"},
+	{"n": "Galaxy Cat", "body": Color(0.2, 0.15, 0.4), "belly": Color(0.5, 0.4, 0.8), "nose": Color(0.4, 1.0, 0.9), "ear": Color(0.2, 0.15, 0.4), "ring": Color(0.1, 0.9, 1.0), "stripe": Color(0.8, 0.4, 1.0), "trail": Color(0.6, 0.4, 1.0), "ears": 4, "cost": 900, "how": "900 coins or 5000 m total"},
+	{"n": "Golden Legend", "body": Color(1.0, 0.8, 0.2), "belly": Color(1.0, 0.95, 0.7), "nose": Color(0.9, 0.3, 0.2), "ear": Color(1.0, 0.8, 0.2), "ring": Color(1.0, 0.75, 0.1), "stripe": Color(1.0, 1.0, 0.6), "trail": Color(1.0, 0.9, 0.3), "ears": 5, "cost": 1500, "how": "1500 coins or 7-day streak"},
+]
 const PM := [0.72, 1.0, 1.4]
 const MAXS := [55.0, 75.0, 100.0]
 const LAUNCH := [12.5, 15.0, 19.0]
@@ -125,8 +197,8 @@ func is_tunnel(idx: int) -> bool:
 	return idx >= 3 and idx % 6 == 4
 
 
-func zone_of(idx: int) -> int:
-	return (maxi(idx, 0) / ZONE_CHUNKS) % 2
+func zone_of(_idx: int) -> int:
+	return cur_map
 
 
 const TR := 7.0
@@ -150,6 +222,10 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--shot="):
 			shot_path = a.substr(7)
+		if a.begins_with("--map="):
+			map_arg = int(a.substr(6))
+		if a.begins_with("--ui="):
+			ui_open = a.substr(5)
 		if a == "--god":
 			god = true
 		if a.begins_with("--startidx="):
@@ -158,6 +234,8 @@ func _ready() -> void:
 			shot_at = float(a.substr(9))
 	load_best()
 	load_settings()
+	if map_arg >= 0:
+		cur_map = clampi(map_arg, 0, 3)
 	build_world()
 	build_player()
 	build_ui()
@@ -194,6 +272,29 @@ func load_settings() -> void:
 		sfx_mute = bool(cf.get_value("a", "sfx_mute", false))
 		preset = clampi(int(cf.get_value("g", "preset", 1)), 0, 2)
 		gfx = clampi(int(cf.get_value("g", "gfx", 0)), 0, 2)
+		tilt_on = bool(cf.get_value("g", "tilt", false))
+		pads_on = bool(cf.get_value("g", "pads", false))
+		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 3)
+		wallet = int(cf.get_value("p", "wallet", 0))
+		total_dist = float(cf.get_value("p", "total_dist", 0.0))
+		best_combo = int(cf.get_value("p", "best_combo", 0))
+		unlocked = cf.get_value("p", "unlocked", [0])
+		equipped = int(cf.get_value("p", "equipped", 0))
+		best_map = cf.get_value("p", "best_map", [0, 0, 0, 0])
+		streak = int(cf.get_value("p", "streak", 0))
+		last_day = int(cf.get_value("p", "last_day", 0))
+		shields = int(cf.get_value("p", "shields", 0))
+		claimed = cf.get_value("p", "claimed", [])
+		country = str(cf.get_value("p", "country", ""))
+	if country == "":
+		var loc := OS.get_locale()
+		country = loc.get_slice("_", 1).to_upper() if loc.contains("_") else "IN"
+		if country.length() != 2:
+			country = "IN"
+	if not unlocked.has(0):
+		unlocked.append(0)
+	for b in best_map:
+		best = maxi(best, int(b))
 
 
 func save_settings() -> void:
@@ -204,6 +305,20 @@ func save_settings() -> void:
 	cf.set_value("a", "sfx_mute", sfx_mute)
 	cf.set_value("g", "preset", preset)
 	cf.set_value("g", "gfx", gfx)
+	cf.set_value("g", "tilt", tilt_on)
+	cf.set_value("g", "pads", pads_on)
+	cf.set_value("p", "map", cur_map)
+	cf.set_value("p", "wallet", wallet)
+	cf.set_value("p", "total_dist", total_dist)
+	cf.set_value("p", "best_combo", best_combo)
+	cf.set_value("p", "unlocked", unlocked)
+	cf.set_value("p", "equipped", equipped)
+	cf.set_value("p", "best_map", best_map)
+	cf.set_value("p", "streak", streak)
+	cf.set_value("p", "last_day", last_day)
+	cf.set_value("p", "shields", shields)
+	cf.set_value("p", "claimed", claimed)
+	cf.set_value("p", "country", country)
 	cf.save("user://settings.cfg")
 
 
@@ -219,8 +334,8 @@ func apply_settings() -> void:
 		sun.directional_shadow_max_distance = 70.0
 	if petals:
 		petals.amount = PETAL_N[gfx]
-	if speed_btn:
-		speed_btn.text = "Speed: " + PRESET_NAMES[preset]
+	if gfx_btn:
+		gfx_btn.text = "Graphics: " + GFX_NAMES[gfx]
 
 
 func save_best() -> void:
@@ -328,6 +443,12 @@ void fragment() {
 func water_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = water_shader
+	if cur_map == 2:
+		m.set_shader_parameter("c1", Color(0.05, 0.68, 0.82))
+		m.set_shader_parameter("c2", Color(0.35, 0.98, 0.78))
+	elif cur_map == 3:
+		m.set_shader_parameter("c1", Color(0.22, 0.18, 0.75))
+		m.set_shader_parameter("c2", Color(0.2, 0.92, 0.85))
 	return m
 
 
@@ -356,7 +477,7 @@ func build_world() -> void:
 	cam.far = 500.0
 	cam.current = true
 	add_child(cam)
-	set_zone_look(0, 1.0)
+	set_zone_look(cur_map, 1.0)
 
 	petals = CPUParticles3D.new()
 	petals.amount = 50
@@ -382,23 +503,57 @@ func build_world() -> void:
 
 
 func set_zone_look(z: int, _t: float) -> void:
+	var pc := Color(1.0, 0.7, 0.8)
 	if z == 0:
 		sky_mat.sky_top_color = Color(0.25, 0.55, 0.95)
 		sky_mat.sky_horizon_color = Color(0.8, 0.92, 1.0)
 		sky_mat.ground_horizon_color = Color(0.8, 0.92, 1.0)
 		sky_mat.ground_bottom_color = Color(0.6, 0.8, 0.95)
 		env.fog_light_color = Color(0.8, 0.92, 1.0)
+		env.fog_density = 0.006
+		env.ambient_light_color = Color(0.85, 0.9, 1.0)
+		env.ambient_light_energy = 0.75
 		sun.light_color = Color(1.0, 0.97, 0.92)
-	else:
+		sun.light_energy = 1.0
+	elif z == 1:
 		sky_mat.sky_top_color = Color(0.9, 0.5, 0.25)
 		sky_mat.sky_horizon_color = Color(1.0, 0.82, 0.55)
 		sky_mat.ground_horizon_color = Color(1.0, 0.82, 0.55)
 		sky_mat.ground_bottom_color = Color(0.9, 0.7, 0.4)
 		env.fog_light_color = Color(1.0, 0.82, 0.55)
+		env.fog_density = 0.006
+		env.ambient_light_color = Color(1.0, 0.9, 0.8)
+		env.ambient_light_energy = 0.75
 		sun.light_color = Color(1.0, 0.85, 0.65)
+		sun.light_energy = 1.0
+		pc = Color(0.95, 0.5, 0.15)
+	elif z == 2:
+		sky_mat.sky_top_color = Color(0.3, 0.18, 0.5)
+		sky_mat.sky_horizon_color = Color(1.0, 0.55, 0.3)
+		sky_mat.ground_horizon_color = Color(1.0, 0.55, 0.3)
+		sky_mat.ground_bottom_color = Color(0.7, 0.35, 0.3)
+		env.fog_light_color = Color(1.0, 0.6, 0.4)
+		env.fog_density = 0.008
+		env.ambient_light_color = Color(0.95, 0.75, 0.7)
+		env.ambient_light_energy = 0.7
+		sun.light_color = Color(1.0, 0.65, 0.4)
+		sun.light_energy = 1.1
+		pc = Color(1.0, 0.75, 0.35)
+	else:
+		sky_mat.sky_top_color = Color(0.04, 0.08, 0.22)
+		sky_mat.sky_horizon_color = Color(0.3, 0.35, 0.65)
+		sky_mat.ground_horizon_color = Color(0.3, 0.35, 0.65)
+		sky_mat.ground_bottom_color = Color(0.1, 0.12, 0.3)
+		env.fog_light_color = Color(0.18, 0.22, 0.45)
+		env.fog_density = 0.012
+		env.ambient_light_color = Color(0.55, 0.6, 0.95)
+		env.ambient_light_energy = 0.85
+		sun.light_color = Color(0.65, 0.75, 1.0)
+		sun.light_energy = 0.7
+		pc = Color(0.6, 1.0, 0.85)
 	if petals:
 		var m := petals.material_override as StandardMaterial3D
-		m.albedo_color = Color(1.0, 0.7, 0.8) if z == 0 else Color(0.95, 0.5, 0.15)
+		m.albedo_color = pc
 
 
 func build_player() -> void:
@@ -413,7 +568,8 @@ func build_player() -> void:
 	t.rings = 20
 	t.ring_segments = 10
 	ring.mesh = t
-	ring.material_override = mat(Color(0.1, 0.5, 1.0), 0.25)
+	ring_mat = mat(Color(0.1, 0.5, 1.0), 0.25)
+	ring.material_override = ring_mat
 	ring.position = Vector3(0, 0.3, 0)
 	rig.add_child(ring)
 	var stripe := MeshInstance3D.new()
@@ -423,22 +579,22 @@ func build_player() -> void:
 	t2.rings = 20
 	t2.ring_segments = 6
 	stripe.mesh = t2
-	stripe.material_override = mat(Color(1, 1, 1))
+	stripe_mat = mat(Color(1, 1, 1))
+	stripe.material_override = stripe_mat
 	stripe.position = Vector3(0, 0.3, 0)
 	stripe.scale = Vector3(1, 0.5, 1)
 	rig.add_child(stripe)
 	var brown := Color(0.22, 0.15, 0.12)
-	add_sphere(rig, 0.55, Vector3(0, 0.62, 0.05), brown, Vector3(1.0, 0.9, 1.0))
-	add_sphere(rig, 0.4, Vector3(0, 1.2, -0.1), brown)
-	add_sphere(rig, 0.1, Vector3(0, 1.15, -0.5), Color(1.0, 0.55, 0.65))
+	body_a = add_sphere(rig, 0.55, Vector3(0, 0.62, 0.05), brown, Vector3(1.0, 0.9, 1.0))
+	head_a = add_sphere(rig, 0.4, Vector3(0, 1.2, -0.1), brown)
+	muzzle_a = add_sphere(rig, 0.2, Vector3(0, 1.1, -0.36), Color(0.95, 0.7, 0.6), Vector3(1.0, 0.8, 0.9))
+	nose_a = add_sphere(rig, 0.1, Vector3(0, 1.15, -0.54), Color(1.0, 0.55, 0.65))
 	add_sphere(rig, 0.07, Vector3(-0.15, 1.35, -0.34), Color(1, 1, 1))
 	add_sphere(rig, 0.07, Vector3(0.15, 1.35, -0.34), Color(1, 1, 1))
 	add_sphere(rig, 0.035, Vector3(-0.15, 1.35, -0.4), Color(0, 0, 0))
 	add_sphere(rig, 0.035, Vector3(0.15, 1.35, -0.4), Color(0, 0, 0))
-	add_sphere(rig, 0.12, Vector3(-0.3, 1.55, 0.0), brown)
-	add_sphere(rig, 0.12, Vector3(0.3, 1.55, 0.0), brown)
-	add_sphere(rig, 0.13, Vector3(-0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6))
-	add_sphere(rig, 0.13, Vector3(0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6))
+	paws.append(add_sphere(rig, 0.13, Vector3(-0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
+	paws.append(add_sphere(rig, 0.13, Vector3(0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
 
 	fx = CPUParticles3D.new()
 	fx.amount = 40
@@ -490,10 +646,58 @@ func build_player() -> void:
 	splash_fx.emitting = false
 	player.add_child(splash_fx)
 	splash_fx.position = Vector3(0, 0.3, 0)
+	apply_skin()
+
+
+func set_col(mi: MeshInstance3D, c: Color) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	m.albedo_color = c
+
+
+func apply_skin() -> void:
+	var sk: Dictionary = SKINS[equipped]
+	set_col(body_a, sk["body"])
+	set_col(head_a, sk["body"])
+	set_col(muzzle_a, sk["belly"])
+	set_col(nose_a, sk["nose"])
+	for p in paws:
+		set_col(p, sk["belly"])
+	ring_mat.albedo_color = sk["ring"]
+	ring_mat.emission = sk["ring"]
+	stripe_mat.albedo_color = sk["stripe"]
+	trail_col = sk["trail"]
+	var bmat := boost_fx.material_override as StandardMaterial3D
+	bmat.albedo_color = trail_col
+	bmat.emission = trail_col
+	for e in ear_nodes:
+		if is_instance_valid(e):
+			e.queue_free()
+	ear_nodes.clear()
+	var st: int = int(sk["ears"])
+	var ec: Color = sk["ear"]
+	for side in [-1.0, 1.0]:
+		var sx: float = float(side)
+		if st == 0:
+			ear_nodes.append(add_sphere(rig, 0.12, Vector3(sx * 0.3, 1.55, 0.0), ec))
+		elif st == 1 or st == 4:
+			var cone := add_cyl(rig, 0.15, 0.0, 0.42, Vector3(sx * 0.25, 1.65, 0.0), ec)
+			cone.rotation.z = -sx * 0.25
+			ear_nodes.append(cone)
+		elif st == 2:
+			ear_nodes.append(add_sphere(rig, 0.16, Vector3(sx * 0.34, 1.52, 0.0), ec))
+		elif st == 3:
+			ear_nodes.append(add_sphere(rig, 0.12, Vector3(sx * 0.15, 1.9, 0.0), ec, Vector3(0.8, 3.2, 0.7)))
+		else:
+			ear_nodes.append(add_sphere(rig, 0.11, Vector3(sx * 0.3, 1.52, 0.0), ec))
+	if st == 5:
+		var crown := add_cyl(rig, 0.3, 0.34, 0.16, Vector3(0, 1.62, -0.05), Color(1.0, 0.9, 0.2))
+		crown.material_override = mat(Color(1.0, 0.9, 0.2), 1.2)
+		ear_nodes.append(crown)
 
 
 func build_ui() -> void:
 	var layer := CanvasLayer.new()
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	hud_dist = make_label(layer, 40, Control.PRESET_TOP_LEFT)
 	hud_dist.position = Vector2(24, 14)
@@ -501,19 +705,31 @@ func build_ui() -> void:
 	hud_coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hud_coin.size = Vector2(300, 60)
 	hud_coin.position = Vector2(-324, 14)
-	hud_speed = make_label(layer, 30, Control.PRESET_BOTTOM_LEFT)
+	hud_speed = make_label(layer, 28, Control.PRESET_BOTTOM_LEFT)
 	hud_speed.position = Vector2(24, -64)
-	hud_banner = make_label(layer, 44, Control.PRESET_CENTER_TOP)
+	hud_banner = make_label(layer, 40, Control.PRESET_CENTER_TOP)
 	hud_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hud_banner.size = Vector2(1000, 70)
-	hud_banner.position = Vector2(-500, 110)
+	hud_banner.anchor_left = 0.0
+	hud_banner.anchor_right = 1.0
+	hud_banner.offset_left = 0.0
+	hud_banner.offset_right = 0.0
+	hud_banner.offset_top = 110.0
+	hud_banner.offset_bottom = 180.0
+	hud_combo = make_label(layer, 40, Control.PRESET_CENTER_TOP)
+	hud_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_combo.anchor_left = 0.0
+	hud_combo.anchor_right = 1.0
+	hud_combo.offset_left = 0.0
+	hud_combo.offset_right = 0.0
+	hud_combo.offset_top = 170.0
+	hud_combo.offset_bottom = 230.0
+	hud_combo.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 	pause_btn = Button.new()
 	pause_btn.text = "II"
 	pause_btn.add_theme_font_size_override("font_size", 34)
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.size = Vector2(80, 70)
 	pause_btn.position = Vector2(-104, 80)
-	pause_btn.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_btn.pressed.connect(toggle_pause)
 	layer.add_child(pause_btn)
 	restart_btn = Button.new()
@@ -526,44 +742,182 @@ func build_ui() -> void:
 		if state == 1:
 			start_game())
 	layer.add_child(restart_btn)
-	layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	menu_row = HBoxContainer.new()
-	menu_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	menu_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	menu_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	menu_row.position = Vector2(-400, -130)
-	menu_row.size = Vector2(800, 80)
-	menu_row.add_theme_constant_override("separation", 14)
-	layer.add_child(menu_row)
-	for z in range(2):
-		var b := Button.new()
-		b.text = "Zone %d" % (z + 1)
-		b.add_theme_font_size_override("font_size", 32)
-		b.custom_minimum_size = Vector2(170, 76)
-		b.pressed.connect(pick_zone.bind(z))
-		menu_row.add_child(b)
-	speed_btn = Button.new()
-	speed_btn.add_theme_font_size_override("font_size", 32)
-	speed_btn.custom_minimum_size = Vector2(230, 76)
-	speed_btn.pressed.connect(cycle_speed)
-	menu_row.add_child(speed_btn)
-	set_btn = Button.new()
-	set_btn.text = "Settings"
-	set_btn.add_theme_font_size_override("font_size", 32)
-	set_btn.custom_minimum_size = Vector2(190, 76)
-	set_btn.pressed.connect(open_settings)
-	menu_row.add_child(set_btn)
 	speed_bar = ProgressBar.new()
 	speed_bar.show_percentage = false
 	speed_bar.size = Vector2(260, 16)
 	speed_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	speed_bar.position = Vector2(24, -90)
 	layer.add_child(speed_bar)
-	build_settings(layer)
-	hud_msg = make_label(layer, 50, Control.PRESET_FULL_RECT)
+	energy_bar = ProgressBar.new()
+	energy_bar.show_percentage = false
+	energy_bar.max_value = 1.0
+	energy_bar.size = Vector2(260, 12)
+	energy_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	energy_bar.position = Vector2(24, -106)
+	energy_bar.modulate = Color(1.0, 0.85, 0.3)
+	layer.add_child(energy_bar)
+	boost_btn = Button.new()
+	boost_btn.text = "BOOST"
+	boost_btn.add_theme_font_size_override("font_size", 34)
+	boost_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	boost_btn.size = Vector2(190, 110)
+	boost_btn.position = Vector2(-214, -140)
+	boost_btn.button_down.connect(do_dash)
+	layer.add_child(boost_btn)
+	pad_l = Button.new()
+	pad_l.text = "<"
+	pad_r = Button.new()
+	pad_r.text = ">"
+	var pi := 0
+	for pb in [pad_l, pad_r]:
+		pb.add_theme_font_size_override("font_size", 50)
+		pb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		pb.size = Vector2(150, 150)
+		pb.position = Vector2(24 + float(pi) * 170, -280)
+		pb.modulate = Color(1, 1, 1, 0.6)
+		layer.add_child(pb)
+		pi += 1
+	pad_l.button_down.connect(func() -> void:
+		pad_dir = -1)
+	pad_l.button_up.connect(func() -> void:
+		if pad_dir == -1:
+			pad_dir = 0)
+	pad_r.button_down.connect(func() -> void:
+		pad_dir = 1)
+	pad_r.button_up.connect(func() -> void:
+		if pad_dir == 1:
+			pad_dir = 0)
+	hud_msg = make_label(layer, 46, Control.PRESET_FULL_RECT)
 	hud_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_msg.offset_bottom = -170.0
+	build_menu(layer)
+	build_settings(layer)
+	build_maps(layer)
+	build_skins(layer)
+	build_streak(layer)
+	build_board(layer)
+
+
+func menu_button(text: String, w: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 32)
+	b.custom_minimum_size = Vector2(w, 76)
+	b.pressed.connect(cb)
+	return b
+
+
+func build_menu(layer: Node) -> void:
+	menu_box = VBoxContainer.new()
+	menu_box.add_theme_constant_override("separation", 12)
+	layer.add_child(menu_box)
+	var r1 := HBoxContainer.new()
+	r1.alignment = BoxContainer.ALIGNMENT_CENTER
+	r1.add_theme_constant_override("separation", 14)
+	menu_box.add_child(r1)
+	var r2 := HBoxContainer.new()
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_theme_constant_override("separation", 14)
+	menu_box.add_child(r2)
+	play_btn = menu_button("PLAY", 400, start_game)
+	r1.add_child(play_btn)
+	r1.add_child(menu_button("Maps", 190, open_maps))
+	r1.add_child(menu_button("Skins", 190, open_skins))
+	r2.add_child(menu_button("Streak", 190, open_streak))
+	r2.add_child(menu_button("Ranking", 190, open_board))
+	r2.add_child(menu_button("Settings", 190, open_settings))
+	menu_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 30)
+	pause_row = HBoxContainer.new()
+	pause_row.add_theme_constant_override("separation", 14)
+	layer.add_child(pause_row)
+	pause_row.add_child(menu_button("Resume", 220, toggle_pause))
+	pause_row.add_child(menu_button("Settings", 220, open_settings))
+	pause_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
+
+
+func make_modal(layer: Node, title: String, w: float, h: float) -> Array:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(w, h)
+	p.visible = false
+	layer.add_child(p)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = 0.5
+	p.anchor_bottom = 0.5
+	p.offset_left = -w / 2.0
+	p.offset_right = w / 2.0
+	p.offset_top = -h / 2.0
+	p.offset_bottom = h / 2.0
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.07, 0.09, 0.16, 0.96)
+	psb.set_corner_radius_all(22)
+	psb.border_color = Color(0.4, 0.7, 1.0)
+	psb.set_border_width_all(3)
+	p.add_theme_stylebox_override("panel", psb)
+	var vb := VBoxContainer.new()
+	p.add_child(vb)
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+	vb.add_theme_constant_override("separation", 8)
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_size_override("font_size", 36)
+	vb.add_child(t)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	sc.add_child(content)
+	var cl := Button.new()
+	cl.text = "Close"
+	cl.add_theme_font_size_override("font_size", 32)
+	cl.custom_minimum_size = Vector2(0, 64)
+	cl.pressed.connect(close_modal)
+	vb.add_child(cl)
+	modals.append(p)
+	return [p, content]
+
+
+func open_modal(p: Control) -> void:
+	for m in modals:
+		m.visible = false
+	p.visible = true
+	cur_modal = p
+	refresh_hud()
+
+
+func close_modal() -> void:
+	if cur_modal:
+		cur_modal.visible = false
+	cur_modal = null
+	refresh_hud()
+
+
+func refresh_hud() -> void:
+	var play := state == 1
+	var free_ui := cur_modal == null
+	for c in [pause_btn, restart_btn, boost_btn, speed_bar, energy_bar, hud_combo, hud_banner]:
+		c.visible = play and free_ui
+	pad_l.visible = play and pads_on and free_ui
+	pad_r.visible = play and pads_on and free_ui
+	hud_dist.visible = (play or state == 2) and free_ui
+	hud_coin.visible = (play or state == 2) and free_ui
+	hud_speed.visible = play and free_ui
+	menu_box.visible = (state != 1) and free_ui and not paused
+	pause_row.visible = paused and free_ui
+	hud_msg.visible = free_ui
+	if play_btn:
+		play_btn.text = "PLAY: " + MAP_SHORT[cur_map]
+
+
+func clear_box(box: Control) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
 
 
 func make_toggle_row(parent: Node, text: String, on: bool, cb: Callable) -> void:
@@ -592,23 +946,9 @@ func make_slider_row(parent: Node, text: String, v: float, cb: Callable) -> void
 
 
 func build_settings(layer: Node) -> void:
-	settings_panel = Panel.new()
-	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	settings_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	settings_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	settings_panel.size = Vector2(640, 620)
-	settings_panel.position = Vector2(-320, -310)
-	settings_panel.visible = false
-	layer.add_child(settings_panel)
-	var vb := VBoxContainer.new()
-	vb.position = Vector2(30, 20)
-	vb.size = Vector2(580, 580)
-	vb.add_theme_constant_override("separation", 6)
-	settings_panel.add_child(vb)
-	var title := Label.new()
-	title.text = "SETTINGS"
-	title.add_theme_font_size_override("font_size", 40)
-	vb.add_child(title)
+	var r := make_modal(layer, "SETTINGS", 700, 660)
+	settings_panel = r[0]
+	var vb: VBoxContainer = r[1]
 	make_toggle_row(vb, "Music", music_on, func(v: bool) -> void:
 		music_on = v
 		apply_settings()
@@ -637,31 +977,27 @@ func build_settings(layer: Node) -> void:
 		sb.button_group = grp
 		sb.text = ["Low", "Mid", "High"][i]
 		sb.add_theme_font_size_override("font_size", 30)
-		sb.custom_minimum_size = Vector2(180, 62)
+		sb.custom_minimum_size = Vector2(170, 62)
 		sb.button_pressed = (i == preset)
 		sb.pressed.connect(set_preset.bind(i))
 		srow.add_child(sb)
 		speed_group_btns.append(sb)
-	var gb := Button.new()
-	gb.add_theme_font_size_override("font_size", 30)
-	gb.custom_minimum_size = Vector2(0, 62)
-	gb.text = "Graphics: " + GFX_NAMES[gfx]
-	gb.pressed.connect(func() -> void:
+	gfx_btn = Button.new()
+	gfx_btn.add_theme_font_size_override("font_size", 30)
+	gfx_btn.custom_minimum_size = Vector2(0, 62)
+	gfx_btn.text = "Graphics: " + GFX_NAMES[gfx]
+	gfx_btn.pressed.connect(func() -> void:
 		gfx = (gfx + 1) % 3
 		apply_settings()
+		save_settings())
+	vb.add_child(gfx_btn)
+	make_toggle_row(vb, "Tilt steering (gyro)", tilt_on, func(v: bool) -> void:
+		tilt_on = v
+		save_settings())
+	make_toggle_row(vb, "On-screen steer pads", pads_on, func(v: bool) -> void:
+		pads_on = v
 		save_settings()
-		gb.text = "Graphics: " + GFX_NAMES[gfx])
-	vb.add_child(gb)
-	var cl := Button.new()
-	cl.add_theme_font_size_override("font_size", 32)
-	cl.custom_minimum_size = Vector2(0, 66)
-	cl.text = "Close"
-	cl.pressed.connect(close_settings)
-	vb.add_child(cl)
-
-
-func cycle_speed() -> void:
-	set_preset((preset + 1) % 3)
+		refresh_hud())
 
 
 func set_preset(i: int) -> void:
@@ -673,11 +1009,395 @@ func set_preset(i: int) -> void:
 
 
 func open_settings() -> void:
-	settings_panel.visible = true
+	open_modal(settings_panel)
 
 
-func close_settings() -> void:
-	settings_panel.visible = false
+# ---- maps
+func build_maps(layer: Node) -> void:
+	var r := make_modal(layer, "SELECT MAP", 860, 660)
+	maps_panel = r[0]
+	maps_box = r[1]
+
+
+func map_colors(i: int) -> Array:
+	if i == 0:
+		return [Color(0.25, 0.55, 0.95), Color(0.8, 0.92, 1.0), Color(0.5, 0.82, 0.45), Color(0.15, 0.7, 0.95)]
+	if i == 1:
+		return [Color(0.9, 0.5, 0.25), Color(1.0, 0.82, 0.55), Color(0.9, 0.7, 0.25), Color(0.5, 0.33, 0.18)]
+	if i == 2:
+		return [Color(0.3, 0.18, 0.5), Color(1.0, 0.55, 0.3), Color(0.85, 0.4, 0.25), Color(0.1, 0.8, 0.85)]
+	return [Color(0.04, 0.08, 0.22), Color(0.3, 0.35, 0.65), Color(0.12, 0.3, 0.28), Color(0.3, 0.25, 0.85)]
+
+
+func open_maps() -> void:
+	refresh_maps()
+	open_modal(maps_panel)
+
+
+func refresh_maps() -> void:
+	clear_box(maps_box)
+	var info := Label.new()
+	info.text = "Overall best: %d m" % best
+	info.add_theme_font_size_override("font_size", 26)
+	maps_box.add_child(info)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	maps_box.add_child(grid)
+	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river"]
+	for i in range(4):
+		var cols: Array = map_colors(i)
+		var card := VBoxContainer.new()
+		card.custom_minimum_size = Vector2(380, 0)
+		var g := Gradient.new()
+		g.colors = PackedColorArray([cols[0], cols[1], cols[2], cols[3]])
+		g.offsets = PackedFloat32Array([0.0, 0.5, 0.55, 1.0])
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_LINEAR
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill_from = Vector2(0, 0)
+		gt.fill_to = Vector2(0, 1)
+		gt.width = 128
+		gt.height = 64
+		var tr := TextureRect.new()
+		tr.texture = gt
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.custom_minimum_size = Vector2(380, 90)
+		card.add_child(tr)
+		var nm := Label.new()
+		nm.text = NAMES[i] if i < 2 else MAP_SHORT[i]
+		nm.add_theme_font_size_override("font_size", 24)
+		card.add_child(nm)
+		var ds := Label.new()
+		ds.text = "%s\nBest: %d m" % [descs[i], int(best_map[i])]
+		ds.add_theme_font_size_override("font_size", 20)
+		card.add_child(ds)
+		var pb := Button.new()
+		pb.text = "Selected" if i == cur_map else "Select"
+		pb.disabled = (i == cur_map)
+		pb.add_theme_font_size_override("font_size", 28)
+		pb.custom_minimum_size = Vector2(0, 56)
+		pb.pressed.connect(select_map.bind(i))
+		card.add_child(pb)
+		grid.add_child(card)
+
+
+func select_map(i: int) -> void:
+	cur_map = i
+	save_settings()
+	set_zone_look(cur_map, 1.0)
+	reset_game()
+	show_ready()
+	close_modal()
+
+
+# ---- skins
+func build_skins(layer: Node) -> void:
+	var r := make_modal(layer, "SKINS & BUNDLES", 860, 640)
+	skins_panel = r[0]
+	skins_box = r[1]
+
+
+func open_skins() -> void:
+	refresh_skins()
+	open_modal(skins_panel)
+
+
+func swatch(c: Color) -> ColorRect:
+	var cr := ColorRect.new()
+	cr.color = c
+	cr.custom_minimum_size = Vector2(36, 36)
+	return cr
+
+
+func milestone_ok(i: int) -> bool:
+	if i == 3:
+		return best_combo >= 10
+	if i == 4:
+		return total_dist >= 5000.0
+	if i == 5:
+		return streak >= 7
+	return false
+
+
+func check_milestones() -> String:
+	var out := ""
+	for i in range(SKINS.size()):
+		if not unlocked.has(i) and milestone_ok(i):
+			unlocked.append(i)
+			out += "Unlocked %s! " % SKINS[i]["n"]
+	return out
+
+
+func refresh_skins() -> void:
+	clear_box(skins_box)
+	var w := Label.new()
+	w.text = "Coins: %d     (3D preview: your character behind this panel)" % wallet
+	w.add_theme_font_size_override("font_size", 24)
+	skins_box.add_child(w)
+	for i in range(SKINS.size()):
+		var sk: Dictionary = SKINS[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(swatch(sk["body"]))
+		row.add_child(swatch(sk["ring"]))
+		row.add_child(swatch(sk["trail"]))
+		var nl := Label.new()
+		nl.text = "%s\n%s" % [sk["n"], sk["how"]]
+		nl.add_theme_font_size_override("font_size", 22)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(nl)
+		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 26)
+		b.custom_minimum_size = Vector2(190, 60)
+		if unlocked.has(i):
+			b.text = "Equipped" if i == equipped else "Equip"
+			b.disabled = (i == equipped)
+			b.pressed.connect(equip_skin.bind(i))
+		else:
+			b.text = "Buy %d" % int(sk["cost"])
+			b.disabled = wallet < int(sk["cost"])
+			b.pressed.connect(buy_skin.bind(i))
+		row.add_child(b)
+		skins_box.add_child(row)
+
+
+func equip_skin(i: int) -> void:
+	equipped = i
+	apply_skin()
+	save_settings()
+	refresh_skins()
+
+
+func buy_skin(i: int) -> void:
+	var c: int = int(SKINS[i]["cost"])
+	if wallet >= c and not unlocked.has(i):
+		wallet -= c
+		unlocked.append(i)
+		equipped = i
+		apply_skin()
+		save_settings()
+	refresh_skins()
+
+
+# ---- streak
+func build_streak(layer: Node) -> void:
+	var r := make_modal(layer, "DAILY STREAK", 760, 620)
+	streak_panel = r[0]
+	streak_box = r[1]
+
+
+func open_streak() -> void:
+	refresh_streak()
+	open_modal(streak_panel)
+
+
+func streak_tier() -> String:
+	if streak >= 7:
+		return "GOLD"
+	if streak >= 3:
+		return "SILVER"
+	return "BRONZE"
+
+
+func refresh_streak() -> void:
+	clear_box(streak_box)
+	var tier := streak_tier()
+	var tc := Color(0.8, 0.5, 0.25)
+	if tier == "SILVER":
+		tc = Color(0.8, 0.85, 0.9)
+	elif tier == "GOLD":
+		tc = Color(1.0, 0.85, 0.2)
+	var badge := PanelContainer.new()
+	var sbx := StyleBoxFlat.new()
+	sbx.bg_color = tc
+	sbx.set_corner_radius_all(24)
+	badge.add_theme_stylebox_override("panel", sbx)
+	badge.custom_minimum_size = Vector2(0, 110)
+	streak_box.add_child(badge)
+	var bl := Label.new()
+	bl.text = "%s STREAK: %d day%s" % [tier, streak, "" if streak == 1 else "s"]
+	bl.add_theme_font_size_override("font_size", 40)
+	bl.add_theme_color_override("font_color", Color(0.1, 0.1, 0.15))
+	bl.add_theme_constant_override("outline_size", 0)
+	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(bl)
+	var lines := "Play at least one run every day to grow your streak.\nShields: %d (a shield saves your streak if you miss one day).\nBest run combo: x%d   Total distance: %d m" % [shields, best_combo, int(total_dist)]
+	if streak_msg != "":
+		lines = streak_msg + "\n" + lines
+	var info := Label.new()
+	info.text = lines
+	info.add_theme_font_size_override("font_size", 24)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	streak_box.add_child(info)
+	var rt := Label.new()
+	rt.text = "MILESTONE REWARDS"
+	rt.add_theme_font_size_override("font_size", 28)
+	streak_box.add_child(rt)
+	var rewards := {3: "100 coins", 5: "200 coins + 1 shield", 7: "Golden Legend bundle + 1 shield", 10: "400 coins"}
+	for m in [3, 5, 7, 10]:
+		var l := Label.new()
+		var mark := "[x]" if claimed.has(m) else "[ ]"
+		l.text = "%s Day %d: %s" % [mark, m, rewards[m]]
+		l.add_theme_font_size_override("font_size", 26)
+		streak_box.add_child(l)
+
+
+func update_streak() -> void:
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	if last_day == today:
+		return
+	streak_msg = ""
+	if last_day == 0:
+		streak = 1
+	elif today - last_day == 1:
+		streak += 1
+	elif today - last_day == 2 and shields > 0:
+		shields -= 1
+		streak += 1
+		streak_msg = "A shield saved your streak!"
+	else:
+		if streak > 1:
+			streak_msg = "Streak reset. Start again today!"
+		streak = 1
+		claimed.clear()
+	last_day = today
+	for m in [3, 5, 7, 10]:
+		if streak >= m and not claimed.has(m):
+			claimed.append(m)
+			if m == 3:
+				wallet += 100
+			elif m == 5:
+				wallet += 200
+				shields += 1
+			elif m == 7:
+				shields += 1
+				if not unlocked.has(5):
+					unlocked.append(5)
+			else:
+				wallet += 400
+			streak_msg += "Streak reward day %d claimed! " % m
+	save_settings()
+
+
+# ---- ranking (mock data; replace lb_players / lb_countries with API calls later)
+func lb_players(map_i: int) -> Array:
+	var out: Array = []
+	var r := RandomNumberGenerator.new()
+	r.seed = 1000 + map_i * 77
+	for i in range(PLAYER_NAMES.size()):
+		var d := int(2500.0 + r.randf() * 7500.0)
+		out.append({"name": PLAYER_NAMES[i], "cc": PLAYER_CC[i], "dist": d, "skin": r.randi_range(0, 5), "streak": r.randi_range(1, 40), "you": false})
+	out.append({"name": "You", "cc": country, "dist": int(best_map[map_i]), "skin": equipped, "streak": streak, "you": true})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] > b["dist"])
+	return out
+
+
+func lb_countries(map_i: int) -> Array:
+	var agg: Dictionary = {}
+	for p in lb_players(map_i):
+		var cc: String = p["cc"]
+		if not agg.has(cc):
+			agg[cc] = {"cc": cc, "total": 0, "top": 0, "top_name": "", "n": 0}
+		var a: Dictionary = agg[cc]
+		a["total"] += int(p["dist"])
+		a["n"] += 1
+		if int(p["dist"]) > int(a["top"]):
+			a["top"] = int(p["dist"])
+			a["top_name"] = p["name"]
+	var out: Array = agg.values()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["total"] > b["total"])
+	return out
+
+
+func build_board(layer: Node) -> void:
+	var r := make_modal(layer, "RANKING (sample data)", 860, 640)
+	board_panel = r[0]
+	board_box = r[1]
+
+
+func open_board() -> void:
+	refresh_board()
+	open_modal(board_panel)
+
+
+func board_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 24)
+	b.custom_minimum_size = Vector2(0, 52)
+	b.pressed.connect(cb)
+	return b
+
+
+func refresh_board() -> void:
+	clear_box(board_box)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	board_box.add_child(bar)
+	bar.add_child(board_btn("View: " + ("Players" if lb_tab == 0 else "Countries"), func() -> void:
+		lb_tab = 1 - lb_tab
+		refresh_board()))
+	bar.add_child(board_btn("Map: " + MAP_SHORT[lb_map], func() -> void:
+		lb_map = (lb_map + 1) % 4
+		refresh_board()))
+	if lb_tab == 0:
+		bar.add_child(board_btn("Region: " + REGIONS[lb_region], func() -> void:
+			lb_region = (lb_region + 1) % REGIONS.size()
+			refresh_board()))
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 16)
+	board_box.add_child(grid)
+	var heads: Array = ["#", "Player", "Ctry", "Best m", "Badge"] if lb_tab == 0 else ["#", "Top player", "Ctry", "Total m", "Players"]
+	for h in heads:
+		grid.add_child(board_cell(str(h), Color(0.7, 0.85, 1.0)))
+	if lb_tab == 0:
+		var rank := 0
+		var shown := 0
+		for p in lb_players(lb_map):
+			rank += 1
+			var reg: String = REGIONS[lb_region]
+			if reg != "ALL" and p["cc"] != reg:
+				continue
+			if shown >= 10 and not p["you"]:
+				continue
+			shown += 1
+			var col := Color(1, 1, 1)
+			if p["you"]:
+				col = Color(1.0, 0.9, 0.3)
+			grid.add_child(board_cell(str(rank), col))
+			grid.add_child(board_cell(str(p["name"]), col))
+			grid.add_child(board_cell(str(p["cc"]), col))
+			grid.add_child(board_cell(str(p["dist"]), col))
+			grid.add_child(board_cell("%s S%d" % [str(SKINS[int(p["skin"])]["n"]).substr(0, 5), int(p["streak"])], col))
+	else:
+		var rank2 := 0
+		for c in lb_countries(lb_map):
+			rank2 += 1
+			var col2 := Color(1, 1, 1)
+			if c["cc"] == country:
+				col2 = Color(1.0, 0.9, 0.3)
+			grid.add_child(board_cell(str(rank2), col2))
+			grid.add_child(board_cell("%s (%d m)" % [c["top_name"], c["top"]], col2))
+			grid.add_child(board_cell(str(c["cc"]), col2))
+			grid.add_child(board_cell(str(c["total"]), col2))
+			grid.add_child(board_cell(str(c["n"]), col2))
+	var note := Label.new()
+	note.text = "Your row is highlighted. Sample offline data; your best distance is inserted automatically."
+	note.add_theme_font_size_override("font_size", 18)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	board_box.add_child(note)
+
+
+func board_cell(text: String, c: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", c)
+	return l
 
 
 func make_label(parent: Node, fs: int, preset: int) -> Label:
@@ -795,6 +1515,14 @@ func reset_game() -> void:
 	smashed = 0
 	shake = 0.0
 	zone = 0
+	combo = 0
+	combo_t = 0.0
+	dash_e = 0.5
+	jump_buf = 0.0
+	coyote = 0.0
+	slide_t = 0.0
+	slam = false
+	pad_dir = 0
 	last_zone = -1
 	next_idx = start_idx * ZONE_CHUNKS - 1
 	splashed.clear()
@@ -810,52 +1538,56 @@ func toggle_pause() -> void:
 	paused = not paused
 	get_tree().paused = paused
 	pause_btn.text = ">" if paused else "II"
-	menu_row.visible = paused
-	if paused:
-		for c in menu_row.get_children():
-			c.visible = (c == set_btn or c == speed_btn)
-		hud_msg.text = "PAUSED"
-	else:
-		for c in menu_row.get_children():
-			c.visible = true
-		hud_msg.text = ""
-		settings_panel.visible = false
-
-
-func pick_zone(z: int) -> void:
-	start_idx = z
-	start_game()
+	hud_msg.text = "PAUSED" if paused else ""
+	refresh_hud()
 
 
 func show_ready() -> void:
 	state = 0
-	menu_row.visible = true
-	hud_msg.text = "SLIDE RUNNER\nDrag left/right to steer, swipe up or tap to hop\nTap to start\nBest: %dm" % best
+	set_zone_look(cur_map, 1.0)
+	var extra := ""
+	if streak_msg != "":
+		extra = "\n" + streak_msg
+	hud_msg.text = "SLIDE RUNNER\n%s\nBest here: %d m   Streak: %d%s" % [NAMES[cur_map], int(best_map[cur_map]), streak, extra]
+	refresh_hud()
 
 
 func start_game() -> void:
-	menu_row.visible = false
+	get_tree().paused = false
+	paused = false
+	pause_btn.text = "II"
+	update_streak()
 	reset_game()
 	state = 1
 	hud_msg.text = ""
 	run_time = 0.0
 	play_sfx("boost", -6.0)
+	refresh_hud()
 
 
 func game_over(why: String) -> void:
 	state = 2
 	over_t = 0.0
 	shake = 1.0
-	menu_row.visible = true
 	play_sfx("crash")
 	var sc := int(dist)
+	wallet += coins
+	total_dist += dist
+	var tag := ""
+	if sc > int(best_map[cur_map]):
+		best_map[cur_map] = sc
+		tag = "  NEW BEST!"
 	if sc > best:
 		best = sc
-		save_best()
-	hud_msg.text = "%s\n%d m   Coins %d   Smashed %d\nBest %d m\nTap to play again" % [why, sc, coins, smashed, best]
+	var unl := check_milestones()
+	save_settings()
+	hud_msg.text = "%s\n%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s" % [why, sc, tag, coins, wallet, smashed, best_combo, int(best_map[cur_map]), best, unl]
+	refresh_hud()
 
 
 func on_tap() -> void:
+	if cur_modal != null or paused:
+		return
 	if state == 0:
 		start_game()
 	elif state == 2 and over_t > 0.7:
@@ -865,9 +1597,45 @@ func on_tap() -> void:
 
 
 func do_hop() -> void:
-	if state == 1 and py <= 0.1:
+	if state != 1:
+		return
+	if py <= 0.1 or coyote > 0.0:
 		vy = 10.0
+		coyote = 0.0
 		play_sfx("land", -10.0)
+	else:
+		jump_buf = 0.15
+
+
+func do_slam() -> void:
+	if state != 1:
+		return
+	if py > 0.3:
+		vy = -30.0
+		slam = true
+	else:
+		slide_t = 0.5
+		speed = minf(speed + 2.0, MAXS[preset])
+
+
+func do_dash() -> void:
+	if state != 1:
+		return
+	if dash_e >= 0.35:
+		dash_e -= 0.35
+		boost_t = maxf(boost_t, 0.9)
+		speed = minf(speed + 5.0, MAXS[preset])
+		play_sfx("boost", -4.0)
+		burst(trail_col)
+		shake = maxf(shake, 0.15)
+
+
+func add_combo(n: int) -> int:
+	combo += n
+	combo_t = 3.0
+	best_combo = maxi(best_combo, combo)
+	dash_e = minf(1.0, dash_e + 0.04)
+	return clampi(1 + combo / 5, 1, 5)
 
 
 # ---------------------------------------------------------------- input
@@ -883,25 +1651,63 @@ func _unhandled_input(event: InputEvent) -> void:
 				on_tap()
 			touching = false
 	elif event is InputEventScreenDrag:
-		if touching:
+		if touching and state == 1 and cur_modal == null:
 			touch_moved += event.relative.length()
-			if state == 1:
-				u_target += event.relative.x * 0.035
+			u_target += event.relative.x * DRAGK[preset]
+			if gesture_cd <= 0.0:
 				if event.relative.y < -28.0:
 					do_hop()
+					gesture_cd = 0.3
+					touch_moved = 100.0
+				elif event.relative.y > 30.0:
+					do_slam()
+					gesture_cd = 0.3
 					touch_moved = 100.0
 	elif event is InputEventKey:
 		if event.pressed and not event.echo:
-			if event.keycode == KEY_SPACE or event.keycode == KEY_UP or event.keycode == KEY_W:
+			var k: int = event.keycode
+			if k == KEY_UP or k == KEY_W:
 				if state == 1:
 					do_hop()
 				else:
 					on_tap()
+			elif k == KEY_DOWN or k == KEY_S:
+				do_slam()
+			elif k == KEY_SHIFT or k == KEY_SPACE:
+				if state == 1:
+					do_dash()
+				else:
+					on_tap()
+			elif k == KEY_ESCAPE or k == KEY_P:
+				toggle_pause()
 
 
 # ---------------------------------------------------------------- loop
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	gesture_cd = maxf(0.0, gesture_cd - delta)
+	if ui_open != "" and run_time > 0.3 and not autotest:
+		var which := ui_open
+		ui_open = ""
+		if which == "settings":
+			open_settings()
+		elif which == "maps":
+			open_maps()
+		elif which == "skins":
+			open_skins()
+		elif which == "streak":
+			update_streak()
+			open_streak()
+		elif which == "board":
+			open_board()
+		elif which == "board2":
+			lb_tab = 1
+			open_board()
+		elif which == "over":
+			game_over("CRASH!")
+		elif which == "pause":
+			start_game()
+			toggle_pause()
 	run_time += delta
 	if touching:
 		touch_t += delta
@@ -944,10 +1750,17 @@ func update_play(delta: float) -> void:
 		set_zone_look(zone, 1.0)
 		banner_t = 3.0
 		hud_banner.text = NAMES[zone]
-		petals.emitting = (zone == 0)
+		petals.emitting = true
 	boost_t = maxf(0.0, boost_t - delta)
+	combo_t -= delta
+	if combo_t <= 0.0 and combo > 0:
+		combo = 0
+	dash_e = minf(1.0, dash_e + 0.1 * delta)
+	jump_buf = maxf(0.0, jump_buf - delta)
+	coyote = maxf(0.0, coyote - delta)
+	slide_t = maxf(0.0, slide_t - delta)
 	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset]
-	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0   # >0 means going down
+	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0
 	speed += slope * GRAVITY * 0.9 * delta
 	speed += (base - speed) * 0.35 * delta
 	if boost_t > 0.0:
@@ -955,23 +1768,45 @@ func update_play(delta: float) -> void:
 	speed = clampf(speed, 12.0, MAXS[preset])
 	player.position.z -= speed * delta
 	dist += speed * delta
-	var lim := 5.8 if is_tunnel(idx) else (7.5 if zone == 0 else 9.0)
-	u_target = clampf(u_target, -lim, lim)
+	var lim := 5.8 if is_tunnel(idx) else (9.0 if zone == 1 else 7.5)
 	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
-		u_target -= 14.0 * delta
+		u_target -= STEER[preset] * delta
 	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
-		u_target += 14.0 * delta
+		u_target += STEER[preset] * delta
+	if pad_dir != 0:
+		u_target += float(pad_dir) * STEER[preset] * delta
+	if tilt_on:
+		var ac := Input.get_accelerometer()
+		var tl := clampf(-ac.x / 5.0, -1.0, 1.0)
+		if absf(tl) > 0.12:
+			u_target += tl * STEER[preset] * delta
 	u_target = clampf(u_target, -lim, lim)
-	u = lerpf(u, u_target, minf(1.0, delta * 9.0))
+	var resp: float = RESP[preset]
+	if py > 0.05:
+		resp *= 0.85
+	u = lerpf(u, u_target, minf(1.0, delta * resp))
 	var was_air := py > 0.05
 	vy -= GRAVITY * delta
 	py += vy * delta
 	if py <= 0.0:
-		if was_air and vy < -9.0:
-			shake = maxf(shake, 0.35)
-			play_sfx("land", -4.0)
+		if was_air:
+			if slam:
+				slam = false
+				shake = maxf(shake, 0.6)
+				burst(trail_col)
+				play_sfx("smash", -4.0)
+				speed = minf(speed + 3.0, MAXS[preset])
+			elif vy < -9.0:
+				shake = maxf(shake, 0.35)
+				play_sfx("land", -4.0)
 		py = 0.0
 		vy = 0.0
+		if jump_buf > 0.0:
+			jump_buf = 0.0
+			vy = 10.0
+			py = 0.02
+	if py <= 0.05:
+		coyote = 0.1
 	extend_track()
 	cull()
 	carve_wheat()
@@ -979,20 +1814,24 @@ func update_play(delta: float) -> void:
 	check_hits()
 	update_player_xform(delta)
 	fx.emitting = py < 0.1
-	var wheat_zone := zone == 1
 	var fm := fx.material_override as StandardMaterial3D
-	fm.albedo_color = Color(0.55, 0.38, 0.2) if wheat_zone else Color(0.75, 0.92, 1.0)
+	fm.albedo_color = Color(0.55, 0.38, 0.2) if zone == 1 else trail_col
 	hud_dist.text = "%d m" % int(dist)
 	hud_coin.text = "Coins %d" % coins
 	hud_speed.text = "%d km/h" % int(speed * 3.6)
 	speed_bar.max_value = MAXS[preset]
 	speed_bar.value = speed
+	energy_bar.value = dash_e
+	if combo >= 2:
+		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
+	else:
+		hud_combo.text = ""
 	boost_fx.emitting = boost_t > 0.0
-	var wet := zone == 0 or is_tunnel(idx)
+	var wet := zone != 1 or is_tunnel(idx)
 	if wet and was_air and py <= 0.0:
-		burst(Color(0.75, 0.95, 1.0))
+		burst(trail_col)
 	if not was_air and py > 0.05 and wet:
-		burst(Color(0.75, 0.95, 1.0))
+		burst(trail_col)
 
 
 func burst(c: Color) -> void:
@@ -1016,6 +1855,7 @@ func update_player_xform(delta: float) -> void:
 		tilt = asin(clampf(c / TR, -0.95, 0.95)) * 0.8
 	rig.rotation = Vector3(clampf(-vy * 0.02, -0.4, 0.4), 0, -lean + tilt)
 	rig.position.y = sin(run_time * 9.0) * 0.04 if py < 0.05 else 0.0
+	rig.scale = Vector3(1.0, 0.7 if slide_t > 0.0 else 1.0, 1.0)
 
 
 func animate(delta: float) -> void:
@@ -1067,7 +1907,7 @@ func update_camera(delta: float) -> void:
 	cam.position = cam.position.lerp(want, k)
 	if shake > 0.0:
 		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
-	var az := pz - 14.0
+	var az := pz - 14.0 - speed * 0.2
 	cam.look_at(Vector3(curve(az) + u * 0.6, hgt(az) + 1.4 + py * 0.3, az))
 	var turn := dcurve(az) - dcurve(pz)
 	var roll_t := clampf(-turn * 1.6 - (u_target - u) * 0.02, -0.18, 0.18)
@@ -1149,10 +1989,10 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 		hs = []
 		for x in xs:
 			hs.append(prof(float(x), z0) + 0.0)
-	elif zn == 0:
+	elif zn != 1:
 		xs = [-45.0, -12.0, -8.0, -6.5, 6.5, 8.0, 12.0, 45.0]
 		hs = [0.3, 0.3, 0.3, -0.2, -0.2, 0.3, 0.3, 0.3]
-		cols = [Color(0.45, 0.78, 0.4), Color(0.5, 0.82, 0.45), Color(0.75, 0.72, 0.65), Color(0.15, 0.55, 0.95), Color(0.15, 0.55, 0.95), Color(0.75, 0.72, 0.65), Color(0.5, 0.82, 0.45), Color(0.45, 0.78, 0.4)]
+		cols = map_cols(zn)
 	else:
 		xs = [-45.0, -10.0, -2.8, 2.8, 10.0, 45.0]
 		hs = [0.0, 0.0, -0.05, -0.05, 0.0, 0.0]
@@ -1172,7 +2012,7 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 				var hh: float = hs[ci] if not tun else prof(xx, zz)
 				var col: Color
 				if tun:
-					col = Color(0.2, 0.6, 1.0) if (int(floor(zz / 2.0)) + int(floor(xx / 2.0))) % 2 == 0 else Color(0.35, 0.75, 1.0)
+					col = tun_cols()[(int(floor(zz / 2.0)) + int(floor(xx / 2.0))) % 2]
 				else:
 					col = cols[ci]
 				verts.append([Vector3(curve(zz) + xx, hgt(zz) + hh, zz), col])
@@ -1187,7 +2027,7 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
 	mi.material_override = m
-	if zn == 0 and not tun:
+	if zn != 1 and not tun:
 		mi.add_child(build_water(z0, z1))
 	return mi
 
@@ -1222,7 +2062,7 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 		for s in range(segs):
 			var a0 := PI * (0.12 + 0.76 * float(s) / float(segs)) + PI
 			var a1 := PI * (0.12 + 0.76 * float(s + 1) / float(segs)) + PI
-			var col := Color(0.25, 0.65, 1.0) if (r + s) % 2 == 0 else Color(0.5, 0.82, 1.0)
+			var col: Color = tun_cols()[(r + s) % 2]
 			# upper arc from left wall over the top to the right wall (angle 0.. PI going over)
 			var p: Array = []
 			for q in [[a0, za], [a1, za], [a1, zb], [a0, zb]]:
@@ -1247,7 +2087,26 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	return mi
 
 
+func map_cols(zn: int) -> Array:
+	if zn == 2:
+		return [Color(0.85, 0.5, 0.32), Color(0.9, 0.58, 0.36), Color(0.95, 0.75, 0.5), Color(0.1, 0.72, 0.85), Color(0.1, 0.72, 0.85), Color(0.95, 0.75, 0.5), Color(0.9, 0.58, 0.36), Color(0.85, 0.5, 0.32)]
+	if zn == 3:
+		return [Color(0.1, 0.28, 0.25), Color(0.14, 0.34, 0.3), Color(0.4, 0.4, 0.5), Color(0.25, 0.2, 0.7), Color(0.25, 0.2, 0.7), Color(0.4, 0.4, 0.5), Color(0.14, 0.34, 0.3), Color(0.1, 0.28, 0.25)]
+	return [Color(0.45, 0.78, 0.4), Color(0.5, 0.82, 0.45), Color(0.75, 0.72, 0.65), Color(0.15, 0.55, 0.95), Color(0.15, 0.55, 0.95), Color(0.75, 0.72, 0.65), Color(0.5, 0.82, 0.45), Color(0.45, 0.78, 0.4)]
+
+
+func tun_cols() -> Array:
+	if cur_map == 2:
+		return [Color(0.95, 0.5, 0.3), Color(0.2, 0.8, 0.85)]
+	if cur_map == 3:
+		return [Color(0.3, 0.25, 0.8), Color(0.2, 0.7, 0.8)]
+	return [Color(0.2, 0.6, 1.0), Color(0.35, 0.75, 1.0)]
+
+
 func decorate(ch: Node3D, idx: int, zn: int, z0: float, _z1: float) -> void:
+	if zn >= 2:
+		decorate_wild(ch, idx, zn, z0)
+		return
 	if zn == 0:
 		for i in range(4):
 			var z := z0 - 4.0 - float(i) * 10.0
@@ -1444,6 +2303,10 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 		var variety := rng.randi_range(0, 2)
 		if zone_of(idx_of(z)) == 1 and rng.randf() < 0.55:
 			variety = rng.randi_range(3, 4)
+		elif cur_map == 2:
+			variety = 5 if rng.randf() < 0.5 else 0
+		elif cur_map == 3:
+			variety = 6 if rng.randf() < 0.5 else 0
 		if variety == 0:
 			add_box(n, Vector3(1.6, 1.6, 1.6), Vector3(0, 0.8, 0), Color(0.62, 0.42, 0.22))
 			add_box(n, Vector3(1.7, 0.2, 1.7), Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.15))
@@ -1457,6 +2320,16 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["w"] = 3.0
 			o["d"] = 0.3
 			o["c"] = Color(0.7, 0.5, 0.3)
+		elif variety == 5:
+			var lg := add_cyl(n, 0.7, 0.7, 4.0, Vector3(0, 0.7, 0), Color(0.5, 0.32, 0.18))
+			lg.rotation.z = PI / 2.0
+			o["w"] = 2.1
+			o["c"] = Color(0.5, 0.32, 0.18)
+		elif variety == 6:
+			add_box(n, Vector3(1.5, 1.5, 1.5), Vector3(0, 0.75, 0), Color(0.55, 0.15, 0.2))
+			add_box(n, Vector3(1.0, 1.0, 1.55), Vector3(0, 0.75, 0), Color(1.0, 0.7, 0.3), 1.6)
+			o["w"] = 0.9
+			o["c"] = Color(1.0, 0.6, 0.3)
 		elif variety == 3:
 			add_sphere(n, 0.7, Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), Vector3(1.2, 0.9, 1.2))
 			add_box(n, Vector3(0.12, 0.3, 0.12), Vector3(0, 1.3, 0), Color(0.2, 0.5, 0.15))
@@ -1475,7 +2348,14 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["w"] = 1.1
 			o["c"] = Color(0.95, 0.8, 0.3)
 	elif kind == 1:
-		if zone_of(idx_of(z)) == 0:
+		if cur_map == 2:
+			add_sphere(n, 1.5, Vector3(0, 1.3, 0), Color(0.55, 0.38, 0.3), Vector3(1.1, 0.9, 1.0))
+			add_sphere(n, 0.9, Vector3(0.8, 0.8, 0.5), Color(0.62, 0.44, 0.34))
+		elif cur_map == 3:
+			add_box(n, Vector3(1.6, 4.0, 1.6), Vector3(0, 2.0, 0), Color(0.3, 0.3, 0.38))
+			add_box(n, Vector3(1.9, 0.4, 1.9), Vector3(0, 4.1, 0), Color(0.2, 0.2, 0.28))
+			add_box(n, Vector3(0.8, 0.5, 0.8), Vector3(0, 4.5, 0), Color(0.4, 1.0, 0.9), 2.0)
+		elif cur_map == 0:
 			add_box(n, Vector3(3.2, 3.0, 1.6), Vector3(0, 1.5, 0), Color(0.5, 0.5, 0.55))
 			add_box(n, Vector3(3.3, 0.5, 1.7), Vector3(0, 2.4, 0), Color(0.95, 0.8, 0.1))
 		else:
@@ -1535,6 +2415,7 @@ func check_hits() -> void:
 			o["used"] = true
 			smash(o)
 			smashed += 1
+			add_combo(1)
 			speed *= 0.96
 			shake = maxf(shake, 0.5)
 			play_sfx("smash")
@@ -1560,5 +2441,82 @@ func check_hits() -> void:
 		else:
 			o["used"] = true
 			o["n"].visible = false
-			coins += 1
+			coins += add_combo(1)
 			play_sfx("coin", -6.0)
+
+
+func rock_tower(ch: Node3D, p: Vector3, h: float, c1: Color, c2: Color, c3: Color) -> void:
+	add_box(ch, Vector3(9.0, h * 0.5, 9.0), p + Vector3(0, h * 0.25, 0), c1)
+	add_box(ch, Vector3(8.0, h * 0.35, 8.0), p + Vector3(0, h * 0.5 + h * 0.175, 0), c2)
+	add_box(ch, Vector3(7.0, h * 0.2, 7.0), p + Vector3(0, h * 0.85 + h * 0.1, 0), c3)
+
+
+func make_waterfall(ch: Node3D, p: Vector3, rock: Color) -> void:
+	add_box(ch, Vector3(8.0, 18.0, 6.0), p + Vector3(0, 9.0, 0), rock)
+	var f := add_box(ch, Vector3(3.2, 17.0, 0.5), p + Vector3(0, 8.6, 3.2), Color(0.6, 0.9, 1.0), 0.3)
+	f.material_override = water_mat()
+	add_box(ch, Vector3(6.5, 0.4, 5.0), p + Vector3(0, 0.3, 4.5), Color(0.9, 0.98, 1.0), 0.6)
+
+
+func decorate_wild(ch: Node3D, idx: int, zn: int, z0: float) -> void:
+	if zn == 2:
+		for i in range(3):
+			var z := z0 - 6.0 - float(i) * 13.0
+			for sd in [-1.0, 1.0]:
+				var h := rng.randf_range(10.0, 22.0)
+				var uu: float = float(sd) * rng.randf_range(17.0, 24.0)
+				rock_tower(ch, wpos(uu, z, 0.0), h, Color(0.78, 0.36, 0.22), Color(0.92, 0.55, 0.3), Color(0.98, 0.75, 0.4))
+		for i in range(2):
+			var z2 := z0 - 10.0 - float(i) * 18.0
+			var sd2 := 1.0 if (idx + i) % 2 == 0 else -1.0
+			var cp := wpos(sd2 * rng.randf_range(10.0, 13.0), z2, 0.0)
+			add_cyl(ch, 0.4, 0.4, 3.0, cp + Vector3(0, 1.5, 0), Color(0.2, 0.55, 0.25))
+			var arm := add_cyl(ch, 0.25, 0.25, 1.2, cp + Vector3(0.7, 2.0, 0), Color(0.2, 0.55, 0.25))
+			arm.rotation.z = 0.0
+		if idx % 3 == 1:
+			var sdw := 1.0 if idx % 2 == 0 else -1.0
+			make_waterfall(ch, wpos(sdw * 20.0, z0 - 20.0, 0.0), Color(0.62, 0.3, 0.2))
+		for i in range(3):
+			var cz := z0 - rng.randf_range(0.0, 40.0)
+			var c := add_sphere(ch, 5.0, Vector3(curve(cz) + rng.randf_range(-60, 60), 40.0 + rng.randf_range(0, 20), cz), Color(1.0, 0.7, 0.55), Vector3(2.2, 0.6, 1.0))
+			c.material_override = mat(Color(1.0, 0.65, 0.5), 0.5)
+			drifters.append({"n": c, "x": c.position.x, "ph": rng.randf() * 6.0})
+	else:
+		if idx % 3 == 0:
+			var gz := z0 - 20.0
+			var gc := curve(gz)
+			var gy := hgt(gz)
+			for sx in [-9.5, 9.5]:
+				add_cyl(ch, 0.7, 0.7, 10.0, Vector3(gc + float(sx), gy + 5.0, gz), Color(0.75, 0.15, 0.15))
+			add_box(ch, Vector3(26.0, 0.9, 1.4), Vector3(gc, gy + 10.2, gz), Color(0.75, 0.15, 0.15))
+			add_box(ch, Vector3(22.0, 0.5, 1.1), Vector3(gc, gy + 8.6, gz), Color(1.0, 0.75, 0.3), 0.6)
+			add_sphere(ch, 0.5, Vector3(gc, gy + 7.6, gz), Color(1.0, 0.7, 0.3)).material_override = mat(Color(1.0, 0.7, 0.3), 2.0)
+		for i in range(3):
+			var z := z0 - 5.0 - float(i) * 12.0
+			var sd := 1.0 if i % 2 == 0 else -1.0
+			var lp := wpos(sd * 9.5, z, 0.0)
+			add_box(ch, Vector3(0.9, 1.6, 0.9), lp + Vector3(0, 0.8, 0), Color(0.45, 0.45, 0.52))
+			add_box(ch, Vector3(1.3, 0.3, 1.3), lp + Vector3(0, 1.8, 0), Color(0.35, 0.35, 0.42))
+			add_box(ch, Vector3(0.7, 0.7, 0.7), lp + Vector3(0, 2.3, 0), Color(1.0, 0.7, 0.3), 2.0)
+		for i in range(7):
+			var fz := z0 - rng.randf_range(0.0, 40.0)
+			var fl := add_sphere(ch, 0.3, Vector3(curve(fz) + rng.randf_range(-13.0, 13.0), hgt(fz) + rng.randf_range(2.5, 9.0), fz), Color(1.0, 0.75, 0.35))
+			fl.material_override = mat(Color(1.0, 0.75, 0.35), 2.5)
+			drifters.append({"n": fl, "x": fl.position.x, "ph": rng.randf() * 6.0})
+		if idx % 4 == 2:
+			var pz2 := z0 - 22.0
+			var pp := wpos(21.0, pz2, 0.0)
+			for k in range(3):
+				var w := 7.0 - float(k) * 1.6
+				add_box(ch, Vector3(w, 3.0, w), pp + Vector3(0, 1.5 + float(k) * 3.6, 0), Color(0.55, 0.2, 0.2))
+				add_box(ch, Vector3(w + 2.2, 0.5, w + 2.2), pp + Vector3(0, 3.2 + float(k) * 3.6, 0), Color(0.2, 0.15, 0.22))
+				add_box(ch, Vector3(w * 0.5, 1.2, 0.1), pp + Vector3(0, 1.6 + float(k) * 3.6, w * 0.5 + 0.05), Color(1.0, 0.75, 0.3), 1.5)
+		if idx % 3 == 1:
+			var sdw := -1.0 if idx % 2 == 0 else 1.0
+			make_waterfall(ch, wpos(sdw * 21.0, z0 - 15.0, 0.0), Color(0.18, 0.22, 0.3))
+		for i in range(4):
+			var tz := z0 - rng.randf_range(0.0, 40.0)
+			var tsd := 1.0 if rng.randf() < 0.5 else -1.0
+			var tp := wpos(tsd * rng.randf_range(12.0, 18.0), tz, 0.0)
+			add_cyl(ch, 0.3, 0.3, 1.5, tp + Vector3(0, 0.75, 0), Color(0.3, 0.2, 0.15))
+			add_cyl(ch, 1.9, 0.0, 6.0, tp + Vector3(0, 4.0, 0), Color(0.08, 0.3, 0.28))
