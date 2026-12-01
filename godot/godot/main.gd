@@ -2573,6 +2573,51 @@ func buy_pass() -> void:
 	refresh_pass()
 
 
+func pass_track(prem: bool, t: int) -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(0, 220)
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	sc.add_child(row)
+	for i in range(1, 31):
+		var reached := i <= t
+		var r := pass_reward(i, prem)
+		var card := Panel.new()
+		card.custom_minimum_size = Vector2(180, 200)
+		var sb := StyleBoxFlat.new()
+		if prem:
+			sb.bg_color = Color(0.3, 0.22, 0.05, 0.95) if pass_prem else Color(0.1, 0.09, 0.06, 0.95)
+			sb.border_color = Color(1.0, 0.8, 0.2) if pass_prem else Color(0.45, 0.38, 0.2)
+		else:
+			sb.bg_color = Color(0.08, 0.12, 0.2, 0.95) if reached else Color(0.06, 0.07, 0.1, 0.95)
+			sb.border_color = Color(0.4, 0.6, 1.0) if reached else Color(0.3, 0.33, 0.4)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		card.add_theme_stylebox_override("panel", sb)
+		var vb := VBoxContainer.new()
+		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(vb)
+		var tl := Label.new()
+		tl.text = "TIER %d" % i
+		tl.add_theme_font_size_override("font_size", 20)
+		tl.add_theme_color_override("font_color", Color(1, 1, 1) if reached else Color(0.55, 0.6, 0.7))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(tl)
+		var rl := Label.new()
+		rl.text = str(r["label"])
+		rl.add_theme_font_size_override("font_size", 16)
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rl.custom_minimum_size = Vector2(170, 66)
+		vb.add_child(rl)
+		vb.add_child(pass_claim_btn(i, prem))
+		row.add_child(card)
+	return sc
+
+
 func refresh_pass() -> void:
 	clear_box(pass_box)
 	var t := pass_tier()
@@ -2601,22 +2646,18 @@ func refresh_pass() -> void:
 		pbtn.disabled = dia < 500
 		pbtn.pressed.connect(buy_pass)
 	pass_box.add_child(pbtn)
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 12)
-	pass_box.add_child(grid)
-	for h in ["Tier", "Free", "", "Premium", ""]:
-		grid.add_child(board_cell(str(h), Color(0.7, 0.85, 1.0)))
-	for i in range(1, 31):
-		var reached := i <= t
-		var col := Color(1, 1, 1) if reached else Color(0.55, 0.6, 0.7)
-		grid.add_child(board_cell(str(i), col))
-		var fr := pass_reward(i, false)
-		grid.add_child(board_cell(str(fr["label"]), col))
-		grid.add_child(pass_claim_btn(i, false))
-		var pr := pass_reward(i, true)
-		grid.add_child(board_cell(str(pr["label"]), col if pass_prem else Color(0.6, 0.5, 0.3)))
-		grid.add_child(pass_claim_btn(i, true))
+	var fl := Label.new()
+	fl.text = "FREE TRACK - slide the row to see all 30 tiers"
+	fl.add_theme_font_size_override("font_size", 24)
+	fl.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	pass_box.add_child(fl)
+	pass_box.add_child(pass_track(false, t))
+	var pl2 := Label.new()
+	pl2.text = "PREMIUM TRACK - slide the row" if pass_prem else "PREMIUM TRACK (locked - unlock above) - slide the row"
+	pl2.add_theme_font_size_override("font_size", 24)
+	pl2.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	pass_box.add_child(pl2)
+	pass_box.add_child(pass_track(true, t))
 	var note := Label.new()
 	note.text = "Sandbox build: premium unlock uses mock diamonds, no real payment."
 	note.add_theme_font_size_override("font_size", 18)
