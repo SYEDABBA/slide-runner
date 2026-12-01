@@ -201,6 +201,10 @@ var prof_panel: Panel = null
 var prof_box: VBoxContainer = null
 var prof_name_in: LineEdit = null
 var emote_wheel: Control = null
+var store_tab := 0
+var first_topup: Array = []
+var weekly_till := 0
+var weekly_day := 0
 const TITLES := [["ROOKIE", 0], ["SLIDER", 500], ["SKY RIDER", 2000], ["LEGEND", 6000]]
 var djump_ready := true
 var flip_t := 0.0
@@ -522,6 +526,9 @@ func load_settings() -> void:
 		pname = str(cf.get_value("e", "pname", "You"))
 		likes = int(cf.get_value("e", "likes", 0))
 		title_eq = int(cf.get_value("e", "title_eq", 0))
+		first_topup = cf.get_value("e", "first_topup", [])
+		weekly_till = int(cf.get_value("e", "weekly_till", 0))
+		weekly_day = int(cf.get_value("e", "weekly_day", 0))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 		entries_unl = cf.get_value("e", "entries_unl", [0])
 		entry_eq = clampi(int(cf.get_value("e", "entry_eq", 0)), 0, 3)
@@ -581,6 +588,9 @@ func save_settings() -> void:
 	cf.set_value("e", "pname", pname)
 	cf.set_value("e", "likes", likes)
 	cf.set_value("e", "title_eq", title_eq)
+	cf.set_value("e", "first_topup", first_topup)
+	cf.set_value("e", "weekly_till", weekly_till)
+	cf.set_value("e", "weekly_day", weekly_day)
 	cf.set_value("e", "wins_total", wins_total)
 	cf.set_value("e", "entries_unl", entries_unl)
 	cf.set_value("e", "entry_eq", entry_eq)
@@ -2553,35 +2563,122 @@ func refresh_store() -> void:
 	clear_box(store_box)
 	var hd := Label.new()
 	hd.text = "Coins %d     Diamonds %d" % [wallet, dia]
-	hd.add_theme_font_size_override("font_size", 30)
+	hd.add_theme_font_size_override("font_size", 28)
+	hd.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 	store_box.add_child(hd)
 	if store_msg != "":
 		var m := Label.new()
 		m.text = store_msg
-		m.add_theme_font_size_override("font_size", 22)
+		m.add_theme_font_size_override("font_size", 20)
 		m.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 		store_box.add_child(m)
-	var t1 := Label.new()
-	t1.text = "DIAMOND PACKS (SANDBOX: free test packs, no real money)"
-	t1.add_theme_font_size_override("font_size", 24)
-	store_box.add_child(t1)
-	for pk in PACKS:
-		store_box.add_child(store_btn("%s: %d diamonds" % [pk[1], pk[0]], buy_pack.bind(int(pk[0]))))
-	var t2 := Label.new()
-	t2.text = "GOLD COINS"
-	t2.add_theme_font_size_override("font_size", 24)
-	store_box.add_child(t2)
-	store_box.add_child(store_btn("Watch rewarded ad (mock): +60 coins", watch_ad))
-	var ex := store_btn("Exchange 10 diamonds for 100 coins", exchange_dia)
-	ex.disabled = dia < 10
-	store_box.add_child(ex)
+	var tabs := ["1ST TOP-UP", "TOP-UP", "WEEKLY", "GOLD & ITEMS"]
+	var tb := HBoxContainer.new()
+	tb.add_theme_constant_override("separation", 8)
+	store_box.add_child(tb)
+	for i in range(tabs.size()):
+		var b := Button.new()
+		b.text = tabs[i]
+		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size = Vector2(0, 52)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if i == store_tab:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.85, 0.65, 0.1)
+			sb.set_corner_radius_all(10)
+			b.add_theme_stylebox_override("normal", sb)
+			b.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
+		b.pressed.connect(func() -> void:
+			store_tab = i
+			play_sfx("ui")
+			refresh_store())
+		tb.add_child(b)
+	if store_tab == 0:
+		var pr := Panel.new()
+		pr.custom_minimum_size = Vector2(0, 70)
+		pr.add_theme_stylebox_override("panel", glass_style(Color(1.0, 0.8, 0.2), Color(0.25, 0.16, 0.05, 0.95)))
+		var pl := Label.new()
+		pl.text = "FIRST TOP-UP BONUS: double diamonds, once per pack!"
+		pl.add_theme_font_size_override("font_size", 22)
+		pl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pr.add_child(pl)
+		store_box.add_child(pr)
+		var fp := [[80, "Mini"], [300, "Super"], [980, "Royal"]]
+		for i in range(fp.size()):
+			var lbl := "%s pack: %d + %d BONUS diamonds (sandbox)" % [fp[i][1], int(fp[i][0]), int(fp[i][0])]
+			var b2 := store_btn(lbl, func() -> void:
+				if not first_topup.has(i):
+					first_topup.append(i)
+					dia += int(fp[i][0]) * 2
+					store_msg = "Bonus pack claimed: +%d diamonds!" % (int(fp[i][0]) * 2)
+					play_sfx("coin")
+					save_settings()
+					refresh_store())
+			if first_topup.has(i):
+				b2.text = lbl + "  -  CLAIMED"
+				b2.disabled = true
+			store_box.add_child(b2)
+	elif store_tab == 1:
+		var t1 := Label.new()
+		t1.text = "DIAMOND PACKS (sandbox test packs, no real money)"
+		t1.add_theme_font_size_override("font_size", 22)
+		store_box.add_child(t1)
+		for pk in PACKS:
+			store_box.add_child(store_btn("%s: %d diamonds" % [pk[1], pk[0]], buy_pack.bind(int(pk[0]))))
+	elif store_tab == 2:
+		var t2 := Label.new()
+		t2.text = "WEEKLY PASS (sandbox)"
+		t2.add_theme_font_size_override("font_size", 22)
+		store_box.add_child(t2)
+		var today := int(Time.get_unix_time_from_system() / 86400.0)
+		if weekly_till >= today:
+			var lb := Label.new()
+			lb.text = "Active for %d more day(s). Daily claim: +40 diamonds." % (weekly_till - today + 1)
+			lb.add_theme_font_size_override("font_size", 20)
+			store_box.add_child(lb)
+			var cl := store_btn("Claim daily +40 diamonds", func() -> void:
+				if weekly_day != today:
+					weekly_day = today
+					dia += 40
+					store_msg = "+40 diamonds claimed!"
+					play_sfx("coin")
+					save_settings()
+					refresh_store())
+			cl.disabled = weekly_day == today
+			if weekly_day == today:
+				cl.text = "Claimed today - come back tomorrow"
+			store_box.add_child(cl)
+		else:
+			store_box.add_child(store_btn("Buy Weekly Pass: 200 diamonds - instant 120 + 40 daily x7", func() -> void:
+				if dia >= 200:
+					dia -= 200
+					dia += 120
+					weekly_till = today + 6
+					weekly_day = 0
+					store_msg = "Weekly Pass active! Claim 40 diamonds daily."
+					play_sfx("coin")
+					save_settings()
+					refresh_store()
+				else:
+					store_msg = "Not enough diamonds."
+					refresh_store()))
+	else:
+		var t3 := Label.new()
+		t3.text = "GOLD COINS"
+		t3.add_theme_font_size_override("font_size", 22)
+		store_box.add_child(t3)
+		store_box.add_child(store_btn("Watch rewarded ad (mock): +60 coins", watch_ad))
+		var ex := store_btn("Exchange 10 diamonds for 100 coins", exchange_dia)
+		ex.disabled = dia < 10
+		store_box.add_child(ex)
 	var nt := Label.new()
-	nt.text = "No real payment is connected. Packs and ads are placeholders for a later release; ads fall back to a free reward when offline."
+	nt.text = "No real payment is connected. Packs, bonuses and ads are sandbox placeholders for a later release."
 	nt.add_theme_font_size_override("font_size", 18)
 	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	store_box.add_child(nt)
-
-
 func store_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
