@@ -208,6 +208,14 @@ var cine_dur := 6.0
 var cine_prev: Control = null
 var cine_bars: Array = []
 var cine_label: Label = null
+var cine_prev_map := -1
+var cine_mode_i := -1
+var ad_panel: Panel = null
+var ad_claim: Button = null
+var ad_t := 0.0
+var ad_kind := ""
+var revive_btn: Button = null
+var revive_used := false
 var likes := 0
 var title_eq := 0
 var prof_panel: Panel = null
@@ -1305,6 +1313,7 @@ func build_ui() -> void:
 	build_profile(layer)
 	build_emote_wheel(layer)
 	build_cine(layer)
+	build_ad(layer)
 	build_login(layer)
 
 
@@ -1353,11 +1362,21 @@ func build_cine(layer: Node) -> void:
 	layer.add_child(cine_label)
 
 
-func start_cine(label: String) -> void:
+func start_cine(label: String, map_i := -1, mode_i := -1) -> void:
 	cine_prev = cur_modal
 	if cine_prev:
 		cine_prev.visible = false
 		cur_modal = null
+	if map_i >= 0 and map_i != cur_map:
+		cine_prev_map = cur_map
+		cur_map = map_i
+	cine_mode_i = mode_i
+	reset_game()
+	if map_i >= 0:
+		set_zone_look(map_i, 1.0)
+	for ci in range(6):
+		if not chunks.has(ci):
+			spawn_chunk(ci)
 	cine_t = cine_dur
 	for b in cine_bars:
 		b.visible = true
@@ -1368,10 +1387,75 @@ func start_cine(label: String) -> void:
 
 func cine_camera(delta: float) -> void:
 	var p := 1.0 - cine_t / cine_dur
-	var ang := -PI * 0.6 + p * PI * 1.2
-	var rad := 9.0 - p * 2.5
-	cam.position = LOBBY + Vector3(sin(ang) * rad, 2.6 + sin(p * PI) * 1.8, cos(ang) * rad)
-	cam.look_at(LOBBY + Vector3(0, 1.2, 0))
+	if cine_mode_i == 2:
+		var ang := p * TAU * 0.75 - PI * 0.5
+		cam.position = ARENA + Vector3(sin(ang) * 26.0, 11.0 + sin(p * PI) * 4.0, cos(ang) * 26.0)
+		cam.look_at(ARENA + Vector3(0, 1.5, 0))
+	elif cine_mode_i == 5:
+		var ang2 := p * TAU * 0.75 - PI * 0.5
+		cam.position = OW + Vector3(sin(ang2) * 34.0, 12.0 + sin(p * PI) * 5.0, cos(ang2) * 34.0)
+		cam.look_at(OW + Vector3(0, 1.5, 0))
+	else:
+		var z := -6.0 - p * 150.0
+		cam.position = Vector3(curve(z), hgt(z) + 5.0, z + 9.0)
+		cam.look_at(Vector3(curve(z - 10.0), hgt(z - 10.0) + 1.6, z - 10.0))
+
+
+func build_ad(layer: Node) -> void:
+	var r := make_modal(layer, "TEST AD", 560, 440)
+	ad_panel = r[0]
+	var vb: VBoxContainer = r[1]
+	var art := Panel.new()
+	art.custom_minimum_size = Vector2(0, 190)
+	art.add_theme_stylebox_override("panel", glass_style(Color(0.4, 0.8, 1.0), Color(0.08, 0.12, 0.28, 0.98)))
+	var at := Label.new()
+	at.text = "SAMPLE GAME\n-  test ad, not a real ad  -"
+	at.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	at.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	at.add_theme_font_size_override("font_size", 30)
+	at.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	at.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.add_child(at)
+	vb.add_child(art)
+	var note := Label.new()
+	note.text = "This is a placeholder ad slot for testing the flow. No real ad network, no data collected."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 18)
+	note.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
+	vb.add_child(note)
+	ad_claim = Button.new()
+	ad_claim.text = "Reward in 5s"
+	ad_claim.disabled = true
+	ad_claim.add_theme_font_size_override("font_size", 28)
+	ad_claim.custom_minimum_size = Vector2(0, 64)
+	ad_claim.pressed.connect(ad_claim_pressed)
+	vb.add_child(ad_claim)
+
+
+func start_ad(kind: String) -> void:
+	ad_kind = kind
+	ad_t = 5.0
+	if ad_claim:
+		ad_claim.text = "Reward in 5s"
+		ad_claim.disabled = true
+	open_modal(ad_panel)
+
+
+func ad_claim_pressed() -> void:
+	if ad_t > 0.0:
+		return
+	if ad_kind == "gems":
+		dia += 25
+		toast("+25 diamonds (test ad)")
+	elif ad_kind == "shield":
+		shields += 1
+		revive_used = true
+		toast("+1 shield for next run (test ad)")
+	save_settings()
+	play_sfx("coin")
+	close_modal()
+	refresh_hud()
+	refresh_store()
 
 
 func build_login(layer: Node) -> void:
@@ -2284,6 +2368,14 @@ func update_lobby_anim(delta: float) -> void:
 	if toast_t > 0.0:
 		toast_t -= delta
 		toast_lbl.modulate.a = clampf(toast_t * 2.0, 0.0, 1.0)
+	if ad_t > 0.0:
+		ad_t -= delta
+		if is_instance_valid(ad_claim):
+			if ad_t <= 0.0:
+				ad_claim.text = "CLAIM REWARD"
+				ad_claim.disabled = false
+			else:
+				ad_claim.text = "Reward in %ds" % int(ceil(ad_t))
 	if dot_streak:
 		dot_streak.scale = Vector2.ONE * (1.0 + 0.15 * sin(run_time * 6.0))
 		dot_spin.scale = dot_streak.scale
@@ -2537,6 +2629,16 @@ func build_menu(layer: Node) -> void:
 	play_btn.offset_bottom = -ins_b
 	play_btn.pivot_offset = Vector2(195, 62)
 	menu_box.add_child(play_btn)
+	revive_btn = menu_button("REVIVE + SHIELD (test ad)", 320, func() -> void:
+		start_ad("shield"))
+	revive_btn.add_theme_font_size_override("font_size", 24)
+	revive_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	revive_btn.offset_left = -(ins_r + 390.0)
+	revive_btn.offset_top = -(ins_b + 216.0)
+	revive_btn.offset_right = -ins_r
+	revive_btn.offset_bottom = -(ins_b + 156.0)
+	revive_btn.visible = false
+	menu_box.add_child(revive_btn)
 	lobby_btn = menu_button("LOBBY", 240, show_ready)
 	lobby_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	lobby_btn.offset_left = 40.0
@@ -2676,7 +2778,7 @@ func refresh_mode() -> void:
 		pv.custom_minimum_size = Vector2(200, 54)
 		pv.pressed.connect(func() -> void:
 			cine_tint_mode(i)
-			start_cine(str(MODES[i][0]) + "  -  CINEMATIC PREVIEW"))
+			start_cine(str(MODES[i][0]) + "  -  GAMEPLAY PREVIEW", -1, i))
 		hr.add_child(pv)
 		row.add_child(hr)
 		mode_box.add_child(row)
@@ -2924,6 +3026,18 @@ func refresh_store() -> void:
 			play_sfx("ui")
 			refresh_store())
 		tb.add_child(b)
+	var adr := HBoxContainer.new()
+	adr.add_theme_constant_override("separation", 8)
+	adr.add_child(badge_icon(Color(1.0, 0.85, 0.2), "diamond", Color(1, 1, 1), 44.0))
+	var adb := Button.new()
+	adb.text = "FREE 25 DIAMONDS  -  watch a test ad (mock)"
+	adb.add_theme_font_size_override("font_size", 20)
+	adb.custom_minimum_size = Vector2(0, 52)
+	adb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	adb.pressed.connect(func() -> void:
+		start_ad("gems"))
+	adr.add_child(adb)
+	store_box.add_child(adr)
 	if store_tab == 0:
 		var pr := Panel.new()
 		pr.custom_minimum_size = Vector2(0, 70)
@@ -3213,6 +3327,8 @@ func refresh_hud() -> void:
 		hud_coin.text = "Coins %d   Gems %d" % [wallet, dia]
 	if play_btn:
 		play_btn.text = "RETRY" if state == 2 else "PLAY"
+		if revive_btn:
+			revive_btn.visible = (state == 2 and not revive_used)
 
 
 func clear_box(box: Control) -> void:
@@ -3404,7 +3520,7 @@ func refresh_maps() -> void:
 		pv2.custom_minimum_size = Vector2(130, 56)
 		pv2.pressed.connect(func() -> void:
 			cine_tint(i)
-			start_cine(MAP_SHORT[i] + "  -  CINEMATIC PREVIEW"))
+			start_cine(MAP_SHORT[i] + "  -  GAMEPLAY PREVIEW", i, -1))
 		hr2.add_child(pv2)
 		card.add_child(hr2)
 		grid.add_child(card)
@@ -4209,6 +4325,7 @@ func play_sfx(name: String, vol := 0.0) -> void:
 
 # ---------------------------------------------------------------- game flow
 func reset_game() -> void:
+	revive_used = false
 	for k in chunks.keys():
 		if is_instance_valid(chunks[k]):
 			chunks[k].queue_free()
@@ -4873,7 +4990,7 @@ func _process(delta: float) -> void:
 			open_login()
 		elif which == "film":
 			cine_tint_mode(0)
-			start_cine("Solo Run  -  CINEMATIC PREVIEW")
+			start_cine("Solo Run  -  GAMEPLAY PREVIEW", 0, 0)
 		elif which == "skins":
 			open_skins()
 		elif which == "streak":
@@ -5195,6 +5312,13 @@ func update_camera(delta: float) -> void:
 				b.visible = false
 			if cine_label:
 				cine_label.visible = false
+			if cine_prev_map >= 0:
+				cur_map = cine_prev_map
+				cine_prev_map = -1
+			cine_mode_i = -1
+			reset_game()
+			set_zone_look(cur_map, 1.0)
+			show_ready()
 			if cine_prev:
 				var prev_m: Control = cine_prev
 				cine_prev = null
