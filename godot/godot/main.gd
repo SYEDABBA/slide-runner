@@ -5,8 +5,8 @@ extends Node3D
 const CHUNK_LEN := 40.0
 const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
-const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS"]
-const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple"]
+const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM"]
+const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE"]
 const STEER := [14.0, 18.0, 22.0]
 const RESP := [8.0, 10.0, 13.0]
 const DRAGK := [0.032, 0.035, 0.04]
@@ -100,7 +100,7 @@ var total_dist := 0.0
 var best_combo := 0
 var unlocked: Array = [0]
 var equipped := 0
-var best_map: Array = [0, 0, 0, 0]
+var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
 var streak := 0
@@ -120,7 +120,7 @@ var gesture_cd := 0.0
 var streak_msg := ""
 var modals: Array = []
 var cur_modal: Control = null
-var menu_box: VBoxContainer
+var menu_box: Control
 var pause_row: HBoxContainer
 var play_btn: Button
 var maps_panel: Panel
@@ -150,6 +150,26 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
+var strikes: Array = []
+var strike_t := 2.0
+var lobby: Node3D = null
+var lobby_ang := 2.6
+var lobby_light: OmniLight3D
+var lobby_glow: Array = []
+var lobby_items: Array = []
+var nav_col: VBoxContainer
+var lobby_btn: Button
+var lobby_title: Label
+var mode_panel: Panel
+var pass_panel: Panel
+var store_panel: Panel
+const LOBBY := Vector3(300, 80, 300)
+var LOOKS := [
+	[Color(0.12, 0.02, 0.3), Color(1.0, 0.25, 0.7), Color(0.2, 0.05, 0.35), Color(0.5, 0.1, 0.6), 0.01, Color(0.7, 0.5, 1.0), 0.8, Color(1.0, 0.5, 0.9), 0.8, Color(0.2, 1.0, 1.0)],
+	[Color(0.45, 0.7, 0.95), Color(0.9, 0.97, 1.0), Color(0.7, 0.85, 1.0), Color(0.85, 0.95, 1.0), 0.009, Color(0.85, 0.92, 1.0), 0.9, Color(1.0, 0.95, 0.9), 1.0, Color(1.0, 1.0, 1.0)],
+	[Color(0.2, 0.45, 0.9), Color(0.75, 0.88, 1.0), Color(0.6, 0.75, 0.95), Color(0.7, 0.84, 1.0), 0.004, Color(0.8, 0.88, 1.0), 0.5, Color(1.0, 0.92, 0.75), 0.7, Color(1.0, 1.0, 0.8)],
+	[Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.05, 0.03), Color(0.45, 0.12, 0.06), 0.014, Color(1.0, 0.5, 0.4), 0.7, Color(1.0, 0.45, 0.25), 1.1, Color(1.0, 0.45, 0.1)],
+]
 var PLAYER_NAMES := ["Kenji", "Aiko", "Rahul", "Priya", "Lucas", "Sofia", "Mia", "Jonas", "Arjun", "Hana", "Noah", "Camila", "Yuki", "Ravi", "Emma", "Leo", "Sana", "Tomas", "Ananya", "Mateo", "Zoe", "Dev", "Ines", "Kai"]
 var PLAYER_CC := ["JP", "JP", "IN", "IN", "BR", "BR", "US", "DE", "IN", "JP", "US", "BR", "JP", "IN", "US", "DE", "IN", "DE", "IN", "BR", "US", "IN", "FR", "DE"]
 var REGIONS := ["ALL", "IN", "JP", "US", "BR", "DE", "FR"]
@@ -235,7 +255,7 @@ func _ready() -> void:
 	load_best()
 	load_settings()
 	if map_arg >= 0:
-		cur_map = clampi(map_arg, 0, 3)
+		cur_map = clampi(map_arg, 0, 7)
 	build_world()
 	build_player()
 	build_ui()
@@ -243,6 +263,7 @@ func _ready() -> void:
 	apply_settings()
 	get_viewport().size_changed.connect(on_resize)
 	on_resize()
+	build_lobby()
 	reset_game()
 	show_ready()
 	if autotest:
@@ -274,7 +295,7 @@ func load_settings() -> void:
 		gfx = clampi(int(cf.get_value("g", "gfx", 0)), 0, 2)
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
-		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 3)
+		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
 		wallet = int(cf.get_value("p", "wallet", 0))
 		total_dist = float(cf.get_value("p", "total_dist", 0.0))
 		best_combo = int(cf.get_value("p", "best_combo", 0))
@@ -293,6 +314,8 @@ func load_settings() -> void:
 			country = "IN"
 	if not unlocked.has(0):
 		unlocked.append(0)
+	while best_map.size() < 8:
+		best_map.append(0)
 	for b in best_map:
 		best = maxi(best, int(b))
 
@@ -449,6 +472,18 @@ func water_mat() -> ShaderMaterial:
 	elif cur_map == 3:
 		m.set_shader_parameter("c1", Color(0.22, 0.18, 0.75))
 		m.set_shader_parameter("c2", Color(0.2, 0.92, 0.85))
+	elif cur_map == 4:
+		m.set_shader_parameter("c1", Color(1.0, 0.1, 0.75))
+		m.set_shader_parameter("c2", Color(0.1, 1.0, 1.0))
+	elif cur_map == 5:
+		m.set_shader_parameter("c1", Color(0.55, 0.85, 1.0))
+		m.set_shader_parameter("c2", Color(0.95, 1.0, 1.0))
+	elif cur_map == 6:
+		m.set_shader_parameter("c1", Color(0.3, 0.6, 0.95))
+		m.set_shader_parameter("c2", Color(0.8, 0.9, 1.0))
+	elif cur_map == 7:
+		m.set_shader_parameter("c1", Color(0.9, 0.15, 0.03))
+		m.set_shader_parameter("c2", Color(1.0, 0.65, 0.1))
 	return m
 
 
@@ -539,7 +574,7 @@ func set_zone_look(z: int, _t: float) -> void:
 		sun.light_color = Color(1.0, 0.65, 0.4)
 		sun.light_energy = 1.1
 		pc = Color(1.0, 0.75, 0.35)
-	else:
+	elif z == 3:
 		sky_mat.sky_top_color = Color(0.04, 0.08, 0.22)
 		sky_mat.sky_horizon_color = Color(0.3, 0.35, 0.65)
 		sky_mat.ground_horizon_color = Color(0.3, 0.35, 0.65)
@@ -551,6 +586,19 @@ func set_zone_look(z: int, _t: float) -> void:
 		sun.light_color = Color(0.65, 0.75, 1.0)
 		sun.light_energy = 0.7
 		pc = Color(0.6, 1.0, 0.85)
+	else:
+		var L: Array = LOOKS[z - 4]
+		sky_mat.sky_top_color = L[0]
+		sky_mat.sky_horizon_color = L[1]
+		sky_mat.ground_horizon_color = L[1]
+		sky_mat.ground_bottom_color = L[2]
+		env.fog_light_color = L[3]
+		env.fog_density = L[4]
+		env.ambient_light_color = L[5]
+		env.ambient_light_energy = L[6]
+		sun.light_color = L[7]
+		sun.light_energy = L[8]
+		pc = L[9]
 	if petals:
 		var m := petals.material_override as StandardMaterial3D
 		m.albedo_color = pc
@@ -666,6 +714,7 @@ func apply_skin() -> void:
 	ring_mat.emission = sk["ring"]
 	stripe_mat.albedo_color = sk["stripe"]
 	trail_col = sk["trail"]
+	lobby_recolor()
 	var bmat := boost_fx.material_override as StandardMaterial3D
 	bmat.albedo_color = trail_col
 	bmat.emission = trail_col
@@ -810,31 +859,87 @@ func menu_button(text: String, w: float, cb: Callable) -> Button:
 
 
 func build_menu(layer: Node) -> void:
-	menu_box = VBoxContainer.new()
-	menu_box.add_theme_constant_override("separation", 12)
+	menu_box = Control.new()
+	menu_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(menu_box)
-	var r1 := HBoxContainer.new()
-	r1.alignment = BoxContainer.ALIGNMENT_CENTER
-	r1.add_theme_constant_override("separation", 14)
-	menu_box.add_child(r1)
-	var r2 := HBoxContainer.new()
-	r2.alignment = BoxContainer.ALIGNMENT_CENTER
-	r2.add_theme_constant_override("separation", 14)
-	menu_box.add_child(r2)
-	play_btn = menu_button("PLAY", 400, start_game)
-	r1.add_child(play_btn)
-	r1.add_child(menu_button("Maps", 190, open_maps))
-	r1.add_child(menu_button("Skins", 190, open_skins))
-	r2.add_child(menu_button("Streak", 190, open_streak))
-	r2.add_child(menu_button("Ranking", 190, open_board))
-	r2.add_child(menu_button("Settings", 190, open_settings))
-	menu_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 30)
+	nav_col = VBoxContainer.new()
+	nav_col.add_theme_constant_override("separation", 6)
+	nav_col.position = Vector2(40, 96)
+	menu_box.add_child(nav_col)
+	var items := [["Mode", open_mode], ["Maps", open_maps], ["Skins & Bundles", open_skins], ["Slide Pass", open_pass], ["Store", open_store], ["Streak", open_streak], ["Ranking", open_board], ["Settings", open_settings]]
+	for it in items:
+		var nb := menu_button(it[0], 270, it[1])
+		nb.custom_minimum_size = Vector2(270, 58)
+		nb.add_theme_font_size_override("font_size", 26)
+		nav_col.add_child(nb)
+	play_btn = menu_button("PLAY", 320, start_game)
+	play_btn.add_theme_font_size_override("font_size", 52)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.95, 0.5, 0.1)
+	psb.set_corner_radius_all(26)
+	psb.border_color = Color(1.0, 0.9, 0.5)
+	psb.set_border_width_all(4)
+	play_btn.add_theme_stylebox_override("normal", psb)
+	play_btn.add_theme_stylebox_override("hover", psb)
+	play_btn.add_theme_stylebox_override("pressed", psb)
+	play_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	play_btn.offset_left = -370.0
+	play_btn.offset_top = -170.0
+	play_btn.offset_right = -40.0
+	play_btn.offset_bottom = -40.0
+	menu_box.add_child(play_btn)
+	lobby_btn = menu_button("LOBBY", 240, show_ready)
+	lobby_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	lobby_btn.offset_left = 40.0
+	lobby_btn.offset_top = -130.0
+	lobby_btn.offset_right = 290.0
+	lobby_btn.offset_bottom = -40.0
+	menu_box.add_child(lobby_btn)
+	lobby_title = Label.new()
+	lobby_title.add_theme_font_size_override("font_size", 30)
+	lobby_title.add_theme_constant_override("outline_size", 8)
+	lobby_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	lobby_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	lobby_title.offset_left = 330.0
+	lobby_title.offset_right = -330.0
+	lobby_title.offset_top = 18.0
+	lobby_title.offset_bottom = 110.0
+	menu_box.add_child(lobby_title)
 	pause_row = HBoxContainer.new()
 	pause_row.add_theme_constant_override("separation", 14)
 	layer.add_child(pause_row)
 	pause_row.add_child(menu_button("Resume", 220, toggle_pause))
 	pause_row.add_child(menu_button("Settings", 220, open_settings))
 	pause_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
+	mode_panel = build_stub(layer, "MODE SELECT", ["Solo Run  (active)", "Race with bots: next build", "Knock-Out Arena: next build", "Meteor Survival: next build", "Coin & Combo Frenzy: next build"])
+	pass_panel = build_stub(layer, "SLIDE PASS", ["Season pass with 30 tiers (free + premium tracks).", "Coming in the economy build. Progress will count from runs you play now."])
+	store_panel = build_stub(layer, "STORE", ["Diamonds and Coins store (sandbox only, no real payments).", "Coming in the economy build."])
+
+
+func build_stub(layer: Node, title: String, lines: Array) -> Panel:
+	var r := make_modal(layer, title, 760, 520)
+	var vb: VBoxContainer = r[1]
+	for t in lines:
+		var l := Label.new()
+		l.text = str(t)
+		l.add_theme_font_size_override("font_size", 28)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(l)
+	return r[0]
+
+
+func open_mode() -> void:
+	open_modal(mode_panel)
+
+
+func open_pass() -> void:
+	open_modal(pass_panel)
+
+
+func open_store() -> void:
+	open_modal(store_panel)
 
 
 func make_modal(layer: Node, title: String, w: float, h: float) -> Array:
@@ -905,13 +1010,22 @@ func refresh_hud() -> void:
 	pad_l.visible = play and pads_on and free_ui
 	pad_r.visible = play and pads_on and free_ui
 	hud_dist.visible = (play or state == 2) and free_ui
-	hud_coin.visible = (play or state == 2) and free_ui
+	hud_coin.visible = free_ui
 	hud_speed.visible = play and free_ui
 	menu_box.visible = (state != 1) and free_ui and not paused
 	pause_row.visible = paused and free_ui
 	hud_msg.visible = free_ui
+	nav_col.visible = state == 0
+	lobby_btn.visible = state == 2
+	lobby_title.visible = state == 0
+	var sm := ""
+	if streak_msg != "":
+		sm = "\n" + streak_msg
+	lobby_title.text = "%s\nBest here %d m   Streak %d%s" % [NAMES[cur_map], int(best_map[cur_map]), streak, sm]
+	if state == 0:
+		hud_coin.text = "Coins %d" % wallet
 	if play_btn:
-		play_btn.text = "PLAY: " + MAP_SHORT[cur_map]
+		play_btn.text = "RETRY" if state == 2 else "PLAY"
 
 
 func clear_box(box: Control) -> void:
@@ -1026,6 +1140,14 @@ func map_colors(i: int) -> Array:
 		return [Color(0.9, 0.5, 0.25), Color(1.0, 0.82, 0.55), Color(0.9, 0.7, 0.25), Color(0.5, 0.33, 0.18)]
 	if i == 2:
 		return [Color(0.3, 0.18, 0.5), Color(1.0, 0.55, 0.3), Color(0.85, 0.4, 0.25), Color(0.1, 0.8, 0.85)]
+	if i == 4:
+		return [Color(0.12, 0.02, 0.3), Color(1.0, 0.25, 0.7), Color(0.1, 0.05, 0.25), Color(0.1, 1.0, 1.0)]
+	if i == 5:
+		return [Color(0.45, 0.7, 0.95), Color(0.9, 0.97, 1.0), Color(0.85, 0.93, 1.0), Color(1.0, 0.35, 0.05)]
+	if i == 6:
+		return [Color(0.3, 0.6, 1.0), Color(1.0, 0.95, 0.85), Color(0.95, 0.95, 1.0), Color(0.9, 0.8, 0.4)]
+	if i == 7:
+		return [Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.1, 0.08), Color(1.0, 0.5, 0.1)]
 	return [Color(0.04, 0.08, 0.22), Color(0.3, 0.35, 0.65), Color(0.12, 0.3, 0.28), Color(0.3, 0.25, 0.85)]
 
 
@@ -1045,8 +1167,8 @@ func refresh_maps() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	maps_box.add_child(grid)
-	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river"]
-	for i in range(4):
+	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes"]
+	for i in range(8):
 		var cols: Array = map_colors(i)
 		var card := VBoxContainer.new()
 		card.custom_minimum_size = Vector2(380, 0)
@@ -1341,7 +1463,7 @@ func refresh_board() -> void:
 		lb_tab = 1 - lb_tab
 		refresh_board()))
 	bar.add_child(board_btn("Map: " + MAP_SHORT[lb_map], func() -> void:
-		lb_map = (lb_map + 1) % 4
+		lb_map = (lb_map + 1) % 8
 		refresh_board()))
 	if lb_tab == 0:
 		bar.add_child(board_btn("Region: " + REGIONS[lb_region], func() -> void:
@@ -1526,10 +1648,12 @@ func reset_game() -> void:
 	last_zone = -1
 	next_idx = start_idx * ZONE_CHUNKS - 1
 	splashed.clear()
+	clear_strikes()
 	player.position = Vector3(0, 0, -2 - float(start_idx * ZONE_CHUNKS) * CHUNK_LEN)
-	extend_track()
-	update_player_xform(0.0)
-	update_camera(1.0)
+	if state != 0:
+		extend_track()
+		update_player_xform(0.0)
+		update_camera(1.0)
 
 
 func toggle_pause() -> void:
@@ -1544,12 +1668,104 @@ func toggle_pause() -> void:
 
 func show_ready() -> void:
 	state = 0
+	paused = false
+	get_tree().paused = false
+	reset_game()
 	set_zone_look(cur_map, 1.0)
-	var extra := ""
-	if streak_msg != "":
-		extra = "\n" + streak_msg
-	hud_msg.text = "SLIDE RUNNER\n%s\nBest here: %d m   Streak: %d%s" % [NAMES[cur_map], int(best_map[cur_map]), streak, extra]
+	hud_msg.text = ""
+	player.position = LOBBY + Vector3(0, 0.15, 0)
+	player.rotation = Vector3.ZERO
+	rig.rotation = Vector3.ZERO
+	rig.position = Vector3.ZERO
+	rig.scale = Vector3.ONE
+	fx.emitting = false
+	boost_fx.emitting = false
 	refresh_hud()
+
+
+func build_lobby() -> void:
+	lobby = Node3D.new()
+	lobby.position = LOBBY
+	add_child(lobby)
+	add_cyl(lobby, 7.0, 7.0, 0.3, Vector3(0, -0.9, 0), Color(0.1, 0.12, 0.2))
+	add_cyl(lobby, 3.6, 3.6, 0.6, Vector3(0, -0.3, 0), Color(0.18, 0.2, 0.3))
+	var rm := MeshInstance3D.new()
+	var tr := TorusMesh.new()
+	tr.inner_radius = 3.4
+	tr.outer_radius = 3.75
+	tr.rings = 40
+	tr.ring_segments = 6
+	rm.mesh = tr
+	rm.material_override = mat(Color(0.2, 0.8, 1.0), 2.5)
+	rm.position = Vector3(0, 0.03, 0)
+	lobby.add_child(rm)
+	lobby_glow.append(rm)
+	for i in range(6):
+		var a := float(i) * TAU / 6.0
+		var pp := Vector3(sin(a) * 5.4, 0, cos(a) * 5.4)
+		add_cyl(lobby, 0.3, 0.35, 3.2, pp + Vector3(0, 0.6, 0), Color(0.2, 0.22, 0.32))
+		var top := add_sphere(lobby, 0.4, pp + Vector3(0, 2.4, 0), Color(0.2, 0.8, 1.0))
+		top.material_override = mat(Color(0.2, 0.8, 1.0), 2.5)
+		lobby_glow.append(top)
+	for i in range(10):
+		var a2 := float(i) * TAU / 10.0
+		var cube := add_box(lobby, Vector3(0.4, 0.4, 0.4), Vector3(sin(a2) * 7.5, 1.5, cos(a2) * 7.5), Color(0.2, 0.8, 1.0), 2.0)
+		lobby_glow.append(cube)
+		lobby_items.append({"n": cube, "ph": float(i), "y": 1.0 + float(i % 3) * 0.8})
+	var sp := CPUParticles3D.new()
+	sp.amount = 36
+	sp.lifetime = 3.0
+	sp.direction = Vector3(0, 1, 0)
+	sp.spread = 20.0
+	sp.initial_velocity_min = 0.6
+	sp.initial_velocity_max = 1.4
+	sp.gravity = Vector3.ZERO
+	sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sp.emission_sphere_radius = 4.0
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	sm.radial_segments = 6
+	sm.rings = 3
+	sp.mesh = sm
+	sp.material_override = mat(Color(1.0, 1.0, 1.0), 2.5)
+	sp.position = Vector3(0, 0.2, 0)
+	lobby.add_child(sp)
+	lobby_light = OmniLight3D.new()
+	lobby_light.position = Vector3(0, 3.0, 2.5)
+	lobby_light.omni_range = 14.0
+	lobby_light.light_energy = 1.5
+	lobby.add_child(lobby_light)
+	lobby_recolor()
+
+
+func lobby_recolor() -> void:
+	if lobby == null:
+		return
+	var c: Color = SKINS[equipped]["ring"]
+	for g in lobby_glow:
+		var m := g.material_override as StandardMaterial3D
+		m.albedo_color = c
+		m.emission = c
+	lobby_light.light_color = c
+
+
+func animate_lobby(delta: float) -> void:
+	lobby_ang += delta * 0.3
+	lobby_light.light_energy = 1.5 + sin(run_time * 2.0) * 0.5
+	for it in lobby_items:
+		var n: Node3D = it["n"]
+		n.position.y = float(it["y"]) + sin(run_time * 1.2 + float(it["ph"])) * 0.4
+		n.rotate_y(delta)
+	player.position = LOBBY + Vector3(0, 0.15 + sin(run_time * 2.0) * 0.05, 0)
+	player.rotation.y = sin(run_time * 0.8) * 0.2
+
+
+func lobby_camera(delta: float) -> void:
+	var want := LOBBY + Vector3(sin(lobby_ang) * 5.4, 2.3, cos(lobby_ang) * 5.4)
+	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
+	cam.look_at(LOBBY + Vector3(0, 1.0, 0))
+	cam.fov = lerpf(cam.fov, 52.0, minf(1.0, delta * 4.0))
 
 
 func start_game() -> void:
@@ -1557,8 +1773,8 @@ func start_game() -> void:
 	paused = false
 	pause_btn.text = "II"
 	update_streak()
-	reset_game()
 	state = 1
+	reset_game()
 	hud_msg.text = ""
 	run_time = 0.0
 	play_sfx("boost", -6.0)
@@ -1589,7 +1805,7 @@ func on_tap() -> void:
 	if cur_modal != null or paused:
 		return
 	if state == 0:
-		start_game()
+		return
 	elif state == 2 and over_t > 0.7:
 		start_game()
 	elif state == 1:
@@ -1651,6 +1867,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				on_tap()
 			touching = false
 	elif event is InputEventScreenDrag:
+		if touching and state == 0 and cur_modal == null:
+			lobby_ang -= event.relative.x * 0.012
 		if touching and state == 1 and cur_modal == null:
 			touch_moved += event.relative.length()
 			u_target += event.relative.x * DRAGK[preset]
@@ -1678,6 +1896,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					do_dash()
 				else:
 					on_tap()
+			elif k == KEY_ENTER or k == KEY_KP_ENTER:
+				if state != 1 and cur_modal == null:
+					start_game()
 			elif k == KEY_ESCAPE or k == KEY_P:
 				toggle_pause()
 
@@ -1759,7 +1980,7 @@ func update_play(delta: float) -> void:
 	jump_buf = maxf(0.0, jump_buf - delta)
 	coyote = maxf(0.0, coyote - delta)
 	slide_t = maxf(0.0, slide_t - delta)
-	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset]
+	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset] * (1.25 if cur_map == 7 else 1.0)
 	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0
 	speed += slope * GRAVITY * 0.9 * delta
 	speed += (base - speed) * 0.35 * delta
@@ -1769,6 +1990,8 @@ func update_play(delta: float) -> void:
 	player.position.z -= speed * delta
 	dist += speed * delta
 	var lim := 5.8 if is_tunnel(idx) else (9.0 if zone == 1 else 7.5)
+	if cur_map == 7:
+		lim = minf(lim, 4.5)
 	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
 		u_target -= STEER[preset] * delta
 	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
@@ -1782,6 +2005,8 @@ func update_play(delta: float) -> void:
 			u_target += tl * STEER[preset] * delta
 	u_target = clampf(u_target, -lim, lim)
 	var resp: float = RESP[preset]
+	if cur_map == 5:
+		resp *= 0.45
 	if py > 0.05:
 		resp *= 0.85
 	u = lerpf(u, u_target, minf(1.0, delta * resp))
@@ -1807,6 +2032,14 @@ func update_play(delta: float) -> void:
 			py = 0.02
 	if py <= 0.05:
 		coyote = 0.1
+	if cur_map == 7 or cur_map == 5:
+		strike_t -= delta
+		if strike_t <= 0.0:
+			strike_t = rng.randf_range(0.9, 1.7) if cur_map == 7 else rng.randf_range(2.0, 3.2)
+			spawn_strike(cur_map == 7, lim)
+	update_strikes(delta)
+	if state != 1:
+		return
 	extend_track()
 	cull()
 	carve_wheat()
@@ -1893,13 +2126,13 @@ func animate(delta: float) -> void:
 	hud_banner.modulate.a = clampf(banner_t, 0.0, 1.0)
 	shake = maxf(0.0, shake - delta * 1.8)
 	if state == 0:
-		player.position.z -= 6.0 * delta
-		update_player_xform(delta)
-		extend_track()
-		cull()
+		animate_lobby(delta)
 
 
 func update_camera(delta: float) -> void:
+	if state == 0:
+		lobby_camera(delta)
+		return
 	var pz := player.position.z
 	var k := minf(1.0, delta * 7.0)
 	var bz := pz + 9.5
@@ -1967,7 +2200,9 @@ func spawn_chunk(idx: int) -> void:
 		var z := z0 - 7.0 - float(r) * 9.0
 		var roll := rng.randf()
 		var uu := rng.randf_range(-5.0, 5.0)
-		if roll < 0.14:
+		if cur_map == 7:
+			uu = rng.randf_range(-3.6, 3.6)
+		if roll < (0.3 if cur_map == 7 else 0.14):
 			add_obstacle(ch, 1, uu, z)
 		elif roll < 0.34:
 			add_obstacle(ch, 2, uu, z)
@@ -2088,6 +2323,14 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 
 
 func map_cols(zn: int) -> Array:
+	if zn == 4:
+		return [Color(0.08, 0.04, 0.18), Color(0.15, 0.08, 0.3), Color(0.1, 0.9, 0.95), Color(0.9, 0.1, 0.8), Color(0.9, 0.1, 0.8), Color(0.1, 0.9, 0.95), Color(0.15, 0.08, 0.3), Color(0.08, 0.04, 0.18)]
+	if zn == 5:
+		return [Color(0.88, 0.95, 1.0), Color(0.72, 0.86, 0.98), Color(0.55, 0.72, 0.9), Color(0.5, 0.8, 1.0), Color(0.5, 0.8, 1.0), Color(0.55, 0.72, 0.9), Color(0.72, 0.86, 0.98), Color(0.88, 0.95, 1.0)]
+	if zn == 6:
+		return [Color(0.7, 0.78, 0.9), Color(0.65, 0.74, 0.88), Color(0.8, 0.62, 0.3), Color(0.35, 0.6, 0.9), Color(0.35, 0.6, 0.9), Color(0.8, 0.62, 0.3), Color(0.65, 0.74, 0.88), Color(0.7, 0.78, 0.9)]
+	if zn == 7:
+		return [Color(0.1, 0.08, 0.08), Color(0.2, 0.12, 0.1), Color(0.55, 0.18, 0.05), Color(0.9, 0.25, 0.05), Color(0.9, 0.25, 0.05), Color(0.55, 0.18, 0.05), Color(0.2, 0.12, 0.1), Color(0.1, 0.08, 0.08)]
 	if zn == 2:
 		return [Color(0.85, 0.5, 0.32), Color(0.9, 0.58, 0.36), Color(0.95, 0.75, 0.5), Color(0.1, 0.72, 0.85), Color(0.1, 0.72, 0.85), Color(0.95, 0.75, 0.5), Color(0.9, 0.58, 0.36), Color(0.85, 0.5, 0.32)]
 	if zn == 3:
@@ -2096,6 +2339,14 @@ func map_cols(zn: int) -> Array:
 
 
 func tun_cols() -> Array:
+	if cur_map == 4:
+		return [Color(0.9, 0.1, 0.8), Color(0.1, 0.9, 0.95)]
+	if cur_map == 5:
+		return [Color(0.6, 0.85, 1.0), Color(0.9, 0.97, 1.0)]
+	if cur_map == 6:
+		return [Color(0.95, 0.9, 0.6), Color(0.7, 0.85, 1.0)]
+	if cur_map == 7:
+		return [Color(0.9, 0.25, 0.05), Color(0.25, 0.1, 0.08)]
 	if cur_map == 2:
 		return [Color(0.95, 0.5, 0.3), Color(0.2, 0.8, 0.85)]
 	if cur_map == 3:
@@ -2307,6 +2558,8 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			variety = 5 if rng.randf() < 0.5 else 0
 		elif cur_map == 3:
 			variety = 6 if rng.randf() < 0.5 else 0
+		elif cur_map >= 4:
+			variety = 7
 		if variety == 0:
 			add_box(n, Vector3(1.6, 1.6, 1.6), Vector3(0, 0.8, 0), Color(0.62, 0.42, 0.22))
 			add_box(n, Vector3(1.7, 0.2, 1.7), Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.15))
@@ -2320,6 +2573,12 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["w"] = 3.0
 			o["d"] = 0.3
 			o["c"] = Color(0.7, 0.5, 0.3)
+		elif variety == 7:
+			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1)][cur_map - 4]
+			add_box(n, Vector3(1.5, 1.5, 1.5), Vector3(0, 0.75, 0), Color(0.15, 0.15, 0.25))
+			add_box(n, Vector3(1.1, 1.1, 1.6), Vector3(0, 0.75, 0), bc, 1.8)
+			o["w"] = 0.9
+			o["c"] = bc
 		elif variety == 5:
 			var lg := add_cyl(n, 0.7, 0.7, 4.0, Vector3(0, 0.7, 0), Color(0.5, 0.32, 0.18))
 			lg.rotation.z = PI / 2.0
@@ -2355,6 +2614,22 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			add_box(n, Vector3(1.6, 4.0, 1.6), Vector3(0, 2.0, 0), Color(0.3, 0.3, 0.38))
 			add_box(n, Vector3(1.9, 0.4, 1.9), Vector3(0, 4.1, 0), Color(0.2, 0.2, 0.28))
 			add_box(n, Vector3(0.8, 0.5, 0.8), Vector3(0, 4.5, 0), Color(0.4, 1.0, 0.9), 2.0)
+		elif cur_map == 4:
+			add_box(n, Vector3(0.5, 3.0, 0.5), Vector3(-1.4, 1.5, 0), Color(0.1, 0.1, 0.2))
+			add_box(n, Vector3(0.5, 3.0, 0.5), Vector3(1.4, 1.5, 0), Color(0.1, 0.1, 0.2))
+			glow_box(n, Vector3(2.8, 0.25, 0.25), Vector3(0, 1.3, 0), Color(1.0, 0.1, 0.3))
+			glow_box(n, Vector3(2.8, 0.25, 0.25), Vector3(0, 2.2, 0), Color(1.0, 0.1, 0.3))
+		elif cur_map == 5:
+			var lp := add_cyl(n, 1.7, 1.7, 0.4, Vector3(0, 0.2, 0), Color(1.0, 0.35, 0.05))
+			lp.material_override = mat(Color(1.0, 0.4, 0.05), 2.4)
+			add_sphere(n, 0.9, Vector3(1.4, 0.7, 0), Color(0.2, 0.15, 0.15))
+		elif cur_map == 6:
+			add_box(n, Vector3(1.6, 4.5, 1.6), Vector3(0, 2.25, 0), Color(0.92, 0.9, 0.85))
+			add_box(n, Vector3(2.0, 0.5, 2.0), Vector3(0, 4.7, 0), Color(0.95, 0.8, 0.3))
+		elif cur_map == 7:
+			add_cyl(n, 1.3, 0.0, 4.5, Vector3(0, 2.2, 0), Color(0.12, 0.1, 0.11))
+			var core := add_cyl(n, 0.5, 0.0, 2.0, Vector3(0, 1.0, 0.0), Color(1.0, 0.4, 0.05))
+			core.material_override = mat(Color(1.0, 0.4, 0.05), 2.5)
 		elif cur_map == 0:
 			add_box(n, Vector3(3.2, 3.0, 1.6), Vector3(0, 1.5, 0), Color(0.5, 0.5, 0.55))
 			add_box(n, Vector3(3.3, 0.5, 1.7), Vector3(0, 2.4, 0), Color(0.95, 0.8, 0.1))
@@ -2459,6 +2734,9 @@ func make_waterfall(ch: Node3D, p: Vector3, rock: Color) -> void:
 
 
 func decorate_wild(ch: Node3D, idx: int, zn: int, z0: float) -> void:
+	if zn >= 4:
+		decorate_new(ch, idx, zn, z0)
+		return
 	if zn == 2:
 		for i in range(3):
 			var z := z0 - 6.0 - float(i) * 13.0
@@ -2520,3 +2798,179 @@ func decorate_wild(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var tp := wpos(tsd * rng.randf_range(12.0, 18.0), tz, 0.0)
 			add_cyl(ch, 0.3, 0.3, 1.5, tp + Vector3(0, 0.75, 0), Color(0.3, 0.2, 0.15))
 			add_cyl(ch, 1.9, 0.0, 6.0, tp + Vector3(0, 4.0, 0), Color(0.08, 0.3, 0.28))
+
+
+func glow_box(ch: Node3D, size: Vector3, p: Vector3, c: Color) -> void:
+	add_box(ch, size, p, c, 2.5)
+
+
+func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
+	if zn == 4:
+		for i in range(4):
+			var z := z0 - 4.0 - float(i) * 10.0
+			for sd in [-1.0, 1.0]:
+				var h := rng.randf_range(10.0, 26.0)
+				var pp := wpos(float(sd) * rng.randf_range(15.0, 22.0), z, 0.0)
+				add_box(ch, Vector3(3.0, h, 3.0), pp + Vector3(0, h * 0.5, 0), Color(0.1, 0.08, 0.22))
+				var neon := Color(0.1, 1.0, 1.0) if (i + idx) % 2 == 0 else Color(1.0, 0.2, 0.8)
+				glow_box(ch, Vector3(0.3, h, 0.3), pp + Vector3(1.6 * float(sd) * -1.0, h * 0.5, 0), neon)
+				glow_box(ch, Vector3(3.1, 0.3, 3.1), pp + Vector3(0, h * 0.6, 0), neon)
+		if idx % 2 == 0:
+			var gz := z0 - 20.0
+			var gc := curve(gz)
+			var gy := hgt(gz)
+			for sx in [-9.0, 9.0]:
+				glow_box(ch, Vector3(0.7, 9.0, 0.7), Vector3(gc + float(sx), gy + 4.5, gz), Color(0.1, 1.0, 1.0))
+			glow_box(ch, Vector3(19.0, 0.6, 0.6), Vector3(gc, gy + 9.0, gz), Color(1.0, 0.2, 0.8))
+			glow_box(ch, Vector3(17.0, 0.2, 0.2), Vector3(gc, gy + 7.5, gz), Color(0.1, 1.0, 1.0))
+		for i in range(6):
+			var fz := z0 - rng.randf_range(0.0, 40.0)
+			var fc := Color(0.1, 1.0, 1.0) if i % 2 == 0 else Color(1.0, 0.2, 0.8)
+			var cube := add_box(ch, Vector3(0.9, 0.9, 0.9), Vector3(curve(fz) + rng.randf_range(-14.0, 14.0), hgt(fz) + rng.randf_range(3.0, 10.0), fz), fc, 2.0)
+			drifters.append({"n": cube, "x": cube.position.x, "ph": rng.randf() * 6.0})
+	elif zn == 5:
+		for i in range(3):
+			var z := z0 - 5.0 - float(i) * 13.0
+			for sd in [-1.0, 1.0]:
+				var pp := wpos(float(sd) * rng.randf_range(15.0, 24.0), z, 0.0)
+				var h := rng.randf_range(8.0, 20.0)
+				add_cyl(ch, 3.5, 0.0, h, pp + Vector3(0, h * 0.5, 0), Color(0.75, 0.9, 1.0))
+				add_cyl(ch, 1.5, 0.0, h * 0.6, pp + Vector3(3.0, h * 0.3, 1.0), Color(0.6, 0.85, 1.0))
+		for i in range(3):
+			var lz := z0 - 6.0 - float(i) * 12.0
+			var lsd := 1.0 if (i + idx) % 2 == 0 else -1.0
+			var lp := wpos(lsd * rng.randf_range(10.0, 13.0), lz, 0.0)
+			var pool := add_cyl(ch, 2.6, 2.6, 0.2, lp + Vector3(0, 0.1, 0), Color(1.0, 0.35, 0.05))
+			pool.material_override = mat(Color(1.0, 0.4, 0.05), 2.2)
+			add_sphere(ch, 1.2, lp + Vector3(3.2, 0.6, 0.5), Color(0.2, 0.15, 0.15), Vector3(1.0, 0.7, 1.0))
+		for i in range(3):
+			var cz := z0 - rng.randf_range(2.0, 38.0)
+			var cp := wpos(rng.randf_range(-12.0, 12.0) + 12.0 * (1.0 if i % 2 == 0 else -1.0), cz, 0.0)
+			var cr := add_cyl(ch, 0.5, 0.0, 2.4, cp + Vector3(0, 1.2, 0), Color(0.5, 0.95, 1.0))
+			cr.material_override = mat(Color(0.5, 0.95, 1.0), 1.5)
+	elif zn == 6:
+		for i in range(3):
+			var z := z0 - 5.0 - float(i) * 13.0
+			for sd in [-1.0, 1.0]:
+				var pp := wpos(float(sd) * rng.randf_range(14.0, 22.0), z, rng.randf_range(-2.0, 8.0))
+				add_box(ch, Vector3(9.0, 1.5, 9.0), pp, Color(0.85, 0.82, 0.78))
+				add_box(ch, Vector3(1.0, 6.0, 1.0), pp + Vector3(-3, 3.7, -3), Color(0.9, 0.88, 0.8))
+				add_box(ch, Vector3(1.0, 6.0, 1.0), pp + Vector3(3, 3.7, 3), Color(0.9, 0.88, 0.8))
+				add_box(ch, Vector3(8.0, 0.6, 8.0), pp + Vector3(0, 7.0, 0), Color(0.85, 0.35, 0.3))
+		if idx % 2 == 0:
+			var gz := z0 - 18.0
+			var gc := curve(gz)
+			var gy := hgt(gz)
+			for sx in [-8.5, 8.5]:
+				add_box(ch, Vector3(1.2, 9.0, 1.2), Vector3(gc + float(sx), gy + 4.5, gz), Color(0.92, 0.9, 0.85))
+			add_box(ch, Vector3(20.0, 1.0, 1.6), Vector3(gc, gy + 9.4, gz), Color(0.95, 0.8, 0.3))
+		for i in range(7):
+			var cz := z0 - rng.randf_range(0.0, 40.0)
+			var cl := add_sphere(ch, rng.randf_range(3.0, 6.0), Vector3(curve(cz) + rng.randf_range(-40.0, 40.0), hgt(cz) + rng.randf_range(-12.0, 14.0), cz), Color(1.0, 1.0, 1.0), Vector3(1.8, 0.6, 1.0))
+			cl.material_override = mat(Color(1.0, 1.0, 1.0), 0.4)
+			drifters.append({"n": cl, "x": cl.position.x, "ph": rng.randf() * 6.0})
+	else:
+		for i in range(4):
+			var z := z0 - 4.0 - float(i) * 10.0
+			for sd in [-1.0, 1.0]:
+				var pp := wpos(float(sd) * rng.randf_range(14.0, 24.0), z, 0.0)
+				var h := rng.randf_range(6.0, 18.0)
+				add_cyl(ch, 2.5, 0.0, h, pp + Vector3(0, h * 0.5, 0), Color(0.12, 0.1, 0.11))
+				var ember := add_cyl(ch, 0.5, 0.0, h * 0.4, pp + Vector3(0, h * 0.2, 0), Color(1.0, 0.4, 0.05))
+				ember.material_override = mat(Color(1.0, 0.4, 0.05), 2.0)
+		var moon := add_sphere(ch, 9.0, Vector3(curve(z0 - 20.0) + (60.0 if idx % 2 == 0 else -60.0), 55.0, z0 - 20.0), Color(1.0, 0.3, 0.1))
+		moon.material_override = mat(Color(1.0, 0.3, 0.1), 1.5)
+		for i in range(8):
+			var ez := z0 - rng.randf_range(0.0, 40.0)
+			var em := add_sphere(ch, 0.2, Vector3(curve(ez) + rng.randf_range(-14.0, 14.0), hgt(ez) + rng.randf_range(2.0, 12.0), ez), Color(1.0, 0.5, 0.1))
+			em.material_override = mat(Color(1.0, 0.5, 0.1), 3.0)
+			drifters.append({"n": em, "x": em.position.x, "ph": rng.randf() * 6.0})
+
+
+# ---------------------------------------------------------------- meteors and geysers (telegraphed)
+func clear_strikes() -> void:
+	for st in strikes:
+		for k in ["ring", "body"]:
+			var nd = st[k]
+			if nd != null and is_instance_valid(nd):
+				nd.queue_free()
+	strikes.clear()
+	strike_t = 2.0
+
+
+func spawn_strike(meteor: bool, lim: float) -> void:
+	var z := player.position.z - speed * 1.5 - 6.0
+	var uu := clampf(u_target + rng.randf_range(-2.8, 2.8), -lim, lim)
+	var p := wpos(uu, z, 0.1)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 1.25
+	tm.outer_radius = 1.9
+	tm.rings = 24
+	tm.ring_segments = 6
+	ring.mesh = tm
+	ring.material_override = mat(Color(1.0, 1.0, 0.5), 4.0)
+	ring.position = p
+	add_child(ring)
+	var body: Node3D = null
+	if meteor:
+		body = Node3D.new()
+		add_child(body)
+		add_sphere(body, 1.1, Vector3.ZERO, Color(0.25, 0.18, 0.15))
+		var core := add_sphere(body, 0.8, Vector3(0, 0, 0.4), Color(1.0, 0.5, 0.1))
+		core.material_override = mat(Color(1.0, 0.5, 0.1), 2.5)
+		body.position = p + Vector3(0, 45, -10)
+	strikes.append({"ring": ring, "body": body, "p": p, "t": 0.0, "hit": false, "meteor": meteor, "u": uu, "z": z})
+
+
+func update_strikes(delta: float) -> void:
+	var keep: Array = []
+	for st in strikes:
+		st["t"] += delta
+		var t: float = st["t"]
+		var ring: MeshInstance3D = st["ring"]
+		var p: Vector3 = st["p"]
+		var meteor: bool = st["meteor"]
+		if not st["hit"]:
+			var f := clampf(t / 1.4, 0.0, 1.0)
+			ring.scale = Vector3.ONE * (1.35 - 0.35 * f + 0.08 * sin(t * 20.0))
+			if meteor:
+				var bd: Node3D = st["body"]
+				bd.position = p + Vector3(0, lerpf(45.0, 0.8, f * f), lerpf(-10.0, 0.0, f))
+			if t >= 1.4:
+				st["hit"] = true
+				st["t"] = 0.0
+				shake = maxf(shake, 0.9)
+				play_sfx("smash", -2.0)
+				if meteor:
+					var bd2: Node3D = st["body"]
+					bd2.visible = false
+				else:
+					var col := add_cyl(self, 1.0, 0.7, 1.0, p + Vector3(0, 0.5, 0), Color(1.0, 0.5, 0.1))
+					col.material_override = mat(Color(1.0, 0.5, 0.1), 2.5)
+					st["body"] = col
+				for i in range(8):
+					var piece := add_box(self, Vector3(0.35, 0.35, 0.35) * rng.randf_range(0.6, 1.5), p + Vector3(0, 0.6, 0), Color(0.35, 0.2, 0.12) if meteor else Color(1.0, 0.5, 0.1), 0.0 if meteor else 2.0)
+					var v := Vector3(rng.randf_range(-7, 7), rng.randf_range(5, 12), rng.randf_range(-7, 7))
+					debris.append({"n": piece, "v": v, "w": Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8)), "life": 1.4})
+				var dx := absf(u - float(st["u"]))
+				var dz := absf(player.position.z - float(st["z"]))
+				var ymax := 1.8 if meteor else 3.5
+				if dx < 2.0 and dz < 2.3 and py < ymax and boost_t <= 0.0 and not god:
+					clear_strikes()
+					game_over("METEOR HIT!" if meteor else "LAVA GEYSER!")
+					return
+		else:
+			ring.scale = Vector3.ONE * (1.0 + t * 7.0)
+			if not meteor:
+				var cl: MeshInstance3D = st["body"]
+				var hh := minf(1.0 + t * 30.0, 9.0)
+				cl.scale = Vector3(1.0, hh, 1.0)
+				cl.position = p + Vector3(0, hh * 0.5, 0)
+			if t > 0.45:
+				ring.queue_free()
+				if st["body"] != null and is_instance_valid(st["body"]):
+					st["body"].queue_free()
+				continue
+		keep.append(st)
+	strikes = keep
