@@ -178,6 +178,51 @@ var hit_cd := 0.0
 var strikes: Array = []
 var strike_t := 2.0
 var lobby: Node3D = null
+var ins_l := 20.0
+var ins_r := 20.0
+var ins_t := 14.0
+var ins_b := 16.0
+var hero_yaw := 0.0
+var hero_vel := 0.0
+var pf_name: Label
+var pf_lvl: Label
+var pf_bar: ProgressBar
+var pf_cc: Label
+var pf_rank: Label
+var pf_rank_ic: ColorRect
+var pf_avatar: Panel
+var pf_av_in: Panel
+var cur_coins: Label
+var cur_dia: Label
+var pass_lbl: Label
+var pass_bar2: ProgressBar
+var dot_streak: Panel
+var dot_spin: Panel
+var thumb_a: ColorRect
+var thumb_b: ColorRect
+var thumb_c: ColorRect
+var card_map: Label
+var card_mode: Label
+var squad: Array = [null, null]
+var squad_nm: Array = ["", ""]
+var squad_btns: Array = []
+var shine: ColorRect
+var fade_rect: ColorRect
+var fading := false
+var toast_lbl: Label
+var toast_t := 0.0
+var spin_day := 0
+var spin_panel: Panel
+var spin_box: VBoxContainer
+var spin_lbl: Label
+var spinning := false
+var spin_msg := ""
+var lobby_aura: CPUParticles3D
+var holo: MeshInstance3D
+var lobby_beams: Array = []
+var lobby_fall: Array = []
+const SQUAD_POS := [Vector3(-2.5, 0.0, -1.6), Vector3(2.5, 0.0, -1.6)]
+const SPIN_R := [["50 coins", 0], ["100 coins", 1], ["200 coins", 2], ["5 diamonds", 3], ["40 pass XP", 4], ["1 streak shield", 5]]
 var dia := 0
 var pass_xp := 0
 var pass_prem := false
@@ -198,7 +243,7 @@ var lobby_ang := 2.6
 var lobby_light: OmniLight3D
 var lobby_glow: Array = []
 var lobby_items: Array = []
-var nav_col: VBoxContainer
+var nav_col: Control
 var lobby_btn: Button
 var lobby_title: Label
 var mode_panel: Panel
@@ -370,6 +415,7 @@ func load_settings() -> void:
 		lost_streak = int(cf.get_value("e", "lost_streak", 0))
 		lost_claimed = cf.get_value("e", "lost_claimed", [])
 		runs_total = int(cf.get_value("e", "runs_total", 0))
+		spin_day = int(cf.get_value("e", "spin_day", 0))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 	if country == "":
 		var loc := OS.get_locale()
@@ -419,6 +465,7 @@ func save_settings() -> void:
 	cf.set_value("e", "lost_streak", lost_streak)
 	cf.set_value("e", "lost_claimed", lost_claimed)
 	cf.set_value("e", "runs_total", runs_total)
+	cf.set_value("e", "spin_day", spin_day)
 	cf.set_value("e", "wins_total", wins_total)
 	cf.save("user://settings.cfg")
 
@@ -938,36 +985,539 @@ func menu_button(text: String, w: float, cb: Callable) -> Button:
 	return b
 
 
+func compute_insets() -> void:
+	var win := DisplayServer.window_get_size()
+	var sa := DisplayServer.get_display_safe_area()
+	var vp := get_viewport().get_visible_rect().size
+	var k := vp.x / maxf(float(win.x), 1.0)
+	var l := 0.0
+	var r := 0.0
+	var t := 0.0
+	var b := 0.0
+	if sa.size.x > 0 and sa.size.y > 0:
+		l = float(sa.position.x) * k
+		r = maxf(0.0, float(win.x) - float(sa.end.x)) * k
+		t = float(sa.position.y) * k
+		b = maxf(0.0, float(win.y) - float(sa.end.y)) * k
+	ins_l = clampf(l, 0.0, 90.0) + 20.0
+	ins_r = clampf(r, 0.0, 90.0) + 20.0
+	ins_t = clampf(t, 0.0, 60.0) + 14.0
+	ins_b = clampf(b, 0.0, 60.0) + 16.0
+
+
+func ui_click() -> void:
+	play_sfx("ui")
+
+
+func toast(t: String) -> void:
+	toast_lbl.text = t
+	toast_t = 2.4
+
+
+func play_pressed() -> void:
+	if fading:
+		return
+	if state == 2:
+		play_sfx("ui")
+		start_game()
+		return
+	fading = true
+	play_sfx("play")
+	var tw := create_tween()
+	tw.tween_property(fade_rect, "color:a", 1.0, 0.2)
+	tw.tween_callback(func() -> void:
+		start_game()
+		fading = false)
+	tw.tween_property(fade_rect, "color:a", 0.0, 0.3)
+
+
+func place(c: Control, ax: int, ay: int, x: float, y: float, w: float, h: float) -> void:
+	c.anchor_left = float(ax)
+	c.anchor_right = float(ax)
+	c.anchor_top = float(ay)
+	c.anchor_bottom = float(ay)
+	var l := (x + ins_l) if ax == 0 else (-(x + ins_r) - w)
+	var t := (y + ins_t) if ay == 0 else (-(y + ins_b) - h)
+	c.offset_left = l
+	c.offset_right = l + w
+	c.offset_top = t
+	c.offset_bottom = t + h
+
+
+func glass_style(col: Color, bg := Color(0.04, 0.06, 0.13, 0.84)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = col
+	sb.set_border_width_all(3)
+	sb.corner_radius_top_left = 4
+	sb.corner_radius_top_right = 20
+	sb.corner_radius_bottom_right = 4
+	sb.corner_radius_bottom_left = 20
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.35)
+	sb.shadow_size = 8
+	return sb
+
+
+func glass_box(parent: Node, ax: int, ay: int, x: float, y: float, w: float, h: float, col: Color) -> Panel:
+	var pn := Panel.new()
+	pn.add_theme_stylebox_override("panel", glass_style(col))
+	place(pn, ax, ay, x, y, w, h)
+	parent.add_child(pn)
+	return pn
+
+
+func ulabel(parent: Node, text: String, fs: int, pos: Vector2, col := Color(1, 1, 1)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 4)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func tap_area(parent: Control, cb: Callable) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.focus_mode = Control.FOCUS_NONE
+	var hov := StyleBoxFlat.new()
+	hov.bg_color = Color(1, 1, 1, 0.08)
+	hov.set_corner_radius_all(14)
+	b.add_theme_stylebox_override("hover", hov)
+	b.add_theme_stylebox_override("pressed", hov)
+	b.pressed.connect(func() -> void:
+		ui_click()
+		cb.call())
+	parent.add_child(b)
+	return b
+
+
+func icon_dot(parent: Node, pos: Vector2, size: float, col: Color, r: float) -> Panel:
+	var d := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(r))
+	sb.border_color = Color(1, 1, 1, 0.8)
+	sb.set_border_width_all(2)
+	d.add_theme_stylebox_override("panel", sb)
+	d.position = pos
+	d.size = Vector2(size, size)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(d)
+	return d
+
+
+func diamond_icon(parent: Node, pos: Vector2, size: float, col: Color) -> ColorRect:
+	var d := ColorRect.new()
+	d.color = col
+	d.size = Vector2(size, size)
+	d.pivot_offset = Vector2(size, size) / 2.0
+	d.rotation = PI / 4.0
+	d.position = pos
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(d)
+	return d
+
+
+func nav_card(root: Node, ax: int, ay: int, x: float, y: float, w: float, h: float, col: Color, title: String, sub: String, cb: Callable) -> Panel:
+	var pn := glass_box(root, ax, ay, x, y, w, h, col)
+	icon_dot(pn, Vector2(10, (h - 46.0) / 2.0), 46.0, Color(col.r * 0.8, col.g * 0.8, col.b * 0.8), 12.0)
+	diamond_icon(pn, Vector2(23, (h - 20.0) / 2.0), 20.0, Color(1, 1, 1, 0.9))
+	ulabel(pn, title, 22, Vector2(66, h / 2.0 - 30.0), Color(1, 1, 1))
+	ulabel(pn, sub, 15, Vector2(66, h / 2.0 + 2.0), col)
+	tap_area(pn, cb)
+	return pn
+
+
+func level_info() -> Array:
+	var xp := int(total_dist / 10.0) + runs_total * 25
+	return [1 + xp / 200, xp % 200]
+
+
+func rank_tier() -> Array:
+	if best >= 8000:
+		return ["DIAMOND", Color(0.4, 0.95, 1.0)]
+	if best >= 4000:
+		return ["PLATINUM", Color(0.6, 1.0, 0.85)]
+	if best >= 1500:
+		return ["GOLD", Color(1.0, 0.85, 0.2)]
+	if best >= 300:
+		return ["SILVER", Color(0.8, 0.85, 0.9)]
+	return ["BRONZE", Color(0.8, 0.5, 0.25)]
+
+
+func mission_claimable() -> bool:
+	roll_missions()
+	for lst in [DAILY, WEEKLY]:
+		for m in lst:
+			if not ms["done"].has(m[0]) and int(ms["prog"].get(m[0], 0)) >= int(m[2]):
+				return true
+	return false
+
+
+func build_lobby_ui(root: Control) -> void:
+	var gold := Color(1.0, 0.8, 0.2)
+	var cyan := Color(0.2, 0.85, 1.0)
+	var orange := Color(1.0, 0.55, 0.15)
+	var purple := Color(0.75, 0.4, 1.0)
+	# profile badge
+	var pf := glass_box(root, 0, 0, 0, 0, 400, 100, gold)
+	pf_avatar = Panel.new()
+	var asb := StyleBoxFlat.new()
+	asb.bg_color = Color(0.1, 0.12, 0.2)
+	asb.border_color = gold
+	asb.set_border_width_all(4)
+	asb.set_corner_radius_all(14)
+	pf_avatar.add_theme_stylebox_override("panel", asb)
+	pf_avatar.position = Vector2(12, 12)
+	pf_avatar.size = Vector2(76, 76)
+	pf.add_child(pf_avatar)
+	pf_av_in = icon_dot(pf_avatar, Vector2(16, 16), 44.0, Color(0.3, 0.2, 0.2), 22.0)
+	pf_name = ulabel(pf, "You", 26, Vector2(100, 6))
+	pf_lvl = ulabel(pf, "LV 1", 22, Vector2(100, 38), gold)
+	pf_bar = ProgressBar.new()
+	pf_bar.position = Vector2(100, 72)
+	pf_bar.size = Vector2(200, 14)
+	pf_bar.max_value = 200.0
+	pf_bar.show_percentage = false
+	pf.add_child(pf_bar)
+	var chip := glass_box(pf, 0, 0, 0, 0, 10, 10, cyan)
+	chip.anchor_left = 0.0
+	chip.anchor_right = 0.0
+	chip.anchor_top = 0.0
+	chip.anchor_bottom = 0.0
+	chip.position = Vector2(318, 10)
+	chip.size = Vector2(64, 30)
+	pf_cc = ulabel(chip, "IN", 20, Vector2(14, 0), cyan)
+	pf_rank_ic = diamond_icon(pf, Vector2(336, 52), 22.0, Color(0.8, 0.5, 0.25))
+	pf_rank = ulabel(pf, "BRONZE", 14, Vector2(314, 76), Color(1, 1, 1))
+	tap_area(pf, open_board)
+	# currency bar
+	var cb := glass_box(root, 1, 0, 0, 0, 380, 64, cyan)
+	icon_dot(cb, Vector2(12, 15), 34.0, Color(1.0, 0.8, 0.1), 17.0)
+	cur_coins = ulabel(cb, "0", 26, Vector2(54, 12), Color(1.0, 0.9, 0.4))
+	diamond_icon(cb, Vector2(168, 19), 24.0, Color(0.3, 0.95, 1.0))
+	cur_dia = ulabel(cb, "0", 26, Vector2(206, 12), Color(0.6, 1.0, 1.0))
+	var plus := Button.new()
+	plus.text = "+"
+	plus.add_theme_font_size_override("font_size", 32)
+	plus.position = Vector2(322, 10)
+	plus.size = Vector2(46, 44)
+	plus.add_theme_stylebox_override("normal", glass_style(orange, Color(0.9, 0.45, 0.1, 0.95)))
+	plus.add_theme_stylebox_override("pressed", glass_style(gold, Color(1.0, 0.6, 0.15, 1.0)))
+	plus.add_theme_stylebox_override("hover", glass_style(gold, Color(1.0, 0.55, 0.12, 1.0)))
+	plus.pressed.connect(func() -> void:
+		ui_click()
+		open_store())
+	cb.add_child(plus)
+	var qs := [["RANKING", open_board, 250.0], ["ROOM", room_pressed, 125.0], ["SETTINGS", open_settings, 0.0]]
+	for q in qs:
+		var qb := glass_box(root, 1, 0, float(q[2]), 74.0, 112.0, 48.0, cyan)
+		var ql := ulabel(qb, str(q[0]), 17, Vector2(0, 11), Color(1, 1, 1))
+		ql.custom_minimum_size = Vector2(112, 0)
+		ql.size = Vector2(112, 26)
+		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tap_area(qb, q[1])
+	# right nav
+	nav_card(root, 1, 0, 0.0, 138.0, 190.0, 100.0, orange, "STORE", "Gems & coins", open_store)
+	nav_card(root, 1, 0, 0.0, 250.0, 190.0, 100.0, purple, "VAULT", "Skins & bundles", open_skins)
+	# left nav: slide pass card
+	var pc := glass_box(root, 0, 0, 0, 114, 310, 150, gold)
+	ulabel(pc, "SLIDE PASS", 28, Vector2(14, 6), gold)
+	ulabel(pc, "SEASON 1  |  NEON DAWN", 15, Vector2(14, 42), cyan)
+	pass_lbl = ulabel(pc, "Tier 0 / 30", 22, Vector2(14, 68))
+	pass_bar2 = ProgressBar.new()
+	pass_bar2.position = Vector2(14, 104)
+	pass_bar2.size = Vector2(282, 16)
+	pass_bar2.max_value = 100.0
+	pass_bar2.show_percentage = false
+	pc.add_child(pass_bar2)
+	ulabel(pc, "TAP TO CLAIM REWARDS", 13, Vector2(14, 124), Color(0.7, 0.8, 1.0))
+	tap_area(pc, open_pass)
+	var sc := nav_card(root, 0, 0, 0, 276, 310, 78, orange, "STREAK / MISSIONS", "Daily + weekly rewards", open_streak)
+	dot_streak = icon_dot(sc, Vector2(284, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	var ev := nav_card(root, 0, 0, 0, 366, 310, 78, cyan, "EVENTS / SPIN", "Free daily spin", open_spin)
+	dot_spin = icon_dot(ev, Vector2(284, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	# mode + map card (above PLAY)
+	var mc := glass_box(root, 1, 1, 0, 140, 390, 118, gold)
+	var th := Panel.new()
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0, 0, 0, 1)
+	tsb.border_color = Color(1, 1, 1, 0.9)
+	tsb.set_border_width_all(3)
+	tsb.set_corner_radius_all(8)
+	th.add_theme_stylebox_override("panel", tsb)
+	th.position = Vector2(12, 12)
+	th.size = Vector2(124, 94)
+	th.clip_contents = true
+	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mc.add_child(th)
+	thumb_a = ColorRect.new()
+	thumb_a.position = Vector2(3, 3)
+	thumb_a.size = Vector2(118, 46)
+	thumb_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	th.add_child(thumb_a)
+	thumb_b = ColorRect.new()
+	thumb_b.position = Vector2(3, 49)
+	thumb_b.size = Vector2(118, 42)
+	thumb_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	th.add_child(thumb_b)
+	thumb_c = ColorRect.new()
+	thumb_c.position = Vector2(3, 40)
+	thumb_c.size = Vector2(118, 10)
+	thumb_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	th.add_child(thumb_c)
+	card_map = ulabel(mc, "Sakura Canal", 26, Vector2(150, 6))
+	var badge := Panel.new()
+	badge.add_theme_stylebox_override("panel", glass_style(orange, Color(0.9, 0.4, 0.1, 0.95)))
+	badge.position = Vector2(150, 48)
+	badge.size = Vector2(228, 34)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mc.add_child(badge)
+	card_mode = ulabel(badge, "Solo Run", 20, Vector2(12, 2))
+	ulabel(mc, "TAP TO CHANGE", 13, Vector2(150, 90), Color(0.7, 0.8, 1.0))
+	tap_area(mc, open_mode)
+	var mp := Button.new()
+	mp.text = "MAPS"
+	mp.add_theme_font_size_override("font_size", 16)
+	mp.position = Vector2(296, 80)
+	mp.size = Vector2(84, 30)
+	mp.pressed.connect(func() -> void:
+		ui_click()
+		open_maps())
+	mc.add_child(mp)
+	# squad invite buttons (positioned over the 3D slots each frame)
+	for i in range(2):
+		var sb := Button.new()
+		sb.text = "+"
+		sb.add_theme_font_size_override("font_size", 34)
+		sb.size = Vector2(70, 70)
+		sb.add_theme_stylebox_override("normal", glass_style(cyan, Color(0.05, 0.2, 0.3, 0.8)))
+		sb.add_theme_stylebox_override("hover", glass_style(gold, Color(0.1, 0.3, 0.4, 0.9)))
+		sb.add_theme_stylebox_override("pressed", glass_style(gold, Color(0.1, 0.3, 0.4, 0.9)))
+		sb.pressed.connect(toggle_squad.bind(i))
+		root.add_child(sb)
+		squad_btns.append(sb)
+
+
+func toggle_squad(i: int) -> void:
+	play_sfx("ui")
+	if squad[i] == null:
+		var rg := bot_rig(rng.randi_range(1, 5))
+		lobby.add_child(rg)
+		rg.position = SQUAD_POS[i] + Vector3(0, 0.1, 0)
+		rg.rotation.y = PI + (0.4 if i == 0 else -0.4)
+		squad[i] = rg
+		squad_nm[i] = pick_name(squad_nm)
+		toast("%s joined your room (simulated teammate, no server)" % squad_nm[i])
+	else:
+		squad[i].queue_free()
+		squad[i] = null
+		squad_nm[i] = ""
+		toast("Teammate left the room")
+
+
+func room_pressed() -> void:
+	play_sfx("ui")
+	if squad[0] == null:
+		toggle_squad(0)
+	elif squad[1] == null:
+		toggle_squad(1)
+	else:
+		toast("Room full (2 simulated teammates). Multiplayer needs a server.")
+
+
+func update_lobby_ui() -> void:
+	if pf_name == null:
+		return
+	var li := level_info()
+	pf_lvl.text = "LV %d" % int(li[0])
+	pf_bar.value = float(li[1])
+	pf_cc.text = country
+	var rt := rank_tier()
+	pf_rank.text = str(rt[0])
+	pf_rank_ic.color = rt[1]
+	var skn: Dictionary = SKINS[equipped]
+	pf_av_in.get_theme_stylebox("panel").bg_color = skn["body"]
+	cur_coins.text = str(wallet)
+	cur_dia.text = str(dia)
+	var t := pass_tier()
+	pass_lbl.text = "Tier %d / 30   %s" % [t, "PREMIUM" if pass_prem else "FREE"]
+	pass_bar2.value = 100.0 if t >= 30 else float(pass_xp % 100)
+	var mc := map_colors(cur_map)
+	thumb_a.color = mc[0]
+	thumb_b.color = mc[2]
+	thumb_c.color = mc[3]
+	card_map.text = MAP_SHORT[cur_map]
+	card_mode.text = str(MODES[cur_mode][0])
+	dot_streak.visible = mission_claimable() or streak_msg != ""
+	dot_spin.visible = spin_day != int(Time.get_unix_time_from_system() / 86400.0)
+
+
+func update_lobby_anim(delta: float) -> void:
+	if shine:
+		var ph := fmod(run_time, 2.4) / 2.4
+		shine.position = Vector2(-80.0 + ph * 560.0, -60.0)
+	play_btn.scale = Vector2.ONE * (1.0 + 0.025 * sin(run_time * 4.0))
+	if toast_t > 0.0:
+		toast_t -= delta
+		toast_lbl.modulate.a = clampf(toast_t * 2.0, 0.0, 1.0)
+	if dot_streak:
+		dot_streak.scale = Vector2.ONE * (1.0 + 0.15 * sin(run_time * 6.0))
+		dot_spin.scale = dot_streak.scale
+	var vis := state == 0 and cur_modal == null
+	for i in range(squad_btns.size()):
+		var b: Button = squad_btns[i]
+		b.visible = vis
+		var wp: Vector3 = LOBBY + SQUAD_POS[i] + Vector3(0, 2.3 if squad[i] != null else 1.0, 0)
+		if cam.is_position_behind(wp):
+			b.visible = false
+			continue
+		var sp := cam.unproject_position(wp)
+		b.position = sp - b.size / 2.0
+		if squad[i] != null:
+			b.text = str(squad_nm[i])
+			b.add_theme_font_size_override("font_size", 16)
+			b.size = Vector2(110, 36)
+		else:
+			b.text = "+"
+			b.add_theme_font_size_override("font_size", 34)
+			b.size = Vector2(70, 70)
+
+
+# ---- daily spin (free, once per day, no money)
+func open_spin() -> void:
+	spin_msg = ""
+	refresh_spin()
+	open_modal(spin_panel)
+
+
+func refresh_spin() -> void:
+	clear_box(spin_box)
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	var t1 := Label.new()
+	t1.text = "FREE DAILY SPIN"
+	t1.add_theme_font_size_override("font_size", 34)
+	spin_box.add_child(t1)
+	spin_lbl = Label.new()
+	spin_lbl.text = spin_msg if spin_msg != "" else "Spin once a day for a free reward."
+	spin_lbl.add_theme_font_size_override("font_size", 40)
+	spin_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	spin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spin_lbl.custom_minimum_size = Vector2(0, 110)
+	spin_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spin_box.add_child(spin_lbl)
+	var sb := Button.new()
+	sb.add_theme_font_size_override("font_size", 34)
+	sb.custom_minimum_size = Vector2(0, 76)
+	if spin_day == today:
+		sb.text = "Come back tomorrow"
+		sb.disabled = true
+	else:
+		sb.text = "SPIN (free)"
+		sb.disabled = spinning
+		sb.pressed.connect(do_spin)
+	spin_box.add_child(sb)
+	var pr := Label.new()
+	pr.text = "Possible rewards: 50 / 100 / 200 coins, 5 diamonds, 40 pass XP, 1 streak shield."
+	pr.add_theme_font_size_override("font_size", 20)
+	pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spin_box.add_child(pr)
+	var ev := Label.new()
+	ev.text = "EVENTS: weekend events are a placeholder for now. The spin is free only. No paid spins, no real money."
+	ev.add_theme_font_size_override("font_size", 20)
+	ev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spin_box.add_child(ev)
+
+
+func do_spin() -> void:
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	if spin_day == today or spinning:
+		return
+	spin_day = today
+	spinning = true
+	var pick := rng.randi_range(0, SPIN_R.size() - 1)
+	play_sfx("whoosh")
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		if is_instance_valid(spin_lbl):
+			spin_lbl.text = str(SPIN_R[int(v) % SPIN_R.size()][0]), 0.0, 24.0, 1.3)
+	tw.tween_callback(func() -> void:
+		spinning = false
+		var kind: int = int(SPIN_R[pick][1])
+		if kind == 0:
+			wallet += 50
+		elif kind == 1:
+			wallet += 100
+		elif kind == 2:
+			wallet += 200
+		elif kind == 3:
+			dia += 5
+		elif kind == 4:
+			add_pass_xp(40)
+		else:
+			shields += 1
+		spin_msg = "You won: " + str(SPIN_R[pick][0])
+		play_sfx("coin")
+		save_settings()
+		refresh_spin()
+		refresh_hud())
+
+func build_lobby_stub_end() -> void:
+	pass
+
+
+func build_menu_unused() -> void:
+	pass
+
+
 func build_menu(layer: Node) -> void:
 	menu_box = Control.new()
 	menu_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(menu_box)
-	nav_col = VBoxContainer.new()
-	nav_col.add_theme_constant_override("separation", 6)
-	nav_col.position = Vector2(40, 96)
+	compute_insets()
+	nav_col = Control.new()
+	nav_col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	nav_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_box.add_child(nav_col)
-	var items := [["Mode", open_mode], ["Maps", open_maps], ["Skins & Bundles", open_skins], ["Slide Pass", open_pass], ["Store", open_store], ["Streak", open_streak], ["Ranking", open_board], ["Settings", open_settings]]
-	for it in items:
-		var nb := menu_button(it[0], 270, it[1])
-		nb.custom_minimum_size = Vector2(270, 58)
-		nb.add_theme_font_size_override("font_size", 26)
-		nav_col.add_child(nb)
-	play_btn = menu_button("PLAY", 320, start_game)
-	play_btn.add_theme_font_size_override("font_size", 52)
+	build_lobby_ui(nav_col)
+	play_btn = menu_button("PLAY", 320, play_pressed)
+	play_btn.add_theme_font_size_override("font_size", 64)
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.95, 0.5, 0.1)
-	psb.set_corner_radius_all(26)
-	psb.border_color = Color(1.0, 0.9, 0.5)
-	psb.set_border_width_all(4)
+	psb.bg_color = Color(0.98, 0.52, 0.08)
+	psb.corner_radius_top_left = 10
+	psb.corner_radius_top_right = 40
+	psb.corner_radius_bottom_right = 10
+	psb.corner_radius_bottom_left = 40
+	psb.border_color = Color(1.0, 0.88, 0.35)
+	psb.set_border_width_all(5)
+	psb.shadow_color = Color(1.0, 0.6, 0.1, 0.55)
+	psb.shadow_size = 14
+	play_btn.clip_contents = true
+	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		play_btn.add_theme_color_override(fc, Color(1, 1, 1))
+	play_btn.add_theme_color_override("font_outline_color", Color(0.5, 0.2, 0.0))
+	play_btn.add_theme_constant_override("outline_size", 8)
+	shine = ColorRect.new()
+	shine.color = Color(1, 1, 1, 0.38)
+	shine.size = Vector2(46, 260)
+	shine.rotation = 0.45
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play_btn.add_child(shine)
 	play_btn.add_theme_stylebox_override("normal", psb)
 	play_btn.add_theme_stylebox_override("hover", psb)
 	play_btn.add_theme_stylebox_override("pressed", psb)
 	play_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	play_btn.offset_left = -370.0
-	play_btn.offset_top = -170.0
-	play_btn.offset_right = -40.0
-	play_btn.offset_bottom = -40.0
+	play_btn.offset_left = -(ins_r + 390.0)
+	play_btn.offset_top = -(ins_b + 124.0)
+	play_btn.offset_right = -ins_r
+	play_btn.offset_bottom = -ins_b
+	play_btn.pivot_offset = Vector2(195, 62)
 	menu_box.add_child(play_btn)
 	lobby_btn = menu_button("LOBBY", 240, show_ready)
 	lobby_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -982,6 +1532,7 @@ func build_menu(layer: Node) -> void:
 	lobby_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	lobby_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	lobby_title.visible = false
 	lobby_title.offset_left = 330.0
 	lobby_title.offset_right = -330.0
 	lobby_title.offset_top = 18.0
@@ -994,6 +1545,27 @@ func build_menu(layer: Node) -> void:
 	pause_row.add_child(menu_button("Settings", 220, open_settings))
 	pause_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
 	build_mode(layer)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0, 0, 0, 0)
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fade_rect)
+	toast_lbl = Label.new()
+	toast_lbl.add_theme_font_size_override("font_size", 26)
+	toast_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	toast_lbl.add_theme_constant_override("outline_size", 8)
+	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast_lbl.offset_left = -400.0
+	toast_lbl.offset_right = 400.0
+	toast_lbl.offset_top = -200.0
+	toast_lbl.offset_bottom = -150.0
+	toast_lbl.modulate.a = 0.0
+	toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(toast_lbl)
+	var rsp := make_modal(layer, "EVENTS & DAILY SPIN", 700, 560)
+	spin_panel = rsp[0]
+	spin_box = rsp[1]
 	var rp := make_modal(layer, "SLIDE PASS", 900, 660)
 	pass_panel = rp[0]
 	pass_box = rp[1]
@@ -1354,10 +1926,18 @@ func open_modal(p: Control) -> void:
 		m.visible = false
 	p.visible = true
 	cur_modal = p
+	p.pivot_offset = p.custom_minimum_size / 2.0
+	p.scale = Vector2(0.88, 0.88)
+	p.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate:a", 1.0, 0.14)
+	play_sfx("whoosh", -6.0)
 	refresh_hud()
 
 
 func close_modal() -> void:
+	play_sfx("ui")
 	if cur_modal:
 		cur_modal.visible = false
 	cur_modal = null
@@ -1372,14 +1952,16 @@ func refresh_hud() -> void:
 	pad_l.visible = play and pads_on and free_ui
 	pad_r.visible = play and pads_on and free_ui
 	hud_dist.visible = (play or state == 2) and free_ui
-	hud_coin.visible = free_ui
+	hud_coin.visible = free_ui and state != 0
 	hud_speed.visible = play and free_ui
 	menu_box.visible = (state != 1) and free_ui and not paused
 	pause_row.visible = paused and free_ui
 	hud_msg.visible = free_ui
 	nav_col.visible = state == 0
 	lobby_btn.visible = state == 2
-	lobby_title.visible = state == 0
+	lobby_title.visible = false
+	if state == 0:
+		update_lobby_ui()
 	var sm := ""
 	if streak_msg != "":
 		sm = "\n" + streak_msg
@@ -1995,6 +2577,9 @@ func build_audio() -> void:
 	sfx["crash"] = synth(120.0, 40.0, 0.7, 0.9, 0.7)
 	sfx["splash"] = synth(900.0, 300.0, 0.4, 0.5, 0.9)
 	sfx["land"] = synth(120.0, 70.0, 0.15, 0.6, 0.3)
+	sfx["ui"] = synth(700.0, 1150.0, 0.07, 0.45, 0.0)
+	sfx["whoosh"] = synth(1400.0, 250.0, 0.22, 0.35, 0.9)
+	sfx["play"] = synth(260.0, 900.0, 0.35, 0.6, 0.1)
 	if FileAccess.file_exists("res://woohoo.b64"):
 		var txt := FileAccess.get_file_as_string("res://woohoo.b64").strip_edges()
 		var raw := Marshalls.base64_to_raw(txt)
@@ -2121,54 +2706,164 @@ func build_lobby() -> void:
 	lobby = Node3D.new()
 	lobby.position = LOBBY
 	add_child(lobby)
-	add_cyl(lobby, 7.0, 7.0, 0.3, Vector3(0, -0.9, 0), Color(0.1, 0.12, 0.2))
+	var lr := RandomNumberGenerator.new()
+	lr.seed = 77
+	# ground + pedestal
+	add_cyl(lobby, 40.0, 40.0, 0.3, Vector3(0, -1.25, 0), Color(0.26, 0.5, 0.3))
+	add_cyl(lobby, 7.0, 7.0, 0.3, Vector3(0, -0.9, 0), Color(0.12, 0.14, 0.22))
+	add_cyl(lobby, 4.3, 4.3, 0.35, Vector3(0, -0.55, 0), Color(0.2, 0.22, 0.32))
 	add_cyl(lobby, 3.6, 3.6, 0.6, Vector3(0, -0.3, 0), Color(0.18, 0.2, 0.3))
-	var rm := MeshInstance3D.new()
-	var tr := TorusMesh.new()
-	tr.inner_radius = 3.4
-	tr.outer_radius = 3.75
-	tr.rings = 40
-	tr.ring_segments = 6
-	rm.mesh = tr
-	rm.material_override = mat(Color(0.2, 0.8, 1.0), 2.5)
-	rm.position = Vector3(0, 0.03, 0)
-	lobby.add_child(rm)
-	lobby_glow.append(rm)
-	for i in range(6):
-		var a := float(i) * TAU / 6.0
-		var pp := Vector3(sin(a) * 5.4, 0, cos(a) * 5.4)
+	var rings := [[3.4, 3.75, Color(0.2, 0.8, 1.0), true, -0.28], [2.55, 2.75, Color(1.0, 0.8, 0.2), false, 0.04], [3.05, 3.2, Color(1.0, 0.5, 0.1), false, 0.04], [4.2, 4.4, Color(1.0, 0.8, 0.2), false, -0.36]]
+	for rd in rings:
+		var rm := MeshInstance3D.new()
+		var tr := TorusMesh.new()
+		tr.inner_radius = rd[0]
+		tr.outer_radius = rd[1]
+		tr.rings = 48
+		tr.ring_segments = 6
+		rm.mesh = tr
+		rm.material_override = mat(rd[2], 2.5)
+		rm.position = Vector3(0, rd[4] + 0.05, 0)
+		lobby.add_child(rm)
+		if rd[3]:
+			lobby_glow.append(rm)
+	holo = MeshInstance3D.new()
+	var ht := TorusMesh.new()
+	ht.inner_radius = 1.9
+	ht.outer_radius = 1.96
+	ht.rings = 48
+	ht.ring_segments = 4
+	holo.mesh = ht
+	holo.material_override = mat(Color(0.2, 0.8, 1.0), 3.0)
+	holo.position = Vector3(0, 1.2, 0)
+	lobby.add_child(holo)
+	lobby_glow.append(holo)
+	for i in range(5):
+		var a := PI + (float(i) - 2.0) * 0.55
+		var pp := Vector3(sin(a) * 5.6, 0, cos(a) * 5.6)
 		add_cyl(lobby, 0.3, 0.35, 3.2, pp + Vector3(0, 0.6, 0), Color(0.2, 0.22, 0.32))
 		var top := add_sphere(lobby, 0.4, pp + Vector3(0, 2.4, 0), Color(0.2, 0.8, 1.0))
 		top.material_override = mat(Color(0.2, 0.8, 1.0), 2.5)
 		lobby_glow.append(top)
-	for i in range(10):
-		var a2 := float(i) * TAU / 10.0
-		var cube := add_box(lobby, Vector3(0.4, 0.4, 0.4), Vector3(sin(a2) * 7.5, 1.5, cos(a2) * 7.5), Color(0.2, 0.8, 1.0), 2.0)
-		lobby_glow.append(cube)
-		lobby_items.append({"n": cube, "ph": float(i), "y": 1.0 + float(i % 3) * 0.8})
-	var sp := CPUParticles3D.new()
-	sp.amount = 36
-	sp.lifetime = 3.0
-	sp.direction = Vector3(0, 1, 0)
-	sp.spread = 20.0
-	sp.initial_velocity_min = 0.6
-	sp.initial_velocity_max = 1.4
-	sp.gravity = Vector3.ZERO
-	sp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	sp.emission_sphere_radius = 4.0
-	var sm := SphereMesh.new()
-	sm.radius = 0.06
-	sm.height = 0.12
-	sm.radial_segments = 6
-	sm.rings = 3
-	sp.mesh = sm
-	sp.material_override = mat(Color(1.0, 1.0, 1.0), 2.5)
-	sp.position = Vector3(0, 0.2, 0)
-	lobby.add_child(sp)
+	# squad slots
+	for sp_pos in SQUAD_POS:
+		add_cyl(lobby, 1.3, 1.4, 0.4, sp_pos + Vector3(0, -0.5, 0), Color(0.2, 0.22, 0.32))
+		var sr := MeshInstance3D.new()
+		var st := TorusMesh.new()
+		st.inner_radius = 1.05
+		st.outer_radius = 1.25
+		st.rings = 32
+		st.ring_segments = 5
+		sr.mesh = st
+		sr.material_override = mat(Color(0.2, 0.8, 1.0), 2.0)
+		sr.position = sp_pos + Vector3(0, -0.25, 0)
+		lobby.add_child(sr)
+		lobby_glow.append(sr)
+	# floating lanterns
+	for i in range(14):
+		var la := PI + lr.randf_range(-1.7, 1.7)
+		var lrad := lr.randf_range(5.0, 12.0)
+		var ln := add_sphere(lobby, 0.2, Vector3(sin(la) * lrad, 2.0, cos(la) * lrad), Color(1.0, 0.65, 0.2))
+		ln.material_override = mat(Color(1.0, 0.65, 0.2), 3.0)
+		lobby_items.append({"n": ln, "ph": float(i) * 1.7, "y": lr.randf_range(1.5, 6.0)})
+	# trees
+	for i in range(22):
+		var ta := PI + lr.randf_range(-1.6, 1.6)
+		var trad := lr.randf_range(11.0, 26.0)
+		var tp := Vector3(sin(ta) * trad, -1.1, cos(ta) * trad)
+		var th := lr.randf_range(2.5, 4.5)
+		add_cyl(lobby, 0.25, 0.4, th, tp + Vector3(0, th / 2.0, 0), Color(0.35, 0.22, 0.14))
+		var pink := lr.randf() < 0.4
+		var cc := Color(1.0, 0.65, 0.78) if pink else Color(0.2, 0.55 + lr.randf() * 0.2, 0.3)
+		add_sphere(lobby, 1.9, tp + Vector3(0, th + 0.8, 0), cc, Vector3(1.0, 0.85, 1.0))
+		add_sphere(lobby, 1.3, tp + Vector3(0.9, th + 0.2, 0.4), cc)
+	# rock wall, waterfall and pond
+	add_box(lobby, Vector3(18, 16, 5), Vector3(0, 6.0, -30), Color(0.3, 0.27, 0.3))
+	add_box(lobby, Vector3(8, 12, 3), Vector3(-9, 5.0, -26), Color(0.34, 0.3, 0.32))
+	add_box(lobby, Vector3(8, 10, 3), Vector3(10, 4.0, -26), Color(0.34, 0.3, 0.32))
+	var wf := add_box(lobby, Vector3(3.4, 13.0, 0.5), Vector3(0, 6.5, -27.2), Color(0.55, 0.85, 1.0), 1.4)
+	lobby_fall.append(wf)
+	var pond := add_cyl(lobby, 9.0, 9.0, 0.1, Vector3(0, -1.05, -22), Color(0.2, 0.6, 0.9))
+	pond.material_override = mat(Color(0.25, 0.65, 0.95), 0.6)
+	var mist := CPUParticles3D.new()
+	mist.amount = 40
+	mist.lifetime = 2.5
+	mist.direction = Vector3(0, 1, 0.3)
+	mist.spread = 40.0
+	mist.initial_velocity_min = 0.5
+	mist.initial_velocity_max = 1.5
+	mist.gravity = Vector3.ZERO
+	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	mist.emission_box_extents = Vector3(2.5, 0.2, 0.5)
+	var msm := SphereMesh.new()
+	msm.radius = 0.25
+	msm.height = 0.5
+	msm.radial_segments = 6
+	msm.rings = 3
+	mist.mesh = msm
+	mist.material_override = mat(Color(0.9, 0.97, 1.0), 1.0)
+	mist.position = Vector3(0, -0.8, -26.0)
+	lobby.add_child(mist)
+	# sun beams
+	for i in range(5):
+		var bm := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(1.0 + lr.randf() * 1.2, 26.0, 0.05)
+		bm.mesh = bx
+		var bmat := StandardMaterial3D.new()
+		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bmat.albedo_color = Color(1.0, 0.95, 0.7, 0.10)
+		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		bm.material_override = bmat
+		bm.position = Vector3(-8.0 + float(i) * 4.5, 9.0, -8.0 - lr.randf() * 6.0)
+		bm.rotation = Vector3(0, lr.randf_range(-0.3, 0.3), 0.45)
+		lobby.add_child(bm)
+		lobby_beams.append(bm)
+	# fireflies + aura
+	var ff := CPUParticles3D.new()
+	ff.amount = 50
+	ff.lifetime = 4.0
+	ff.direction = Vector3(0, 1, 0)
+	ff.spread = 60.0
+	ff.initial_velocity_min = 0.2
+	ff.initial_velocity_max = 0.8
+	ff.gravity = Vector3.ZERO
+	ff.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	ff.emission_sphere_radius = 9.0
+	var fm := SphereMesh.new()
+	fm.radius = 0.05
+	fm.height = 0.1
+	fm.radial_segments = 6
+	fm.rings = 3
+	ff.mesh = fm
+	ff.material_override = mat(Color(1.0, 1.0, 0.6), 3.0)
+	ff.position = Vector3(0, 2.0, -6.0)
+	lobby.add_child(ff)
+	lobby_aura = CPUParticles3D.new()
+	lobby_aura.amount = 30
+	lobby_aura.lifetime = 1.8
+	lobby_aura.direction = Vector3(0, 1, 0)
+	lobby_aura.spread = 15.0
+	lobby_aura.initial_velocity_min = 0.6
+	lobby_aura.initial_velocity_max = 1.4
+	lobby_aura.gravity = Vector3.ZERO
+	lobby_aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	lobby_aura.emission_sphere_radius = 1.3
+	var am := SphereMesh.new()
+	am.radius = 0.07
+	am.height = 0.14
+	am.radial_segments = 6
+	am.rings = 3
+	lobby_aura.mesh = am
+	lobby_aura.material_override = mat(Color(1, 1, 1), 3.0)
+	lobby_aura.position = Vector3(0, 0.2, 0)
+	lobby.add_child(lobby_aura)
 	lobby_light = OmniLight3D.new()
-	lobby_light.position = Vector3(0, 3.0, 2.5)
-	lobby_light.omni_range = 14.0
-	lobby_light.light_energy = 1.5
+	lobby_light.position = Vector3(0, 3.0, 4.0)
+	lobby_light.omni_range = 16.0
+	lobby_light.light_energy = 1.6
 	lobby.add_child(lobby_light)
 	lobby_recolor()
 
@@ -2182,24 +2877,37 @@ func lobby_recolor() -> void:
 		m.albedo_color = c
 		m.emission = c
 	lobby_light.light_color = c
+	if lobby_aura:
+		var tc: Color = SKINS[equipped]["trail"]
+		var am2 := lobby_aura.material_override as StandardMaterial3D
+		am2.albedo_color = tc
+		am2.emission = tc
 
 
 func animate_lobby(delta: float) -> void:
-	lobby_ang += delta * 0.3
-	lobby_light.light_energy = 1.5 + sin(run_time * 2.0) * 0.5
+	lobby_light.light_energy = 1.6 + sin(run_time * 2.0) * 0.4
 	for it in lobby_items:
 		var n: Node3D = it["n"]
 		n.position.y = float(it["y"]) + sin(run_time * 1.2 + float(it["ph"])) * 0.4
-		n.rotate_y(delta)
-	player.position = LOBBY + Vector3(0, 0.15 + sin(run_time * 2.0) * 0.05, 0)
-	player.rotation.y = sin(run_time * 0.8) * 0.2
+	if holo:
+		holo.rotation = Vector3(0.3 * sin(run_time), run_time * 1.2, 0.2)
+	hero_yaw += hero_vel
+	hero_vel *= 0.92
+	var bob := sin(run_time * 2.0) * 0.06
+	player.position = LOBBY + Vector3(0, 0.15 + bob, 0)
+	player.rotation.y = PI - 0.55 + hero_yaw + sin(run_time * 0.7) * 0.06
+	rig.scale = Vector3(1.0, 1.0 + sin(run_time * 2.4) * 0.025, 1.0)
+	for i in range(2):
+		if squad[i] != null:
+			squad[i].position.y = 0.1 + sin(run_time * 2.0 + float(i)) * 0.05
+	update_lobby_anim(delta)
 
 
 func lobby_camera(delta: float) -> void:
-	var want := LOBBY + Vector3(sin(lobby_ang) * 5.4, 2.3, cos(lobby_ang) * 5.4)
+	var want := LOBBY + Vector3(sin(run_time * 0.3) * 0.25, 1.7, 5.2)
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
 	cam.look_at(LOBBY + Vector3(0, 1.0, 0))
-	cam.fov = lerpf(cam.fov, 52.0, minf(1.0, delta * 4.0))
+	cam.fov = lerpf(cam.fov, 50.0, minf(1.0, delta * 4.0))
 
 
 func start_game() -> void:
@@ -2343,7 +3051,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			touching = false
 	elif event is InputEventScreenDrag:
 		if touching and state == 0 and cur_modal == null:
-			lobby_ang -= event.relative.x * 0.012
+			var vsz := get_viewport().get_visible_rect().size
+			if event.position.x > vsz.x * 0.2 and event.position.x < vsz.x * 0.8 and event.position.y > vsz.y * 0.12:
+				hero_vel = clampf(event.relative.x * 0.004, -0.3, 0.3)
+				hero_yaw += event.relative.x * 0.01
 		if touching and state == 1 and cur_modal == null:
 			touch_moved += event.relative.length()
 			if mode_run == 2:
@@ -2401,6 +3112,8 @@ func _process(delta: float) -> void:
 		elif which == "board2":
 			lb_tab = 1
 			open_board()
+		elif which == "spin":
+			open_spin()
 		elif which == "pass":
 			pass_xp = 1250
 			pass_prem = true
