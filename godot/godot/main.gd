@@ -152,11 +152,12 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
-const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."]]
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."]]
 const RACE_LEN := 1200.0
 const ARENA := Vector3(-300, 60, 300)
 var cur_mode := 0
 var mode_run := 0
+var relay_leg := 400
 var mode_t := 0.0
 var mode_score := -1
 var freeze_t := 0.0
@@ -462,7 +463,7 @@ func _ready() -> void:
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 7)
 	if mode_arg >= 0:
-		cur_mode = clampi(mode_arg, 0, 4)
+		cur_mode = clampi(mode_arg, 0, 8)
 	build_world()
 	build_player()
 	build_ui()
@@ -503,7 +504,7 @@ func load_settings() -> void:
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
 		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
-		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 5)
+		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 8)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
 		total_dist = float(cf.get_value("p", "total_dist", 0.0))
@@ -547,7 +548,7 @@ func load_settings() -> void:
 		unlocked.append(0)
 	while best_map.size() < 8:
 		best_map.append(0)
-	while best_mode.size() < 6:
+	while best_mode.size() < 9:
 		best_mode.append(0)
 	while pu_lvl.size() < 6:
 		pu_lvl.append(0)
@@ -4129,6 +4130,7 @@ func start_game() -> void:
 	update_streak()
 	state = 1
 	mode_run = cur_mode
+	relay_leg = 400
 	mode_score = -1
 	reset_game()
 	if mode_run == 1:
@@ -4165,7 +4167,7 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	wallet += coins + bonus
 	total_dist += dist
 	var tag := ""
-	if mode_run == 0 or mode_run == 3:
+	if mode_run == 0 or mode_run == 3 or mode_run == 6 or mode_run == 7:
 		if sc > int(best_map[cur_map]):
 			best_map[cur_map] = sc
 			tag = "  NEW BEST!"
@@ -4173,7 +4175,7 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 			best = sc
 	var score := mode_score
 	if score < 0:
-		score = coins if mode_run == 4 else sc
+		score = coins if (mode_run == 4 or mode_run == 8) else sc
 	if mode_run != 0 and score > int(best_mode[mode_run]):
 		best_mode[mode_run] = score
 	var unl := check_milestones()
@@ -4363,6 +4365,9 @@ func _process(delta: float) -> void:
 			play_emote(3)
 		elif which.begins_with("c"):
 			try_skin(clampi(int(which.substr(1)), 0, SKINS.size() - 1))
+		elif which == "modes":
+			refresh_mode()
+			open_modal(mode_panel)
 		elif which == "settings":
 			open_settings()
 		elif which == "maps":
@@ -4470,7 +4475,7 @@ func update_play(delta: float) -> void:
 	jump_buf = maxf(0.0, jump_buf - delta)
 	coyote = maxf(0.0, coyote - delta)
 	slide_t = maxf(0.0, slide_t - delta)
-	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset] * (1.25 if cur_map == 7 else 1.0) * (1.0 + minf(mode_t * 0.004, 0.4) if mode_run == 3 else 1.0)
+	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset] * (1.25 if cur_map == 7 else 1.0) * (1.0 + minf(mode_t * 0.004, 0.4) if mode_run == 3 else (1.0 + minf(mode_t * 0.009, 0.9) if mode_run == 6 else 1.0))
 	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0
 	speed += slope * GRAVITY * 0.9 * delta
 	speed += (base - speed) * 0.35 * delta
@@ -4524,14 +4529,14 @@ func update_play(delta: float) -> void:
 	if py <= 0.05:
 		coyote = 0.1
 	mode_t += delta
-	if cur_map == 7 or cur_map == 5 or mode_run == 3:
+	if cur_map == 7 or cur_map == 5 or mode_run == 3 or mode_run == 6:
 		strike_t -= delta
 		if strike_t <= 0.0:
-			if mode_run == 3:
+			if mode_run == 3 or mode_run == 6:
 				strike_t = maxf(0.45, 1.5 - mode_t * 0.012)
 			else:
 				strike_t = rng.randf_range(0.9, 1.7) if cur_map == 7 else rng.randf_range(2.0, 3.2)
-			spawn_strike(cur_map == 7 or mode_run == 3, lim)
+			spawn_strike(cur_map == 7 or mode_run == 3 or mode_run == 6, lim)
 	if mode_run == 3:
 		var wv := int(mode_t / 15.0)
 		if wv != last_wave:
@@ -4540,10 +4545,20 @@ func update_play(delta: float) -> void:
 			banner_t = 2.5
 		if int(mode_t) % 15 == 14 and boost_t <= 0.0:
 			boost_t = 1.4
-	if mode_run == 4 and mode_t >= 60.0:
+	if (mode_run == 4 or mode_run == 8) and mode_t >= 60.0:
 		mode_score = coins
 		game_over("TIME UP!")
 		return
+	if mode_run == 7 and dist >= relay_leg:
+		relay_leg += 400
+		hud_banner.text = "LEG %d" % int(relay_leg / 400)
+		banner_t = 2.0
+		var squad := unlocked.duplicate()
+		if squad.size() > 1:
+			var ci := squad.find(equipped)
+			equipped = int(squad[(ci + 1) % squad.size()])
+			apply_skin()
+			toast("Leg %d: %s takes over!" % [int(relay_leg / 400), str(SKINS[equipped]["n"])])
 	update_strikes(delta)
 	if state != 1:
 		return
@@ -4570,6 +4585,12 @@ func update_play(delta: float) -> void:
 		hud_mode.text = "Wave %d   %ds" % [last_wave + 1, int(mode_t)]
 	elif mode_run == 4:
 		hud_mode.text = "Time %d   Coins %d" % [maxi(0, 60 - int(mode_t)), coins]
+	elif mode_run == 6:
+		hud_mode.text = "HAZARD %ds   %d m" % [int(mode_t), int(dist)]
+	elif mode_run == 7:
+		hud_mode.text = "LEG %d   %d m" % [maxi(1, int(relay_leg / 400)), int(dist)]
+	elif mode_run == 8:
+		hud_mode.text = "Time %d   Combo x%d" % [maxi(0, 60 - int(mode_t)), clampi(1 + combo / 5, 1, 5)]
 	if combo >= 2:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
@@ -5386,7 +5407,7 @@ func check_hits() -> void:
 		else:
 			o["used"] = true
 			o["n"].visible = false
-			coins += add_combo(1) * (2 if mode_run == 4 else 1)
+			coins += add_combo(1) * (2 if (mode_run == 4 or mode_run == 8) else 1)
 			play_sfx("coin", -6.0)
 
 
