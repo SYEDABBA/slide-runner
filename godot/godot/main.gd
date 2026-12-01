@@ -95,6 +95,7 @@ var speed_group_btns: Array = []
 var restart_btn: Button
 var cur_map := 0
 var map_arg := -1
+var mode_arg := -1
 var wallet := 0
 var total_dist := 0.0
 var best_combo := 0
@@ -150,6 +151,30 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."]]
+const RACE_LEN := 1200.0
+const ARENA := Vector3(-300, 60, 300)
+var cur_mode := 0
+var mode_run := 0
+var mode_t := 0.0
+var mode_score := -1
+var freeze_t := 0.0
+var mode_room := ""
+var last_wave := 0
+var best_mode: Array = [0, 0, 0, 0, 0]
+var bots: Array = []
+var race_z0 := 0.0
+var hud_mode: Label
+var mode_box: VBoxContainer
+var arena: Node3D = null
+var arena_safe: MeshInstance3D
+var a_ent: Array = []
+var arena_t := 0.0
+var arena_r := 13.0
+var arena_in := Vector2.ZERO
+var arena_end := -1.0
+var arena_place := 0
+var hit_cd := 0.0
 var strikes: Array = []
 var strike_t := 2.0
 var lobby: Node3D = null
@@ -244,6 +269,8 @@ func _ready() -> void:
 			shot_path = a.substr(7)
 		if a.begins_with("--map="):
 			map_arg = int(a.substr(6))
+		if a.begins_with("--mode="):
+			mode_arg = int(a.substr(7))
 		if a.begins_with("--ui="):
 			ui_open = a.substr(5)
 		if a == "--god":
@@ -256,6 +283,8 @@ func _ready() -> void:
 	load_settings()
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 7)
+	if mode_arg >= 0:
+		cur_mode = clampi(mode_arg, 0, 4)
 	build_world()
 	build_player()
 	build_ui()
@@ -296,6 +325,8 @@ func load_settings() -> void:
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
 		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
+		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 4)
+		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
 		total_dist = float(cf.get_value("p", "total_dist", 0.0))
 		best_combo = int(cf.get_value("p", "best_combo", 0))
@@ -316,6 +347,8 @@ func load_settings() -> void:
 		unlocked.append(0)
 	while best_map.size() < 8:
 		best_map.append(0)
+	while best_mode.size() < 5:
+		best_mode.append(0)
 	for b in best_map:
 		best = maxi(best, int(b))
 
@@ -331,6 +364,8 @@ func save_settings() -> void:
 	cf.set_value("g", "tilt", tilt_on)
 	cf.set_value("g", "pads", pads_on)
 	cf.set_value("p", "map", cur_map)
+	cf.set_value("p", "mode", cur_mode)
+	cf.set_value("p", "best_mode", best_mode)
 	cf.set_value("p", "wallet", wallet)
 	cf.set_value("p", "total_dist", total_dist)
 	cf.set_value("p", "best_combo", best_combo)
@@ -773,6 +808,8 @@ func build_ui() -> void:
 	hud_combo.offset_top = 170.0
 	hud_combo.offset_bottom = 230.0
 	hud_combo.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	hud_mode = make_label(layer, 28, Control.PRESET_TOP_LEFT)
+	hud_mode.position = Vector2(24, 66)
 	pause_btn = Button.new()
 	pause_btn.text = "II"
 	pause_btn.add_theme_font_size_override("font_size", 34)
@@ -913,7 +950,7 @@ func build_menu(layer: Node) -> void:
 	pause_row.add_child(menu_button("Resume", 220, toggle_pause))
 	pause_row.add_child(menu_button("Settings", 220, open_settings))
 	pause_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
-	mode_panel = build_stub(layer, "MODE SELECT", ["Solo Run  (active)", "Race with bots: next build", "Knock-Out Arena: next build", "Meteor Survival: next build", "Coin & Combo Frenzy: next build"])
+	build_mode(layer)
 	pass_panel = build_stub(layer, "SLIDE PASS", ["Season pass with 30 tiers (free + premium tracks).", "Coming in the economy build. Progress will count from runs you play now."])
 	store_panel = build_stub(layer, "STORE", ["Diamonds and Coins store (sandbox only, no real payments).", "Coming in the economy build."])
 
@@ -930,8 +967,46 @@ func build_stub(layer: Node, title: String, lines: Array) -> Panel:
 	return r[0]
 
 
+func build_mode(layer: Node) -> void:
+	var r := make_modal(layer, "MODE SELECT", 820, 660)
+	mode_panel = r[0]
+	mode_box = r[1]
+
+
 func open_mode() -> void:
+	refresh_mode()
 	open_modal(mode_panel)
+
+
+func refresh_mode() -> void:
+	clear_box(mode_box)
+	for i in range(MODES.size()):
+		var row := VBoxContainer.new()
+		var t := Label.new()
+		t.text = MODES[i][0]
+		t.add_theme_font_size_override("font_size", 30)
+		row.add_child(t)
+		var d := Label.new()
+		d.text = MODES[i][1]
+		d.add_theme_font_size_override("font_size", 21)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(740, 0)
+		row.add_child(d)
+		var b := Button.new()
+		b.text = "Selected" if i == cur_mode else "Select"
+		b.disabled = (i == cur_mode)
+		b.add_theme_font_size_override("font_size", 26)
+		b.custom_minimum_size = Vector2(0, 54)
+		b.pressed.connect(select_mode.bind(i))
+		row.add_child(b)
+		mode_box.add_child(row)
+
+
+func select_mode(i: int) -> void:
+	cur_mode = i
+	save_settings()
+	refresh_mode()
+	refresh_hud()
 
 
 func open_pass() -> void:
@@ -1005,7 +1080,7 @@ func close_modal() -> void:
 func refresh_hud() -> void:
 	var play := state == 1
 	var free_ui := cur_modal == null
-	for c in [pause_btn, restart_btn, boost_btn, speed_bar, energy_bar, hud_combo, hud_banner]:
+	for c in [pause_btn, restart_btn, boost_btn, speed_bar, energy_bar, hud_combo, hud_banner, hud_mode]:
 		c.visible = play and free_ui
 	pad_l.visible = play and pads_on and free_ui
 	pad_r.visible = play and pads_on and free_ui
@@ -1021,7 +1096,7 @@ func refresh_hud() -> void:
 	var sm := ""
 	if streak_msg != "":
 		sm = "\n" + streak_msg
-	lobby_title.text = "%s\nBest here %d m   Streak %d%s" % [NAMES[cur_map], int(best_map[cur_map]), streak, sm]
+	lobby_title.text = "%s  |  %s\nBest here %d m   Streak %d%s" % [MODES[cur_mode][0], NAMES[cur_map], int(best_map[cur_map]), streak, sm]
 	if state == 0:
 		hud_coin.text = "Coins %d" % wallet
 	if play_btn:
@@ -1649,6 +1724,14 @@ func reset_game() -> void:
 	next_idx = start_idx * ZONE_CHUNKS - 1
 	splashed.clear()
 	clear_strikes()
+	clear_bots()
+	player.visible = true
+	freeze_t = 0.0
+	mode_t = 0.0
+	last_wave = 0
+	arena_end = -1.0
+	hit_cd = 0.0
+	hud_mode.text = ""
 	player.position = Vector3(0, 0, -2 - float(start_idx * ZONE_CHUNKS) * CHUNK_LEN)
 	if state != 0:
 		extend_track()
@@ -1774,31 +1857,53 @@ func start_game() -> void:
 	pause_btn.text = "II"
 	update_streak()
 	state = 1
+	mode_run = cur_mode
+	mode_score = -1
 	reset_game()
+	if mode_run == 1:
+		mode_room = "R-%04d" % rng.randi_range(1000, 9999)
+		setup_race()
+		freeze_t = 3.4
+	elif mode_run == 2:
+		mode_room = "R-%04d" % rng.randi_range(1000, 9999)
+		setup_arena()
+		freeze_t = 3.4
 	hud_msg.text = ""
 	run_time = 0.0
 	play_sfx("boost", -6.0)
 	refresh_hud()
 
 
-func game_over(why: String) -> void:
+func game_over(why: String, bonus := 0, extra := "") -> void:
 	state = 2
 	over_t = 0.0
 	shake = 1.0
-	play_sfx("crash")
+	play_sfx("crash" if bonus == 0 else "coin")
 	var sc := int(dist)
-	wallet += coins
+	wallet += coins + bonus
 	total_dist += dist
 	var tag := ""
-	if sc > int(best_map[cur_map]):
-		best_map[cur_map] = sc
-		tag = "  NEW BEST!"
-	if sc > best:
-		best = sc
+	if mode_run == 0 or mode_run == 3:
+		if sc > int(best_map[cur_map]):
+			best_map[cur_map] = sc
+			tag = "  NEW BEST!"
+		if sc > best:
+			best = sc
+	var score := mode_score
+	if score < 0:
+		score = coins if mode_run == 4 else sc
+	if mode_run != 0 and score > int(best_mode[mode_run]):
+		best_mode[mode_run] = score
 	var unl := check_milestones()
+	run_end_hooks(bonus)
 	save_settings()
-	hud_msg.text = "%s\n%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s" % [why, sc, tag, coins, wallet, smashed, best_combo, int(best_map[cur_map]), best, unl]
+	mode_score = -1
+	hud_msg.text = "%s\n%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s%s" % [why, sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), best, extra, unl]
 	refresh_hud()
+
+
+func run_end_hooks(_bonus: int) -> void:
+	pass
 
 
 func on_tap() -> void:
@@ -1813,7 +1918,7 @@ func on_tap() -> void:
 
 
 func do_hop() -> void:
-	if state != 1:
+	if state != 1 or mode_run == 2 or freeze_t > 0.0:
 		return
 	if py <= 0.1 or coyote > 0.0:
 		vy = 10.0
@@ -1824,7 +1929,7 @@ func do_hop() -> void:
 
 
 func do_slam() -> void:
-	if state != 1:
+	if state != 1 or mode_run == 2 or freeze_t > 0.0:
 		return
 	if py > 0.3:
 		vy = -30.0
@@ -1835,7 +1940,10 @@ func do_slam() -> void:
 
 
 func do_dash() -> void:
-	if state != 1:
+	if state != 1 or freeze_t > 0.0:
+		return
+	if mode_run == 2:
+		arena_dash()
 		return
 	if dash_e >= 0.35:
 		dash_e -= 0.35
@@ -1871,6 +1979,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			lobby_ang -= event.relative.x * 0.012
 		if touching and state == 1 and cur_modal == null:
 			touch_moved += event.relative.length()
+			if mode_run == 2:
+				arena_in += event.relative * 0.07
 			u_target += event.relative.x * DRAGK[preset]
 			if gesture_cd <= 0.0:
 				if event.relative.y < -28.0:
@@ -1963,6 +2073,16 @@ func run_autotest(delta: float) -> void:
 
 
 func update_play(delta: float) -> void:
+	if freeze_t > 0.0:
+		freeze_t -= delta
+		hud_banner.text = "GO!" if freeze_t < 0.4 else str(int(ceil(freeze_t - 0.4)))
+		banner_t = 1.0
+		if mode_run == 2:
+			update_arena_visuals(delta)
+		return
+	if mode_run == 2:
+		update_arena(delta)
+		return
 	var pz := player.position.z
 	var idx := idx_of(pz)
 	zone = zone_of(idx)
@@ -1980,7 +2100,7 @@ func update_play(delta: float) -> void:
 	jump_buf = maxf(0.0, jump_buf - delta)
 	coyote = maxf(0.0, coyote - delta)
 	slide_t = maxf(0.0, slide_t - delta)
-	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset] * (1.25 if cur_map == 7 else 1.0)
+	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset] * (1.25 if cur_map == 7 else 1.0) * (1.0 + minf(mode_t * 0.004, 0.4) if mode_run == 3 else 1.0)
 	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0
 	speed += slope * GRAVITY * 0.9 * delta
 	speed += (base - speed) * 0.35 * delta
@@ -2032,14 +2152,34 @@ func update_play(delta: float) -> void:
 			py = 0.02
 	if py <= 0.05:
 		coyote = 0.1
-	if cur_map == 7 or cur_map == 5:
+	mode_t += delta
+	if cur_map == 7 or cur_map == 5 or mode_run == 3:
 		strike_t -= delta
 		if strike_t <= 0.0:
-			strike_t = rng.randf_range(0.9, 1.7) if cur_map == 7 else rng.randf_range(2.0, 3.2)
-			spawn_strike(cur_map == 7, lim)
+			if mode_run == 3:
+				strike_t = maxf(0.45, 1.5 - mode_t * 0.012)
+			else:
+				strike_t = rng.randf_range(0.9, 1.7) if cur_map == 7 else rng.randf_range(2.0, 3.2)
+			spawn_strike(cur_map == 7 or mode_run == 3, lim)
+	if mode_run == 3:
+		var wv := int(mode_t / 15.0)
+		if wv != last_wave:
+			last_wave = wv
+			hud_banner.text = "WAVE %d" % (wv + 1)
+			banner_t = 2.5
+		if int(mode_t) % 15 == 14 and boost_t <= 0.0:
+			boost_t = 1.4
+	if mode_run == 4 and mode_t >= 60.0:
+		mode_score = coins
+		game_over("TIME UP!")
+		return
 	update_strikes(delta)
 	if state != 1:
 		return
+	if mode_run == 1:
+		update_bots(delta)
+		if state != 1:
+			return
 	extend_track()
 	cull()
 	carve_wheat()
@@ -2055,6 +2195,10 @@ func update_play(delta: float) -> void:
 	speed_bar.max_value = MAXS[preset]
 	speed_bar.value = speed
 	energy_bar.value = dash_e
+	if mode_run == 3:
+		hud_mode.text = "Wave %d   %ds" % [last_wave + 1, int(mode_t)]
+	elif mode_run == 4:
+		hud_mode.text = "Time %d   Coins %d" % [maxi(0, 60 - int(mode_t)), coins]
 	if combo >= 2:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
@@ -2133,6 +2277,9 @@ func update_camera(delta: float) -> void:
 	if state == 0:
 		lobby_camera(delta)
 		return
+	if mode_run == 2:
+		arena_camera(delta)
+		return
 	var pz := player.position.z
 	var k := minf(1.0, delta * 7.0)
 	var bz := pz + 9.5
@@ -2198,6 +2345,25 @@ func spawn_chunk(idx: int) -> void:
 		return
 	for r in range(4):
 		var z := z0 - 7.0 - float(r) * 9.0
+		if cur_map == 7 and mode_run != 4:
+			var gr := rng.randf()
+			if gr < 0.16:
+				add_obstacle(ch, 4, 0.0, z)
+				continue
+			elif gr < 0.26:
+				add_obstacle(ch, 5, rng.randf_range(-3.0, 3.0), z)
+				continue
+		if mode_run == 4:
+			var fr := rng.randf()
+			var fu := rng.randf_range(-4.0, 4.0)
+			if fr < 0.6:
+				for ci in range(7):
+					add_obstacle(ch, 3, fu + sin(float(ci) * 0.6) * 1.4, z - float(ci) * 1.6)
+			elif fr < 0.8:
+				add_obstacle(ch, 2, fu, z)
+			else:
+				add_obstacle(ch, 0, fu, z)
+			continue
 		var roll := rng.randf()
 		var uu := rng.randf_range(-5.0, 5.0)
 		if cur_map == 7:
@@ -2654,6 +2820,20 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			b.rotation.y = -0.6
 		o["w"] = 1.7
 		o["d"] = 2.0
+	elif kind == 4:
+		add_box(n, Vector3(24.0, 0.2, 7.0), Vector3(0, 0.6, 0), Color(0.02, 0.0, 0.0))
+		glow_box(n, Vector3(24.0, 0.3, 0.3), Vector3(0, 0.75, 3.4), Color(1.0, 0.2, 0.05))
+		glow_box(n, Vector3(24.0, 0.3, 0.3), Vector3(0, 0.75, -3.4), Color(1.0, 0.2, 0.05))
+		for gi in range(5):
+			glow_box(n, Vector3(0.4, 0.1, 5.5), Vector3(-8.0 + float(gi) * 4.0, 0.72, 0), Color(0.5, 0.05, 0.02))
+		o["w"] = 12.0
+		o["d"] = 3.5
+	elif kind == 5:
+		glow_box(n, Vector3(2.6, 0.12, 3.0), Vector3(0, 0.16, 0), Color(0.2, 1.0, 0.4))
+		glow_box(n, Vector3(1.4, 0.14, 0.4), Vector3(0, 0.2, 0.6), Color(1.0, 1.0, 1.0))
+		glow_box(n, Vector3(1.4, 0.14, 0.4), Vector3(0, 0.2, -0.4), Color(1.0, 1.0, 1.0))
+		o["w"] = 1.5
+		o["d"] = 1.5
 	else:
 		var coin := add_cyl(n, 0.45, 0.45, 0.1, Vector3(0, 1.2 + py * 0.0, 0), Color(1.0, 0.85, 0.1))
 		coin.material_override = mat(Color(1.0, 0.85, 0.1), 0.8)
@@ -2699,10 +2879,34 @@ func check_hits() -> void:
 		elif k == 1:
 			if py > 3.2:
 				continue
+			if mode_run == 1:
+				o["used"] = true
+				smash(o)
+				speed *= 0.45
+				shake = maxf(shake, 0.6)
+				play_sfx("crash", -6.0)
+				continue
 			if god:
 				continue
 			game_over("CRASH!")
 			return
+		elif k == 4:
+			if py > 0.45 or god:
+				continue
+			if mode_run == 1:
+				o["used"] = true
+				speed *= 0.5
+				shake = maxf(shake, 0.6)
+				continue
+			game_over("FELL INTO THE VOID!")
+			return
+		elif k == 5:
+			o["used"] = true
+			boost_t = maxf(boost_t, 1.2)
+			speed = minf(speed * 1.15, MAXS[preset])
+			burst(Color(0.3, 1.0, 0.5))
+			shake = maxf(shake, 0.2)
+			play_sfx("boost", -4.0)
 		elif k == 2:
 			o["used"] = true
 			vy = LAUNCH[preset]
@@ -2716,7 +2920,7 @@ func check_hits() -> void:
 		else:
 			o["used"] = true
 			o["n"].visible = false
-			coins += add_combo(1)
+			coins += add_combo(1) * (2 if mode_run == 4 else 1)
 			play_sfx("coin", -6.0)
 
 
@@ -2974,3 +3178,357 @@ func update_strikes(delta: float) -> void:
 				continue
 		keep.append(st)
 	strikes = keep
+
+
+# ---------------------------------------------------------------- bots (race)
+func bot_rig(skin_i: int) -> Node3D:
+	var sk: Dictionary = SKINS[skin_i]
+	var n := Node3D.new()
+	var ring := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.62
+	t.outer_radius = 1.08
+	t.rings = 16
+	t.ring_segments = 8
+	ring.mesh = t
+	ring.material_override = mat(sk["ring"], 0.25)
+	ring.position = Vector3(0, 0.3, 0)
+	n.add_child(ring)
+	add_sphere(n, 0.55, Vector3(0, 0.62, 0.05), sk["body"], Vector3(1.0, 0.9, 1.0))
+	add_sphere(n, 0.4, Vector3(0, 1.2, -0.1), sk["body"])
+	add_sphere(n, 0.2, Vector3(0, 1.1, -0.36), sk["belly"], Vector3(1.0, 0.8, 0.9))
+	add_sphere(n, 0.12, Vector3(-0.3, 1.55, 0.0), sk["ear"])
+	add_sphere(n, 0.12, Vector3(0.3, 1.55, 0.0), sk["ear"])
+	return n
+
+
+func clear_bots() -> void:
+	for b in bots:
+		if is_instance_valid(b["n"]):
+			b["n"].queue_free()
+	bots.clear()
+	for e in a_ent:
+		if not e["you"] and is_instance_valid(e["n"]):
+			e["n"].queue_free()
+	a_ent.clear()
+
+
+func pick_name(used: Array) -> String:
+	for k in range(30):
+		var nm: String = PLAYER_NAMES[rng.randi_range(0, PLAYER_NAMES.size() - 1)]
+		if not used.has(nm):
+			used.append(nm)
+			return nm
+	return "Bot"
+
+
+func setup_race() -> void:
+	race_z0 = player.position.z
+	var used: Array = []
+	var lanes := [-4.0, 4.0, -2.0]
+	for i in range(3):
+		var n := bot_rig(rng.randi_range(0, 5))
+		add_child(n)
+		bots.append({"n": n, "name": pick_name(used), "lane": lanes[i], "u": lanes[i], "dist": 0.0, "sp": 20.0, "skill": 0.93 + rng.randf() * 0.07, "ph": rng.randf() * 6.0, "t": 0.0, "surge": 0.0, "ahead": false})
+	hud_mode.text = "Room %s (bots)" % mode_room
+
+
+func update_bots(delta: float) -> void:
+	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset]
+	var rank := 1
+	var slip := false
+	for b in bots:
+		b["t"] += delta
+		b["surge"] = maxf(0.0, float(b["surge"]) - delta)
+		if rng.randf() < delta * 0.15:
+			b["surge"] = 1.0
+		var tgt: float = base * float(b["skill"]) * (1.2 if float(b["surge"]) > 0.0 else 1.0)
+		var gap: float = float(b["dist"]) - dist
+		if gap > 50.0:
+			tgt *= 0.93
+		elif gap < -50.0:
+			tgt *= 1.08
+		b["sp"] = lerpf(float(b["sp"]), tgt, minf(1.0, delta * 1.5))
+		b["dist"] += float(b["sp"]) * delta
+		var bz: float = race_z0 - float(b["dist"])
+		var bu: float = clampf(float(b["lane"]) + sin(float(b["t"]) * 0.8 + float(b["ph"])) * 1.5, -6.0, 6.0)
+		b["u"] = bu
+		var nd: Node3D = b["n"]
+		nd.position = wpos(bu, bz, 0.0)
+		nd.rotation.y = atan(dcurve(bz))
+		var ahead: float = float(b["dist"]) - dist
+		if ahead > 0.0:
+			rank += 1
+		if ahead > 2.0 and ahead < 16.0 and absf(u - bu) < 2.0:
+			slip = true
+		var was: bool = b["ahead"]
+		if was and ahead <= 0.0:
+			boost_t = maxf(boost_t, 0.6)
+			hud_banner.text = "OVERTAKE!"
+			banner_t = 1.5
+		b["ahead"] = ahead > 0.0
+	if slip:
+		speed = minf(speed + 16.0 * delta, MAXS[preset])
+		hud_banner.text = "SLIPSTREAM!"
+		banner_t = 0.4
+	hud_mode.text = "Place %d/4   %d m to go" % [rank, maxi(0, int(RACE_LEN - dist))]
+	if dist >= RACE_LEN:
+		var rows: Array = [{"name": "You", "d": RACE_LEN}]
+		for b in bots:
+			rows.append({"name": b["name"], "d": minf(float(b["dist"]), RACE_LEN)})
+		rows.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a["d"] > c["d"])
+		var place := 1
+		for b in bots:
+			if float(b["dist"]) > RACE_LEN:
+				place += 1
+		var lines := ""
+		var k := 1
+		for r in rows:
+			lines += "%d. %s   " % [k, r["name"]]
+			k += 1
+		var bonus: int = [120, 70, 40, 20][place - 1]
+		if place == 1:
+			mode_score = int(best_mode[1]) + 1
+		else:
+			mode_score = 0
+		game_over("RACE FINISHED: place %d of 4" % place, bonus, "Podium: " + lines + "\n")
+
+
+# ---------------------------------------------------------------- knock-out arena
+func build_arena() -> void:
+	arena = Node3D.new()
+	arena.position = ARENA
+	add_child(arena)
+	add_cyl(arena, 14.0, 14.0, 1.0, Vector3(0, -0.5, 0), Color(0.22, 0.25, 0.35))
+	var dz := add_cyl(arena, 14.0, 14.0, 0.06, Vector3(0, 0.03, 0), Color(0.9, 0.15, 0.1))
+	dz.material_override = mat(Color(0.9, 0.15, 0.1), 1.2)
+	arena_safe = add_cyl(arena, 14.0, 14.0, 0.06, Vector3(0, 0.07, 0), Color(0.2, 0.75, 1.0))
+	arena_safe.material_override = mat(Color(0.2, 0.75, 1.0), 0.8)
+	var rm := MeshInstance3D.new()
+	var tr := TorusMesh.new()
+	tr.inner_radius = 14.0
+	tr.outer_radius = 14.4
+	tr.rings = 48
+	tr.ring_segments = 6
+	rm.mesh = tr
+	rm.material_override = mat(Color(1.0, 1.0, 1.0), 2.0)
+	rm.position = Vector3(0, 0.05, 0)
+	arena.add_child(rm)
+	for i in range(8):
+		var a := float(i) * TAU / 8.0
+		var pl := add_cyl(arena, 0.4, 0.4, 4.0, Vector3(sin(a) * 15.5, 1.0, cos(a) * 15.5), Color(0.2, 0.2, 0.3))
+		pl.rotation.x = 0.0
+		var tp := add_sphere(arena, 0.5, Vector3(sin(a) * 15.5, 3.2, cos(a) * 15.5), Color(1.0, 0.8, 0.2))
+		tp.material_override = mat(Color(1.0, 0.8, 0.2), 2.5)
+
+
+func setup_arena() -> void:
+	if arena == null:
+		build_arena()
+	arena_t = 0.0
+	arena_r = 13.0
+	arena_in = Vector2.ZERO
+	arena_end = -1.0
+	arena_place = 0
+	var used: Array = []
+	a_ent.clear()
+	a_ent.append({"p": Vector2(0, 7.0), "v": Vector2.ZERO, "alive": true, "n": player, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": 0.0, "name": "You", "you": true})
+	for i in range(5):
+		var ang := TAU * float(i + 1) / 6.0
+		var n := bot_rig(rng.randi_range(0, 5))
+		arena.add_child(n)
+		a_ent.append({"p": Vector2(sin(ang), cos(ang)) * 7.0, "v": Vector2.ZERO, "alive": true, "n": n, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": rng.randf_range(0.5, 3.0), "name": pick_name(used), "you": false})
+	rig.rotation = Vector3.ZERO
+	rig.position = Vector3.ZERO
+	rig.scale = Vector3.ONE
+	fx.emitting = false
+	boost_fx.emitting = false
+	update_arena_visuals(0.0)
+	update_camera(1.0)
+	hud_dist.text = "ARENA"
+	hud_mode.text = "Room %s (bots)" % mode_room
+
+
+func arena_dash() -> void:
+	if a_ent.is_empty():
+		return
+	var pe: Dictionary = a_ent[0]
+	if not pe["alive"] or dash_e < 0.35:
+		return
+	dash_e -= 0.35
+	var dir: Vector2 = Vector2(0, -1)
+	var v: Vector2 = pe["v"]
+	if v.length() > 0.5:
+		dir = v.normalized()
+	pe["v"] = v + dir * 15.0
+	pe["dash_t"] = 0.35
+	play_sfx("boost", -4.0)
+	shake = maxf(shake, 0.15)
+
+
+func update_arena_visuals(delta: float) -> void:
+	for e in a_ent:
+		var nd: Node3D = e["n"]
+		if not is_instance_valid(nd):
+			continue
+		var p: Vector2 = e["p"]
+		if e["you"]:
+			nd.position = ARENA + Vector3(p.x, 0.5 - float(e["fall"]) * 8.0, p.y)
+		else:
+			nd.position = Vector3(p.x, 0.5 - float(e["fall"]) * 8.0, p.y)
+		var v: Vector2 = e["v"]
+		if v.length() > 0.6:
+			nd.rotation.y = atan2(-v.x, -v.y)
+	if arena_safe:
+		arena_safe.scale = Vector3(arena_r / 14.0, 1.0, arena_r / 14.0)
+	update_camera(delta)
+
+
+func arena_camera(delta: float) -> void:
+	var p := Vector2.ZERO
+	if not a_ent.is_empty():
+		p = a_ent[0]["p"]
+	var want := ARENA + Vector3(p.x * 0.35, 15.5, 13.0 + p.y * 0.35)
+	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0))
+	if shake > 0.0:
+		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
+	cam.look_at(ARENA + Vector3(p.x * 0.35, 0.0, p.y * 0.35))
+	cam.fov = lerpf(cam.fov, 60.0, minf(1.0, delta * 4.0))
+
+
+func update_arena(delta: float) -> void:
+	arena_t += delta
+	hit_cd = maxf(0.0, hit_cd - delta)
+	shake = maxf(0.0, shake - delta * 1.8)
+	arena_r = lerpf(13.0, 3.6, clampf(arena_t / 70.0, 0.0, 1.0))
+	dash_e = minf(1.0, dash_e + 0.12 * delta)
+	var pe: Dictionary = a_ent[0]
+	if pe["alive"]:
+		var inp := Vector2.ZERO
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			inp.x -= 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			inp.x += 1.0
+		if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+			inp.y -= 1.0
+		if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+			inp.y += 1.0
+		inp.x += float(pad_dir)
+		if tilt_on:
+			var ac := Input.get_accelerometer()
+			inp.x += clampf(-ac.x / 5.0, -1.0, 1.0)
+			inp.y += clampf(ac.y / 5.0 - 1.0, -1.0, 1.0) * 0.0
+		inp += arena_in
+		arena_in *= 0.8
+		inp = inp.limit_length(1.0)
+		pe["v"] += inp * 30.0 * delta
+	# bot AI
+	for e in a_ent:
+		if e["you"] or not e["alive"]:
+			continue
+		var tgt: Dictionary = {}
+		var bd := 9999.0
+		for o in a_ent:
+			if o == e or not o["alive"]:
+				continue
+			var dd: float = (o["p"] as Vector2).distance_to(e["p"])
+			if dd < bd:
+				bd = dd
+				tgt = o
+		var dir := Vector2.ZERO
+		if not tgt.is_empty():
+			dir = ((tgt["p"] as Vector2) - (e["p"] as Vector2)).normalized()
+		var r: float = (e["p"] as Vector2).length()
+		if r > arena_r - 2.0:
+			dir = (-(e["p"] as Vector2)).normalized()
+		elif bd < 3.8 and float(e["cd"]) <= 0.0 and rng.randf() < 0.04:
+			e["v"] = (e["v"] as Vector2) + dir * 13.0
+			e["dash_t"] = 0.35
+			e["cd"] = rng.randf_range(2.5, 4.5)
+		e["v"] = (e["v"] as Vector2) + dir * 19.0 * delta
+	# physics
+	var alive := 0
+	for e in a_ent:
+		e["cd"] = float(e["cd"]) - delta
+		e["dash_t"] = float(e["dash_t"]) - delta
+		if not e["alive"]:
+			e["fall"] = float(e["fall"]) + delta
+			continue
+		alive += 1
+		var v: Vector2 = e["v"]
+		v *= maxf(0.0, 1.0 - 1.8 * delta)
+		if float(e["dash_t"]) <= 0.0:
+			v = v.limit_length(9.0)
+		e["v"] = v
+		e["p"] = (e["p"] as Vector2) + v * delta
+	for i in range(a_ent.size()):
+		var a: Dictionary = a_ent[i]
+		if not a["alive"]:
+			continue
+		for j in range(i + 1, a_ent.size()):
+			var b: Dictionary = a_ent[j]
+			if not b["alive"]:
+				continue
+			var d: Vector2 = (b["p"] as Vector2) - (a["p"] as Vector2)
+			var dl := d.length()
+			if dl < 1.7 and dl > 0.001:
+				var nrm := d / dl
+				var ov := 1.7 - dl
+				a["p"] = (a["p"] as Vector2) - nrm * ov * 0.5
+				b["p"] = (b["p"] as Vector2) + nrm * ov * 0.5
+				var pb := 6.0 + (12.0 if float(a["dash_t"]) > 0.0 else 0.0)
+				var pa := 6.0 + (12.0 if float(b["dash_t"]) > 0.0 else 0.0)
+				b["v"] = (b["v"] as Vector2) + nrm * pb
+				a["v"] = (a["v"] as Vector2) - nrm * pa
+				if hit_cd <= 0.0 and (a["you"] or b["you"]):
+					hit_cd = 0.2
+					shake = maxf(shake, 0.45)
+					play_sfx("smash", -4.0)
+					Input.vibrate_handheld(30)
+	# eliminations
+	for e in a_ent:
+		if not e["alive"]:
+			continue
+		var rr: float = (e["p"] as Vector2).length()
+		var out := false
+		if rr > 14.4:
+			out = true
+		elif rr > arena_r:
+			e["out_t"] = float(e["out_t"]) + delta
+			if float(e["out_t"]) > 1.4:
+				out = true
+		else:
+			e["out_t"] = maxf(0.0, float(e["out_t"]) - delta)
+		if out:
+			e["alive"] = false
+			e["fall"] = 0.0
+			alive -= 1
+			e["place"] = alive + 1
+			if e["you"]:
+				arena_place = alive + 1
+				arena_end = 1.0
+				shake = 0.8
+				play_sfx("crash")
+	if pe["alive"] and float(pe["out_t"]) > 0.0:
+		hud_banner.text = "OUTSIDE ZONE!"
+		banner_t = 0.3
+	hud_dist.text = "ARENA"
+	hud_mode.text = "Alive %d/6   Zone %dm" % [alive, int(arena_r)]
+	update_arena_visuals(delta)
+	if arena_end >= 0.0:
+		arena_end -= delta
+		if arena_end <= 0.0:
+			finish_arena(arena_place)
+			return
+	elif pe["alive"] and alive <= 1:
+		finish_arena(1)
+
+
+func finish_arena(place: int) -> void:
+	var bonus: int = [150, 90, 60, 40, 30, 25][clampi(place - 1, 0, 5)]
+	if place == 1:
+		mode_score = int(best_mode[2]) + 1
+		game_over("VICTORY! Last one standing", bonus, "Arena place 1 of 6\n")
+	else:
+		mode_score = 0
+		game_over("KNOCKED OUT", bonus, "Arena place %d of 6\n" % place)
