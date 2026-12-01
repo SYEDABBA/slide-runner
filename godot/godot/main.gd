@@ -194,6 +194,13 @@ const PU_COL := [Color(1.0, 0.55, 0.1), Color(1.0, 0.85, 0.1), Color(0.5, 1.0, 0
 const PU_DESC := ["Speed burst, wider view, smash through crates and fences.", "Pulls nearby coins to you.", "Jump again in mid-air.", "Glide above ground hazards for a few seconds.", "Blocks one crash or meteor hit.", "Shockwave that shatters nearby obstacles for bonus coins."]
 var starter_pu := -1
 var pu_lvl: Array = [0, 0, 0, 0, 0, 0]
+var pname := "You"
+var likes := 0
+var title_eq := 0
+var prof_panel: Panel = null
+var prof_box: VBoxContainer = null
+var prof_name_in: LineEdit = null
+const TITLES := [["ROOKIE", 0], ["SLIDER", 500], ["SKY RIDER", 2000], ["LEGEND", 6000]]
 var djump_ready := true
 var flip_t := 0.0
 var view_pre := -1
@@ -511,6 +518,9 @@ func load_settings() -> void:
 		spin_day = int(cf.get_value("e", "spin_day", 0))
 		starter_pu = int(cf.get_value("e", "starter_pu", -1))
 		pu_lvl = cf.get_value("e", "pu_lvl", [0, 0, 0, 0, 0, 0])
+		pname = str(cf.get_value("e", "pname", "You"))
+		likes = int(cf.get_value("e", "likes", 0))
+		title_eq = int(cf.get_value("e", "title_eq", 0))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 		entries_unl = cf.get_value("e", "entries_unl", [0])
 		entry_eq = clampi(int(cf.get_value("e", "entry_eq", 0)), 0, 3)
@@ -567,6 +577,9 @@ func save_settings() -> void:
 	cf.set_value("e", "spin_day", spin_day)
 	cf.set_value("e", "starter_pu", starter_pu)
 	cf.set_value("e", "pu_lvl", pu_lvl)
+	cf.set_value("e", "pname", pname)
+	cf.set_value("e", "likes", likes)
+	cf.set_value("e", "title_eq", title_eq)
 	cf.set_value("e", "wins_total", wins_total)
 	cf.set_value("e", "entries_unl", entries_unl)
 	cf.set_value("e", "entry_eq", entry_eq)
@@ -1235,6 +1248,7 @@ func build_ui() -> void:
 	build_emotes(layer)
 	build_room(layer)
 	build_ow_ui(layer)
+	build_profile(layer)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -1688,7 +1702,7 @@ func build_lobby_ui(root: Control) -> void:
 	pf_cc = ulabel(chip, "IN", 20, Vector2(14, 0), cyan)
 	pf_rank_ic = diamond_icon(pf, Vector2(336, 52), 22.0, Color(0.8, 0.5, 0.25))
 	pf_rank = ulabel(pf, "BRONZE", 14, Vector2(314, 76), Color(1, 1, 1))
-	tap_area(pf, open_board)
+	tap_area(pf, open_profile)
 	# currency bar
 	var cb := glass_box(root, 1, 0, 0, 0, 380, 64, cyan)
 	icon_dot(cb, Vector2(12, 15), 34.0, Color(1.0, 0.8, 0.1), 17.0)
@@ -2051,6 +2065,7 @@ func update_lobby_ui() -> void:
 	if pf_name == null:
 		return
 	var li := level_info()
+	pf_name.text = pname
 	pf_lvl.text = "LV %d" % int(li[0])
 	pf_bar.value = float(li[1])
 	pf_cc.text = country
@@ -3857,7 +3872,7 @@ func animate_lobby(delta: float) -> void:
 
 func lobby_camera(delta: float) -> void:
 	cam_off = lerpf(cam_off, 1.7 if cur_modal == skins_panel else 0.0, minf(1.0, delta * 5.0))
-	if cur_modal == maps_panel or cur_modal == mode_panel:
+	if cur_modal == maps_panel or cur_modal == mode_panel or cur_modal == prof_panel:
 		var a := run_time * 0.35
 		var rad := 6.2 + sin(run_time * 0.22) * 1.6
 		var h := 1.6 + (sin(run_time * 0.28) * 0.5 + 0.5) * 2.4
@@ -4132,6 +4147,8 @@ func _process(delta: float) -> void:
 			try_skin(7)
 		elif which == "loadout":
 			open_loadout()
+		elif which == "profile":
+			open_profile()
 		elif which == "spin":
 			open_spin()
 		elif which == "pass":
@@ -6250,3 +6267,193 @@ func build_ow_ui(layer: Node) -> void:
 	var r := make_modal(layer, "ISLAND RANKS", 760, 560)
 	ow_lb_panel = r[0]
 	ow_lb_box = r[1]
+
+
+# ---------------------------------------------------------------- profile (9a)
+func build_profile(layer: Node) -> void:
+	prof_panel = Panel.new()
+	prof_panel.custom_minimum_size = Vector2(580, 680)
+	prof_panel.visible = false
+	layer.add_child(prof_panel)
+	prof_panel.anchor_left = 0.02
+	prof_panel.anchor_right = 0.02
+	prof_panel.anchor_top = 0.5
+	prof_panel.anchor_bottom = 0.5
+	prof_panel.offset_left = 0.0
+	prof_panel.offset_right = 580.0
+	prof_panel.offset_top = -340.0
+	prof_panel.offset_bottom = 340.0
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.09, 0.07, 0.05, 0.95)
+	psb.set_corner_radius_all(22)
+	psb.border_color = Color(1.0, 0.8, 0.2)
+	psb.set_border_width_all(3)
+	prof_panel.add_theme_stylebox_override("panel", psb)
+	prof_box = VBoxContainer.new()
+	prof_panel.add_child(prof_box)
+	prof_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+	prof_box.add_theme_constant_override("separation", 8)
+	modals.append(prof_panel)
+
+
+func prof_row(text: String, fs: int, col := Color(1, 1, 1)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(520, 0)
+	prof_box.add_child(l)
+	return l
+
+
+func open_profile() -> void:
+	play_sfx("ui")
+	refresh_profile()
+	open_modal(prof_panel)
+	play_emote(0)
+
+
+func refresh_profile() -> void:
+	clear_box(prof_box)
+	var gold := Color(1.0, 0.8, 0.2)
+	var cyan := Color(0.3, 0.9, 1.0)
+	prof_row("PLAYER PROFILE", 32, gold)
+	var r0 := HBoxContainer.new()
+	r0.add_theme_constant_override("separation", 14)
+	prof_box.add_child(r0)
+	var sk: Dictionary = SKINS[view_skin()]
+	r0.add_child(badge(sk["ring"], String(sk["n"]).left(2).to_upper()))
+	var ncol := VBoxContainer.new()
+	ncol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r0.add_child(ncol)
+	var nl := Label.new()
+	nl.text = pname
+	nl.add_theme_font_size_override("font_size", 30)
+	ncol.add_child(nl)
+	var li := level_info()
+	var ll := Label.new()
+	ll.text = "LEVEL %d   XP %d / 200" % [int(li[0]), int(li[1])]
+	ll.add_theme_font_size_override("font_size", 20)
+	ll.add_theme_color_override("font_color", gold)
+	ncol.add_child(ll)
+	var xpb := ProgressBar.new()
+	xpb.custom_minimum_size = Vector2(0, 18)
+	xpb.max_value = 200.0
+	xpb.value = float(li[1])
+	xpb.show_percentage = false
+	ncol.add_child(xpb)
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 10)
+	prof_box.add_child(r1)
+	prof_name_in = LineEdit.new()
+	prof_name_in.text = pname
+	prof_name_in.custom_minimum_size = Vector2(280, 48)
+	prof_name_in.add_theme_font_size_override("font_size", 22)
+	r1.add_child(prof_name_in)
+	var sv := Button.new()
+	sv.text = "SAVE NAME"
+	sv.add_theme_font_size_override("font_size", 20)
+	sv.custom_minimum_size = Vector2(160, 48)
+	sv.pressed.connect(func() -> void:
+		var np := prof_name_in.text.strip_edges().left(14)
+		pname = np if np != "" else "You"
+		save_settings()
+		play_sfx("ui")
+		toast("Name saved")
+		refresh_profile()
+		refresh_hud())
+	r1.add_child(sv)
+	var uid := "%08d" % (absi(hash(pname + country)) % 100000000)
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 10)
+	prof_box.add_child(r2)
+	var ul := Label.new()
+	ul.text = "UID: %s   Region: %s" % [uid, country]
+	ul.add_theme_font_size_override("font_size", 20)
+	ul.add_theme_color_override("font_color", cyan)
+	r2.add_child(ul)
+	var cp := Button.new()
+	cp.text = "COPY UID"
+	cp.add_theme_font_size_override("font_size", 18)
+	cp.custom_minimum_size = Vector2(140, 44)
+	cp.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(uid)
+		play_sfx("ui")
+		toast("UID copied"))
+	r2.add_child(cp)
+	var r3 := HBoxContainer.new()
+	r3.add_theme_constant_override("separation", 10)
+	prof_box.add_child(r3)
+	var hl := Label.new()
+	hl.text = "HYPE: %d" % likes
+	hl.add_theme_font_size_override("font_size", 24)
+	hl.add_theme_color_override("font_color", Color(1.0, 0.5, 0.8))
+	r3.add_child(hl)
+	var hb := Button.new()
+	hb.text = "+ HYPE"
+	hb.add_theme_font_size_override("font_size", 20)
+	hb.custom_minimum_size = Vector2(140, 44)
+	hb.pressed.connect(func() -> void:
+		likes += 1
+		save_settings()
+		play_sfx("coin")
+		refresh_profile())
+	r3.add_child(hb)
+	prof_row("Squad: %s" % (("Room " + net_room) if net_room != "" else "no guild yet - open ROOM to squad up"), 18, cyan)
+	var rt := rank_tier()
+	prof_row("Rank emblems:  %s (overall)   |   Race best %d   |   Arena best %d   |   Impossible %d m" % [str(rt[0]), int(best_mode[1]), int(best_mode[2]), int(best_map[7])], 18)
+	var unr: Array = []
+	for t in TITLES:
+		if best >= int(t[1]):
+			unr.append(str(t[0]))
+	if unr.is_empty():
+		unr.append("ROOKIE")
+	title_eq = clampi(title_eq, 0, unr.size() - 1)
+	var r4 := HBoxContainer.new()
+	r4.add_theme_constant_override("separation", 10)
+	prof_box.add_child(r4)
+	var tl := Label.new()
+	tl.text = "TITLE:  %s" % unr[title_eq]
+	tl.add_theme_font_size_override("font_size", 24)
+	tl.add_theme_color_override("font_color", gold)
+	r4.add_child(tl)
+	var tb := Button.new()
+	tb.text = "CHANGE"
+	tb.add_theme_font_size_override("font_size", 18)
+	tb.custom_minimum_size = Vector2(130, 44)
+	tb.pressed.connect(func() -> void:
+		var unr2: Array = []
+		for t2 in TITLES:
+			if best >= int(t2[1]):
+				unr2.append(str(t2[0]))
+		if unr2.is_empty():
+			unr2.append("ROOKIE")
+		title_eq = (title_eq + 1) % unr2.size()
+		save_settings()
+		play_sfx("ui")
+		refresh_profile())
+	r4.add_child(tb)
+	prof_row("ACHIEVEMENTS", 22, gold)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	prof_box.add_child(grid)
+	var ach := [["1W", wins_total > 0], ["10R", runs_total >= 10], ["1KC", total_dist >= 1000.0], ["T10", pass_tier() >= 10], ["7D", streak >= 7], ["HYP", likes >= 25]]
+	for a in ach:
+		var bd := badge(Color(0.9, 0.75, 0.2) if bool(a[1]) else Color(0.35, 0.35, 0.45), str(a[0]))
+		bd.custom_minimum_size = Vector2(64, 64)
+		grid.add_child(bd)
+	var note := Label.new()
+	note.text = "1W first win  10R ten runs  1KC 1000 m  T10 pass tier 10  7D week streak  HYP 25 hype"
+	note.add_theme_font_size_override("font_size", 14)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(520, 0)
+	prof_box.add_child(note)
+	var cb2 := Button.new()
+	cb2.text = "CLOSE"
+	cb2.add_theme_font_size_override("font_size", 24)
+	cb2.custom_minimum_size = Vector2(0, 56)
+	cb2.pressed.connect(close_modal)
+	prof_box.add_child(cb2)
