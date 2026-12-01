@@ -152,7 +152,7 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
-const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."]]
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."]]
 const RACE_LEN := 1200.0
 const ARENA := Vector3(-300, 60, 300)
 var cur_mode := 0
@@ -219,7 +219,29 @@ var chat_log: Array = []
 var mic_on := false
 var cine_map := -1
 var cine_mode := -1
-const MODE_COL := [Color(0.3, 0.8, 1.0), Color(1.0, 0.8, 0.2), Color(1.0, 0.3, 0.3), Color(0.8, 0.4, 1.0), Color(0.4, 1.0, 0.5)]
+const MODE_COL := [Color(0.3, 0.8, 1.0), Color(1.0, 0.8, 0.2), Color(1.0, 0.3, 0.3), Color(0.8, 0.4, 1.0), Color(0.4, 1.0, 0.5), Color(1.0, 0.45, 0.8)]
+const OW := Vector3(600, 0, -600)
+const OW_ZONES := [["THE CLUB", Vector3(0, 0, -40), 16.0], ["THE BEACH", Vector3(0, 0, 40), 16.0], ["DELIVERY HUB", Vector3(-40, 0, 0), 8.0], ["POLICE vs CHOR", Vector3(40, 0, 0), 9.0], ["PHOTO POINT", Vector3(-24, 0, 26), 5.0]]
+var ow: Node3D = null
+var ow_bots: Array = []
+var ow_lights: Array = []
+var ow_disco: MeshInstance3D = null
+var ow_pads: Array = []
+var ow_tramps: Array = []
+var ow_zone := ""
+var ow_in := Vector2.ZERO
+var ow_boost_t := 0.0
+var ow_earned := 0
+var ow_job := {"active": false, "target": Vector3.ZERO, "name": "", "t": 0.0, "marker": null, "reward": 0}
+var ow_tag := {"active": false, "t": 0.0, "tags": 0, "bots": []}
+var ow_ui: Control = null
+var ow_info: Label = null
+var ow_mic_btn: Button = null
+var ow_wave: Array = []
+var mic_hint := false
+var ow_lb_panel: Panel = null
+var ow_lb_box: VBoxContainer = null
+var ow_photo_done := false
 const RELAY := "wss://slide-runner-relay.onrender.com"
 const PEER_POS := [Vector3(-3.2, 0.1, -1.8), Vector3(3.2, 0.1, -1.8), Vector3(-5.2, 0.1, -3.2), Vector3(5.2, 0.1, -3.2), Vector3(-2.0, 0.1, -3.8), Vector3(2.0, 0.1, -3.8), Vector3(0.0, 0.1, -4.6)]
 const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
@@ -461,7 +483,7 @@ func load_settings() -> void:
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
 		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
-		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 4)
+		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 5)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
 		total_dist = float(cf.get_value("p", "total_dist", 0.0))
@@ -497,7 +519,7 @@ func load_settings() -> void:
 		unlocked.append(0)
 	while best_map.size() < 8:
 		best_map.append(0)
-	while best_mode.size() < 5:
+	while best_mode.size() < 6:
 		best_mode.append(0)
 	for b in best_map:
 		best = maxi(best, int(b))
@@ -1205,6 +1227,7 @@ func build_ui() -> void:
 	build_board(layer)
 	build_emotes(layer)
 	build_room(layer)
+	build_ow_ui(layer)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -2691,6 +2714,8 @@ func refresh_hud() -> void:
 	menu_box.visible = (state != 1) and free_ui and not paused
 	pause_row.visible = paused and free_ui
 	pu_box.visible = play and free_ui
+	if ow_ui:
+		ow_ui.visible = play and free_ui and mode_run == 5
 	hud_msg.visible = free_ui
 	nav_col.visible = state == 0
 	lobby_btn.visible = state == 2
@@ -3431,6 +3456,8 @@ func reset_game() -> void:
 	splashed.clear()
 	clear_strikes()
 	clear_bots()
+	if ow != null:
+		ow_cleanup()
 	player.visible = true
 	freeze_t = 0.0
 	mode_t = 0.0
@@ -3820,9 +3847,11 @@ func start_game() -> void:
 		mode_room = "R-%04d" % rng.randi_range(1000, 9999)
 		setup_arena()
 		freeze_t = 3.4
+	elif mode_run == 5:
+		setup_ow()
 	hud_msg.text = ""
 	run_time = 0.0
-	if starter_pu >= 0 and wallet >= 25 and mode_run != 2:
+	if starter_pu >= 0 and wallet >= 25 and mode_run != 2 and mode_run != 5:
 		wallet -= 25
 		activate_pu(starter_pu)
 	play_sfx("boost", -6.0)
@@ -3831,9 +3860,13 @@ func start_game() -> void:
 
 func game_over(why: String, bonus := 0, extra := "") -> void:
 	state = 2
+	if ow != null:
+		ow_cleanup()
+	if mode_run == 5:
+		mode_score = ow_earned
 	over_t = 0.0
 	shake = 1.0
-	crash_t = 1.0 if bonus == 0 else 0.0
+	crash_t = 0.0 if mode_run == 5 else (1.0 if bonus == 0 else 0.0)
 	for pr in pu_bars:
 		pr[0].visible = false
 	play_sfx("crash" if bonus == 0 else "coin")
@@ -3926,6 +3959,14 @@ func do_dash() -> void:
 	if mode_run == 2:
 		arena_dash()
 		return
+	if mode_run == 5:
+		if dash_e >= 0.35:
+			dash_e -= 0.35
+			ow_boost_t = maxf(ow_boost_t, 0.9)
+			play_sfx("boost", -4.0)
+			burst(trail_col)
+			shake = maxf(shake, 0.15)
+		return
 	if dash_e >= 0.35:
 		dash_e -= 0.35
 		boost_t = maxf(boost_t, 0.9)
@@ -3965,8 +4006,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_moved += event.relative.length()
 			if mode_run == 2:
 				arena_in += event.relative * 0.07
-			u_target += event.relative.x * DRAGK[preset]
-			if gesture_cd <= 0.0:
+			elif mode_run == 5:
+				ow_in += event.relative * 0.045
+			else:
+				u_target += event.relative.x * DRAGK[preset]
+			if gesture_cd <= 0.0 and mode_run != 5:
 				if event.relative.y < -28.0:
 					do_hop()
 					gesture_cd = 0.3
@@ -4006,7 +4050,16 @@ func _process(delta: float) -> void:
 	if ui_open != "" and run_time > 0.3 and not autotest:
 		var which := ui_open
 		ui_open = ""
-		if which == "emote":
+		if which == "ow" or which == "owclub" or which == "owjob" or which == "owtag":
+			cur_mode = 5
+			start_game()
+			if which == "owclub":
+				player.position = OW + Vector3(0, 0, -30)
+			elif which == "owjob":
+				player.position = OW + Vector3(-32, 0, 0)
+			elif which == "owtag":
+				player.position = OW + Vector3(32, 0, 0)
+		elif which == "emote":
 			emote_pressed()
 		elif which == "dance":
 			play_emote(1)
@@ -4100,6 +4153,9 @@ func update_play(delta: float) -> void:
 		return
 	if mode_run == 2:
 		update_arena(delta)
+		return
+	if mode_run == 5:
+		update_ow(delta)
 		return
 	var pz := player.position.z
 	var idx := idx_of(pz)
@@ -4318,6 +4374,9 @@ func update_camera(delta: float) -> void:
 		return
 	if mode_run == 2:
 		arena_camera(delta)
+		return
+	if mode_run == 5:
+		ow_camera(delta)
 		return
 	var pz := player.position.z
 	var k := minf(1.0, delta * 7.0)
@@ -5689,3 +5748,439 @@ class APIManager extends RefCounted:
 
 	func live_config() -> Dictionary:
 		return {"mock": true, "double_coins": false}
+
+
+# ---------------------------------------------------------------- open world social
+func build_open_world() -> void:
+	ow = Node3D.new()
+	ow.position = OW
+	add_child(ow)
+	var g := add_cyl(ow, 60.0, 64.0, 2.0, Vector3(0, -1.0, 0), Color(0.32, 0.62, 0.32))
+	g.material_override = mat(Color(0.32, 0.62, 0.32))
+	var w := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = 220.0
+	wm.bottom_radius = 220.0
+	wm.height = 0.5
+	wm.radial_segments = 48
+	w.mesh = wm
+	w.material_override = water_mat()
+	w.position = Vector3(0, -1.4, 0)
+	ow.add_child(w)
+	var sand := add_cyl(ow, 22.0, 24.0, 0.3, Vector3(0, 0.05, 42), Color(0.92, 0.82, 0.55))
+	sand.material_override = mat(Color(0.92, 0.82, 0.55))
+	for i in range(6):
+		add_box(ow, Vector3(2.4, 0.25, 6.0), Vector3(-14 + i * 5.6, 0.2, 28), Color(0.55, 0.38, 0.24))
+	for i in range(4):
+		var a := -0.5 + i * 0.7
+		var up := Vector3(sin(a) * 14.0, 0, 40 + cos(a) * 6.0)
+		add_cyl(ow, 0.09, 0.09, 3.2, up + Vector3(0, 1.6, 0), Color(0.9, 0.9, 0.9))
+		var uc: Color = [Color(1.0, 0.4, 0.4), Color(0.4, 0.8, 1.0), Color(1.0, 0.9, 0.3), Color(0.5, 1.0, 0.5)][i]
+		add_cyl(ow, 0.05, 2.2, 1.2, up + Vector3(0, 3.6, 0), uc).material_override = mat(uc, 0.35)
+	var cp := add_cyl(ow, 15.0, 15.0, 0.5, Vector3(0, 0.2, -40), Color(0.14, 0.1, 0.24))
+	cp.material_override = mat(Color(0.14, 0.1, 0.24), 0.25)
+	add_cyl(ow, 0.1, 0.1, 7.0, Vector3(0, 4.0, -40), Color(0.3, 0.3, 0.35))
+	ow_disco = add_sphere(ow, 1.4, Vector3(0, 8.0, -40), Color(0.9, 0.95, 1.0))
+	ow_disco.material_override = mat(Color(0.9, 0.95, 1.0), 2.2)
+	for i in range(6):
+		var a2 := TAU * float(i) / 6.0
+		var lp2 := Vector3(sin(a2) * 13.0, 0, -40 + cos(a2) * 13.0)
+		add_cyl(ow, 0.12, 0.12, 4.6, lp2 + Vector3(0, 2.3, 0), Color(0.2, 0.2, 0.28))
+		var lc := Color.from_hsv(float(i) / 6.0, 0.85, 1.0)
+		var lb2 := add_sphere(ow, 0.5, lp2 + Vector3(0, 5.0, 0), lc)
+		lb2.material_override = mat(lc, 1.8)
+		ow_lights.append({"n": lb2, "ph": float(i)})
+	add_box(ow, Vector3(10.0, 5.0, 8.0), Vector3(-40, 2.5, 0), Color(0.75, 0.5, 0.2))
+	add_box(ow, Vector3(11.0, 1.0, 9.0), Vector3(-40, 5.4, 0), Color(0.85, 0.3, 0.2))
+	add_box(ow, Vector3(2.2, 1.8, 1.0), Vector3(-36, 1.0, -2), Color(0.9, 0.7, 0.3))
+	add_box(ow, Vector3(1.6, 1.4, 1.0), Vector3(-36.5, 1.0, 1.5), Color(0.8, 0.6, 0.25))
+	var tr2 := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 8.6
+	tm.outer_radius = 9.2
+	tm.rings = 40
+	tm.ring_segments = 6
+	tr2.mesh = tm
+	tr2.material_override = mat(Color(0.4, 0.7, 1.0), 1.5)
+	tr2.position = Vector3(40, 0.15, 0)
+	ow.add_child(tr2)
+	for i in range(3):
+		var a3 := TAU * float(i) / 3.0 + 0.5
+		var pp2 := Vector3(sin(a3) * 24.0, 0.12, cos(a3) * 24.0)
+		add_box(ow, Vector3(3.0, 0.2, 3.0), pp2, Color(1.0, 0.55, 0.1)).material_override = mat(Color(1.0, 0.55, 0.1), 1.4)
+		ow_pads.append(pp2)
+	for i in range(3):
+		var a4 := TAU * float(i) / 3.0 + 1.6
+		var tp2 := Vector3(sin(a4) * 30.0, 0.3, cos(a4) * 30.0)
+		add_cyl(ow, 2.0, 2.2, 0.6, tp2, Color(0.3, 0.9, 1.0)).material_override = mat(Color(0.3, 0.9, 1.0), 1.0)
+		ow_tramps.append(tp2)
+	add_cyl(ow, 0.12, 0.12, 3.4, Vector3(-24, 1.7, 26), Color(0.8, 0.8, 0.85))
+	add_box(ow, Vector3(3.2, 1.6, 0.2), Vector3(-24, 3.8, 26), Color(1.0, 0.6, 0.8)).material_override = mat(Color(1.0, 0.6, 0.8), 0.8)
+	for i in range(8):
+		var a5 := TAU * float(i) / 8.0 + 0.25
+		var tp3 := Vector3(sin(a5) * 50.0, 0, cos(a5) * 50.0)
+		if tp3.z > 30.0:
+			tp3.z -= 12.0
+		make_sakura(ow, tp3)
+	for z in OW_ZONES:
+		var lb3 := Label3D.new()
+		lb3.text = z[0]
+		lb3.font_size = 96
+		lb3.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb3.outline_size = 16
+		lb3.position = z[1] + Vector3(0, 7.5, 0)
+		ow.add_child(lb3)
+
+
+func ow_cleanup() -> void:
+	if ow == null:
+		return
+	for b in ow_bots:
+		if is_instance_valid(b["n"]):
+			b["n"].queue_free()
+	ow_bots.clear()
+	for pb in ow_tag["bots"]:
+		if is_instance_valid(pb["n"]):
+			pb["n"].queue_free()
+	ow_tag = {"active": false, "t": 0.0, "tags": 0, "bots": []}
+	if is_instance_valid(ow_job["marker"]):
+		ow_job["marker"].queue_free()
+	ow_job = {"active": false, "target": Vector3.ZERO, "name": "", "t": 0.0, "marker": null, "reward": 0}
+
+
+func setup_ow() -> void:
+	if ow == null:
+		build_open_world()
+	ow_cleanup()
+	ow_earned = 0
+	ow_zone = ""
+	ow_in = Vector2.ZERO
+	ow_boost_t = 0.0
+	ow_photo_done = false
+	rig.rotation = Vector3.ZERO
+	rig.position = Vector3.ZERO
+	rig.scale = Vector3.ONE
+	player.rotation = Vector3.ZERO
+	player.position = OW + Vector3(0, 0.2, 10)
+	fx.emitting = false
+	boost_fx.emitting = false
+	var used: Array = []
+	used.append("You")
+	for i in range(6):
+		var n := bot_rig(rng.randi_range(0, 5))
+		ow.add_child(n)
+		var home := Vector3(sin(TAU * i / 6.0) * 20.0, 0.2, cos(TAU * i / 6.0) * 20.0)
+		n.position = home
+		var nl := Label3D.new()
+		nl.text = pick_name(used)
+		nl.font_size = 48
+		nl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nl.outline_size = 10
+		nl.position = Vector3(0, 2.1, 0)
+		n.add_child(nl)
+		ow_bots.append({"n": n, "home": home, "tgt": Vector2(home.x, home.z), "t": rng.randf_range(1.0, 4.0), "spd": rng.randf_range(3.0, 5.0), "ph": rng.randf() * 6.0})
+	hud_dist.text = "SOCIAL"
+	hud_speed.text = ""
+	hud_mode.text = "Open World Social"
+	update_camera(1.0)
+	toast("Welcome to SOCIAL ISLAND! Explore the zones.")
+
+
+func ow_tag_end(win: bool) -> void:
+	for pb in ow_tag["bots"]:
+		if is_instance_valid(pb["n"]):
+			pb["n"].queue_free()
+	ow_tag = {"active": false, "t": 0.0, "tags": 0, "bots": []}
+	if win:
+		ow_earned += 150
+		add_pass_xp(40)
+		call_out("ESCAPED! +150", 2, 40)
+		play_sfx("coin")
+	else:
+		ow_earned += 40
+		add_pass_xp(10)
+		call_out("BUSTED! +40", 1, 10)
+		play_sfx("crash", -2.0)
+
+
+func update_ow(delta: float) -> void:
+	mode_t += delta
+	shake = maxf(0.0, shake - delta * 1.8)
+	hit_cd = maxf(0.0, hit_cd - delta)
+	dash_e = minf(1.0, dash_e + 0.12 * delta)
+	ow_boost_t = maxf(0.0, ow_boost_t - delta)
+	var inp := Vector2.ZERO
+	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+		inp.x -= 1.0
+	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+		inp.x += 1.0
+	if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+		inp.y -= 1.0
+	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+		inp.y += 1.0
+	inp += ow_in
+	ow_in = ow_in.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
+	var lp := Vector2(player.position.x - OW.x, player.position.z - OW.z)
+	var sp := 9.0 + (7.0 if ow_boost_t > 0.0 else 0.0)
+	if inp.length() > 1.0:
+		inp = inp.normalized()
+	lp += inp * sp * delta
+	if lp.length() > 56.0:
+		lp = lp.normalized() * 56.0
+	player.position.x = OW.x + lp.x
+	player.position.z = OW.z + lp.y
+	speed = sp * inp.length()
+	if inp.length() > 0.1:
+		rig.rotation.y = lerpf(rig.rotation.y, atan2(inp.x, inp.y), minf(1.0, delta * 8.0))
+	rig.position.y = sin(run_time * 9.0) * 0.04 if py < 0.05 and inp.length() > 0.1 else 0.0
+	var was_air := py > 0.05
+	vy -= GRAVITY * delta
+	py += vy * delta
+	if py <= 0.0:
+		if was_air and vy < -9.0:
+			shake = maxf(shake, 0.3)
+			play_sfx("land", -4.0)
+		py = 0.0
+		vy = 0.0
+	player.position.y = OW.y + py
+	for tp2 in ow_tramps:
+		if lp.distance_to(Vector2(tp2.x, tp2.z)) < 2.2 and py <= 0.2:
+			vy = 17.0
+			py = 0.25
+			play_sfx("boost", -5.0)
+			shake = maxf(shake, 0.2)
+			call_out("BOING!", 3, 0)
+	for pp2 in ow_pads:
+		if lp.distance_to(Vector2(pp2.x, pp2.z)) < 2.0 and ow_boost_t <= 0.0:
+			ow_boost_t = 1.2
+			play_sfx("boost", -4.0)
+			burst(PU_COL[0])
+	var zn := ""
+	for z in OW_ZONES:
+		if lp.distance_to(Vector2(z[1].x, z[1].z)) < float(z[2]):
+			zn = z[0]
+	if zn != ow_zone:
+		ow_zone = zn
+		if zn != "":
+			hud_banner.text = zn
+			banner_t = 2.2
+			if zn == "THE CLUB":
+				play_emote(1)
+			elif zn == "PHOTO POINT" and not ow_photo_done:
+				ow_photo_done = true
+				ow_earned += 15
+				add_pass_xp(5)
+				call_out("PHOTO SPOT! +15", 2, 5)
+				play_sfx("ui")
+	for i in range(ow_lights.size()):
+		var li: Dictionary = ow_lights[i]
+		if is_instance_valid(li["n"]):
+			var m2: StandardMaterial3D = li["n"].material_override
+			var c := Color.from_hsv(fmod(run_time * 0.35 + float(li["ph"]) * 0.17, 1.0), 0.85, 1.0)
+			m2.albedo_color = c
+			m2.emission = c
+	if ow_disco:
+		ow_disco.rotation.y += delta * 1.2
+	for b in ow_bots:
+		var n: Node3D = b["n"]
+		if not is_instance_valid(n):
+			continue
+		var bp := Vector2(n.position.x, n.position.z)
+		var bt: Vector2 = b["tgt"]
+		b["t"] = float(b["t"]) - delta
+		var dd := Vector2(bt.x - bp.x, bt.y - bp.y)
+		if dd.length() < 1.0 or float(b["t"]) <= 0.0:
+			b["t"] = rng.randf_range(2.0, 6.0)
+			if rng.randf() < 0.4:
+				b["tgt"] = Vector2(sin(rng.randf() * TAU) * 12.0, -40 + cos(rng.randf() * TAU) * 12.0)
+			else:
+				b["tgt"] = Vector2(sin(rng.randf() * TAU) * 34.0, cos(rng.randf() * TAU) * 34.0)
+		else:
+			bp += dd.normalized() * float(b["spd"]) * delta
+			n.position.x = bp.x
+			n.position.z = bp.y
+			n.rotation.y = atan2(dd.x, dd.y)
+		if Vector2(n.position.x, n.position.z).distance_to(Vector2(0, -40)) < 14.0:
+			n.position.y = 0.2 + absf(sin(run_time * 6.0 + float(b["ph"]))) * 0.5
+		else:
+			n.position.y = 0.2
+	if ow_job["active"]:
+		ow_job["t"] = float(ow_job["t"]) - delta
+		hud_mode.text = "DELIVER to %s  %ds  (earned %d)" % [ow_job["name"], int(maxf(0.0, float(ow_job["t"]))), ow_earned]
+		if lp.distance_to(Vector2(ow_job["target"].x, ow_job["target"].z)) < 4.0:
+			var rw: int = ow_job["reward"]
+			ow_earned += rw
+			add_pass_xp(25)
+			call_out("DELIVERED! +%d" % rw, 2, 25)
+			play_sfx("coin")
+			if is_instance_valid(ow_job["marker"]):
+				ow_job["marker"].queue_free()
+			ow_job = {"active": false, "target": Vector3.ZERO, "name": "", "t": 0.0, "marker": null, "reward": 0}
+		elif float(ow_job["t"]) <= 0.0:
+			toast("Delivery timed out. Grab another at the HUB!")
+			if is_instance_valid(ow_job["marker"]):
+				ow_job["marker"].queue_free()
+			ow_job = {"active": false, "target": Vector3.ZERO, "name": "", "t": 0.0, "marker": null, "reward": 0}
+	elif not ow_tag["active"] and lp.distance_to(Vector2(-40, 0)) < 8.0:
+		var spots := [["THE CLUB", Vector3(0, 0, -40)], ["THE BEACH", Vector3(0, 0, 40)], ["PHOTO POINT", Vector3(-24, 0, 26)], ["TAG ARENA", Vector3(40, 0, 0)]]
+		var pick: Array = spots[rng.randi_range(0, spots.size() - 1)]
+		ow_job["active"] = true
+		ow_job["target"] = pick[1]
+		ow_job["name"] = pick[0]
+		ow_job["t"] = 60.0
+		ow_job["reward"] = 40 + int(lp.distance_to(Vector2(pick[1].x, pick[1].z)) / 3.0)
+		var mk := add_cyl(ow, 1.2, 1.2, 30.0, pick[1] + Vector3(0, 15, 0), Color(1.0, 0.85, 0.2))
+		mk.material_override = mat(Color(1.0, 0.85, 0.2), 1.6)
+		ow_job["marker"] = mk
+		toast("Package picked up! Deliver to %s" % pick[0])
+		play_sfx("ui")
+	if ow_tag["active"]:
+		ow_tag["t"] = float(ow_tag["t"]) - delta
+		hud_mode.text = "CHOR RUN! survive %ds  tags %d/3  (earned %d)" % [int(maxf(0.0, float(ow_tag["t"]))), int(ow_tag["tags"]), ow_earned]
+		for pb2 in ow_tag["bots"]:
+			var pn: Node3D = pb2["n"]
+			if not is_instance_valid(pn):
+				continue
+			var to := Vector2(player.position.x - pn.position.x, player.position.z - pn.position.z)
+			if to.length() > 0.01:
+				pn.position.x += to.normalized().x * 8.4 * delta
+				pn.position.z += to.normalized().y * 8.4 * delta
+				pn.rotation.y = atan2(to.x, to.y)
+			if to.length() < 1.7 and hit_cd <= 0.0:
+				hit_cd = 1.5
+				ow_tag["tags"] = int(ow_tag["tags"]) + 1
+				play_sfx("crash", -6.0)
+				shake = maxf(shake, 0.5)
+				call_out("TAGGED %d/3!" % int(ow_tag["tags"]), 1, 0)
+				pn.position = OW + Vector3(40, 0.2, 0)
+		if int(ow_tag["tags"]) >= 3:
+			ow_tag_end(false)
+		elif float(ow_tag["t"]) <= 0.0:
+			ow_tag_end(true)
+	elif not ow_job["active"] and lp.distance_to(Vector2(40, 0)) < 9.0:
+		ow_tag["active"] = true
+		ow_tag["t"] = 45.0
+		ow_tag["tags"] = 0
+		for i in range(3):
+			var pn2 := bot_rig(3)
+			ow.add_child(pn2)
+			pn2.position = OW + Vector3(40 + sin(TAU * i / 3.0) * 7.0, 0.2, cos(TAU * i / 3.0) * 7.0)
+			var nl2 := Label3D.new()
+			nl2.text = "POLICE"
+			nl2.font_size = 44
+			nl2.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			nl2.outline_size = 10
+			nl2.modulate = Color(0.5, 0.8, 1.0)
+			nl2.position = Vector3(0, 2.1, 0)
+			pn2.add_child(nl2)
+			ow_tag["bots"].append({"n": pn2})
+		toast("POLICE vs CHOR! Survive 45s, dash to juke!")
+		play_sfx("play")
+	if not ow_job["active"] and not ow_tag["active"]:
+		hud_mode.text = "Explore: CLUB  BEACH  JOBS  TAG   (earned %d)" % ow_earned
+	hud_coin.text = "Coins %d   Gems %d" % [wallet + ow_earned, dia]
+	for i in range(ow_wave.size()):
+		var wv2: ColorRect = ow_wave[i]
+		if wv2.visible:
+			wv2.offset_bottom = wv2.offset_top + 10.0 + absf(sin(run_time * 8.0 + float(i) * 1.3)) * 34.0
+
+
+func ow_camera(delta: float) -> void:
+	var want := player.position + Vector3(0, 9.5, 12.0)
+	cam.position = cam.position.lerp(want, minf(1.0, delta * 5.0))
+	if shake > 0.0:
+		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
+	cam.look_at(player.position + Vector3(0, 1.2, 0))
+	cam.fov = lerpf(cam.fov, 62.0, minf(1.0, delta * 4.0))
+
+
+func mic_toggle() -> void:
+	mic_on = not mic_on
+	ow_mic_btn.text = "MIC ON" if mic_on else "MIC OFF"
+	play_sfx("ui")
+	for wv in ow_wave:
+		wv.visible = mic_on
+	if mic_on and not mic_hint:
+		mic_hint = true
+		toast("Mic is local-only for now, real voice chat is not in this build.")
+	elif mic_on:
+		toast("Mic on (local only)")
+	else:
+		toast("Mic off")
+
+
+func ow_exit() -> void:
+	play_sfx("ui")
+	game_over("SESSION DONE", ow_earned)
+
+
+func open_ow_lb() -> void:
+	play_sfx("ui")
+	refresh_ow_lb()
+	open_modal(ow_lb_panel)
+
+
+func refresh_ow_lb() -> void:
+	clear_box(ow_lb_box)
+	var h := Label.new()
+	h.text = "Island delivery and tag earnings, with mock rivals."
+	h.add_theme_font_size_override("font_size", 20)
+	ow_lb_box.add_child(h)
+	var rows := [["Kenji", 420], ["Priya", 360], ["Lucas", 300], ["You", ow_earned], ["Mia", 210], ["Arjun", 160]]
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return int(a[1]) > int(b[1]))
+	for i in range(rows.size()):
+		var l := Label.new()
+		l.text = "%d. %s   %d coins" % [i + 1, rows[i][0], int(rows[i][1])]
+		l.add_theme_font_size_override("font_size", 26)
+		if rows[i][0] == "You":
+			l.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+		ow_lb_box.add_child(l)
+	var h2 := Label.new()
+	h2.text = "Best session here: %d coins" % int(best_mode[5])
+	h2.add_theme_font_size_override("font_size", 22)
+	ow_lb_box.add_child(h2)
+
+
+func build_ow_ui(layer: Node) -> void:
+	ow_ui = Control.new()
+	ow_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ow_ui.visible = false
+	ow_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ow_ui)
+	ow_info = make_label(ow_ui, 26, Control.PRESET_CENTER_TOP)
+	ow_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ow_info.anchor_left = 0.0
+	ow_info.anchor_right = 1.0
+	ow_info.offset_left = 0.0
+	ow_info.offset_right = 0.0
+	ow_info.offset_top = 240.0
+	ow_info.offset_bottom = 300.0
+	ow_info.text = ""
+	ow_mic_btn = Button.new()
+	ow_mic_btn.text = "MIC OFF"
+	ow_mic_btn.add_theme_font_size_override("font_size", 26)
+	place(ow_mic_btn, 1, 1, 220, 170, 190, 64)
+	ow_mic_btn.pressed.connect(mic_toggle)
+	ow_ui.add_child(ow_mic_btn)
+	for i in range(3):
+		var wv := ColorRect.new()
+		wv.color = Color(0.4, 1.0, 0.6)
+		place(wv, 1, 1, 290 - i * 18, 160, 10, 44)
+		wv.visible = false
+		ow_ui.add_child(wv)
+		ow_wave.append(wv)
+	var ex := Button.new()
+	ex.text = "EXIT"
+	ex.add_theme_font_size_override("font_size", 26)
+	place(ex, 1, 1, 220, 90, 190, 64)
+	ex.pressed.connect(ow_exit)
+	ow_ui.add_child(ex)
+	var rk := Button.new()
+	rk.text = "RANKS"
+	rk.add_theme_font_size_override("font_size", 26)
+	place(rk, 0, 1, 30, 90, 190, 64)
+	rk.pressed.connect(open_ow_lb)
+	ow_ui.add_child(rk)
+	var r := make_modal(layer, "ISLAND RANKS", 760, 560)
+	ow_lb_panel = r[0]
+	ow_lb_box = r[1]
