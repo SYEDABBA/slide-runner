@@ -51,6 +51,9 @@ jobs:
           export/android/debug_keystore = "$HOME/slide.keystore"
           export/android/debug_keystore_user = "slide"
           export/android/debug_keystore_pass = "$KS_PASS"
+          export/android/release_keystore = "$HOME/slide.keystore"
+          export/android/release_keystore_user = "slide"
+          export/android/release_keystore_pass = "$KS_PASS"
           EOS
           done
       - name: Import and script smoke test
@@ -65,7 +68,7 @@ jobs:
       - name: Export APK
         run: |
           mkdir -p build
-          godot --headless --path godot/godot --export-debug "Android" "$GITHUB_WORKSPACE/build/slide.apk"
+          godot --headless --path godot/godot --export-release "Android" "$GITHUB_WORKSPACE/build/slide.apk"
           ls -la build
       - uses: actions/upload-artifact@v4
         with:
