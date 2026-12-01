@@ -95,6 +95,7 @@ var speed_group_btns: Array = []
 var restart_btn: Button
 var cur_map := 0
 var map_arg := -1
+var pu_arg := -1
 var mode_arg := -1
 var wallet := 0
 var total_dist := 0.0
@@ -178,6 +179,24 @@ var hit_cd := 0.0
 var strikes: Array = []
 var strike_t := 2.0
 var lobby: Node3D = null
+var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0, "mega": 0.0}
+const PU_KEYS := ["turbo", "magnet", "djump", "fly", "shield", "mega"]
+const PU_NAMES := ["TURBO SURGE", "COIN MAGNET", "DOUBLE JUMP", "SKY GLIDE", "AEGIS SHIELD", "MEGA SMASH"]
+const PU_DUR := [6.0, 10.0, 12.0, 5.0, 20.0, 0.8]
+const PU_COL := [Color(1.0, 0.55, 0.1), Color(1.0, 0.85, 0.1), Color(0.5, 1.0, 0.5), Color(0.5, 0.8, 1.0), Color(0.3, 0.9, 1.0), Color(1.0, 0.3, 0.4)]
+const PU_DESC := ["Speed burst, wider view, smash through crates and fences.", "Pulls nearby coins to you.", "Jump again in mid-air.", "Glide above ground hazards for a few seconds.", "Blocks one crash or meteor hit.", "Shockwave that shatters nearby obstacles for bonus coins."]
+var starter_pu := -1
+var djump_ready := true
+var flip_t := 0.0
+var view_pre := -1
+var emote_t := 0.0
+var cam_off := 0.0
+var pu_box: VBoxContainer
+var pu_bars: Array = []
+var shield_mesh: MeshInstance3D
+var load_panel: Panel
+var load_box: VBoxContainer
+var skin_note: Label
 var ins_l := 20.0
 var ins_r := 20.0
 var ins_t := 14.0
@@ -334,6 +353,8 @@ func _ready() -> void:
 			shot_path = a.substr(7)
 		if a.begins_with("--map="):
 			map_arg = int(a.substr(6))
+		if a.begins_with("--pu="):
+			pu_arg = int(a.substr(5))
 		if a.begins_with("--mode="):
 			mode_arg = int(a.substr(7))
 		if a.begins_with("--ui="):
@@ -349,6 +370,9 @@ func _ready() -> void:
 	load_best()
 	load_settings()
 	api.guest_login()
+	if pu_arg >= 0:
+		starter_pu = pu_arg
+		wallet = maxi(wallet, 100)
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 7)
 	if mode_arg >= 0:
@@ -416,6 +440,7 @@ func load_settings() -> void:
 		lost_claimed = cf.get_value("e", "lost_claimed", [])
 		runs_total = int(cf.get_value("e", "runs_total", 0))
 		spin_day = int(cf.get_value("e", "spin_day", 0))
+		starter_pu = int(cf.get_value("e", "starter_pu", -1))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 	if country == "":
 		var loc := OS.get_locale()
@@ -466,6 +491,7 @@ func save_settings() -> void:
 	cf.set_value("e", "lost_claimed", lost_claimed)
 	cf.set_value("e", "runs_total", runs_total)
 	cf.set_value("e", "spin_day", spin_day)
+	cf.set_value("e", "starter_pu", starter_pu)
 	cf.set_value("e", "wins_total", wins_total)
 	cf.save("user://settings.cfg")
 
@@ -827,8 +853,26 @@ func set_col(mi: MeshInstance3D, c: Color) -> void:
 	m.albedo_color = c
 
 
+func view_skin() -> int:
+	return view_pre if view_pre >= 0 else equipped
+
+
+func try_skin(i: int) -> void:
+	view_pre = i
+	apply_skin()
+	lobby_recolor()
+	emote_t = 1.6
+	play_sfx("coin", -4.0)
+	refresh_skins()
+
+
+func emote_pressed() -> void:
+	play_sfx("ui")
+	emote_t = 1.6
+
+
 func apply_skin() -> void:
-	var sk: Dictionary = SKINS[equipped]
+	var sk: Dictionary = SKINS[view_skin()]
 	set_col(body_a, sk["body"])
 	set_col(head_a, sk["body"])
 	set_col(muzzle_a, sk["belly"])
@@ -1003,6 +1047,197 @@ func compute_insets() -> void:
 	ins_r = clampf(r, 0.0, 90.0) + 20.0
 	ins_t = clampf(t, 0.0, 60.0) + 14.0
 	ins_b = clampf(b, 0.0, 60.0) + 16.0
+
+
+func open_loadout() -> void:
+	refresh_loadout()
+	open_modal(load_panel)
+
+
+func refresh_loadout() -> void:
+	clear_box(load_box)
+	var h := Label.new()
+	h.text = "Pick one starter power-up (costs 25 coins per run, mock economy). Tap again to unequip."
+	h.add_theme_font_size_override("font_size", 20)
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	load_box.add_child(h)
+	for i in range(6):
+		var row := HBoxContainer.new()
+		var sw := swatch(PU_COL[i])
+		row.add_child(sw)
+		var l := Label.new()
+		l.text = "%s\n%s" % [PU_NAMES[i], PU_DESC[i]]
+		l.add_theme_font_size_override("font_size", 20)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 22)
+		b.custom_minimum_size = Vector2(160, 60)
+		b.text = "STARTER" if starter_pu == i else "Equip"
+		b.pressed.connect(func() -> void:
+			starter_pu = -1 if starter_pu == i else i
+			save_settings()
+			play_sfx("ui")
+			refresh_loadout())
+		row.add_child(b)
+		load_box.add_child(row)
+	var n := Label.new()
+	n.text = "Power-ups also appear as glowing orbs on the track. Timers show on the left during a run."
+	n.add_theme_font_size_override("font_size", 18)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	load_box.add_child(n)
+
+
+func build_pu_hud(layer: Node) -> void:
+	pu_box = VBoxContainer.new()
+	pu_box.add_theme_constant_override("separation", 4)
+	pu_box.position = Vector2(ins_l, 120.0)
+	pu_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(pu_box)
+	for i in range(6):
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := ColorRect.new()
+		ic.color = PU_COL[i]
+		ic.custom_minimum_size = Vector2(20, 20)
+		row.add_child(ic)
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(150, 18)
+		bar.show_percentage = false
+		bar.max_value = 1.0
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = PU_COL[i]
+		bar.add_theme_stylebox_override("fill", fill)
+		row.add_child(bar)
+		var lb := Label.new()
+		lb.text = PU_NAMES[i]
+		lb.add_theme_font_size_override("font_size", 16)
+		lb.add_theme_constant_override("outline_size", 4)
+		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		row.add_child(lb)
+		row.visible = false
+		pu_box.add_child(row)
+		pu_bars.append([row, bar])
+	shield_mesh = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.5
+	sm.height = 3.0
+	sm.radial_segments = 20
+	sm.rings = 10
+	shield_mesh.mesh = sm
+	var smt := StandardMaterial3D.new()
+	smt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smt.albedo_color = Color(0.3, 0.9, 1.0, 0.25)
+	smt.emission_enabled = true
+	smt.emission = Color(0.3, 0.9, 1.0)
+	smt.emission_energy_multiplier = 1.2
+	smt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shield_mesh.material_override = smt
+	shield_mesh.position = Vector3(0, 0.8, 0)
+	shield_mesh.visible = false
+	player.add_child(shield_mesh)
+
+
+func activate_pu(i: int) -> void:
+	var key: String = PU_KEYS[i]
+	pu[key] = PU_DUR[i]
+	hud_banner.text = PU_NAMES[i] + "!"
+	banner_t = 1.6
+	play_sfx("boost" if i == 0 else "coin", -3.0)
+	burst(PU_COL[i])
+	if i == 0:
+		boost_t = maxf(boost_t, PU_DUR[i])
+	elif i == 2:
+		djump_ready = true
+	elif i == 3:
+		vy = maxf(vy, 6.0)
+	elif i == 5:
+		mega_pulse()
+
+
+func mega_pulse() -> void:
+	var pz := player.position.z
+	var n := 0
+	for o in obstacles:
+		if o["used"] or not is_instance_valid(o["n"]):
+			continue
+		var k: int = int(o["k"])
+		if (k == 0 or k == 1) and absf(float(o["z"]) - pz) < 16.0 and absf(float(o["u"]) - u) < 9.0:
+			o["used"] = true
+			smash(o)
+			smashed += 1
+			n += 1
+	coins += n * 3
+	add_pass_xp(n * 2)
+	shake = maxf(shake, 1.0)
+	play_sfx("smash", -2.0)
+	var ring := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.9
+	t.outer_radius = 1.0
+	ring.mesh = t
+	ring.material_override = mat(Color(1.0, 0.3, 0.4), 3.0)
+	ring.position = player.position + Vector3(0, 0.6, 0)
+	add_child(ring)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(14, 14, 14), 0.5)
+	tw.tween_property(ring, "position:y", ring.position.y + 0.1, 0.5)
+	tw.chain().tween_callback(ring.queue_free)
+	if n > 0:
+		hud_banner.text = "MEGA SMASH x%d  +%d coins" % [n, n * 3]
+		banner_t = 1.8
+
+
+func try_shield() -> bool:
+	if pu["shield"] <= 0.0:
+		return false
+	pu["shield"] = 0.0
+	shake = maxf(shake, 0.9)
+	play_sfx("smash", -2.0)
+	burst(Color(0.3, 0.9, 1.0))
+	for i in range(14):
+		var piece := add_box(self, Vector3(0.25, 0.25, 0.25), player.position + Vector3(0, 0.8, 0), Color(0.3, 0.9, 1.0), 2.0)
+		var v := Vector3(rng.randf_range(-8, 8), rng.randf_range(3, 10), rng.randf_range(-8, 8))
+		debris.append({"n": piece, "v": v, "w": Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8)), "life": 1.2})
+	hud_banner.text = "SHIELD SAVED YOU!"
+	banner_t = 1.8
+	return true
+
+
+func update_pu(delta: float) -> void:
+	for key in PU_KEYS:
+		if key != "shield" or true:
+			pu[key] = maxf(0.0, float(pu[key]) - delta)
+	if pu["turbo"] > 0.0:
+		boost_t = maxf(boost_t, 0.2)
+		speed = minf(speed + 25.0 * delta, MAXS[preset] + 12.0)
+	if pu["magnet"] > 0.0:
+		var pz := player.position.z
+		for o in obstacles:
+			if int(o["k"]) != 3 or o["used"] or not is_instance_valid(o["n"]):
+				continue
+			var dz := float(o["z"]) - pz
+			var du := float(o["u"]) - u
+			if absf(dz) < 11.0 and absf(du) < 8.0:
+				var kk := minf(1.0, 9.0 * delta)
+				o["u"] = lerpf(float(o["u"]), u, kk)
+				o["z"] = lerpf(float(o["z"]), pz - 0.3, kk)
+				o["n"].position = wpos(float(o["u"]), float(o["z"]), 0.3 + py)
+	if pu["fly"] > 0.0:
+		py = lerpf(py, 5.0 + sin(run_time * 3.0) * 0.3, minf(1.0, delta * 4.0))
+		vy = 0.0
+	if not djump_ready and py <= 0.05:
+		djump_ready = true
+	flip_t = maxf(0.0, flip_t - delta)
+	shield_mesh.visible = pu["shield"] > 0.0
+	shield_mesh.scale = Vector3.ONE * (1.0 + 0.04 * sin(run_time * 8.0))
+	for i in range(6):
+		var key2: String = PU_KEYS[i]
+		var row: HBoxContainer = pu_bars[i][0]
+		var bar: ProgressBar = pu_bars[i][1]
+		row.visible = pu[key2] > 0.0
+		bar.value = float(pu[key2]) / float(PU_DUR[i])
 
 
 func ui_click() -> void:
@@ -1290,6 +1525,16 @@ func build_lobby_ui(root: Control) -> void:
 		ui_click()
 		open_maps())
 	mc.add_child(mp)
+	var eb := glass_box(root, 0, 1, 0, 0, 150, 52, orange)
+	var el := ulabel(eb, "EMOTE", 20, Vector2(0, 10))
+	el.size = Vector2(150, 30)
+	el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tap_area(eb, emote_pressed)
+	var lb := glass_box(root, 0, 1, 160, 0, 170, 52, cyan)
+	var ll := ulabel(lb, "LOADOUT", 20, Vector2(0, 10))
+	ll.size = Vector2(170, 30)
+	ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tap_area(lb, open_loadout)
 	# squad invite buttons (positioned over the 3D slots each frame)
 	for i in range(2):
 		var sb := Button.new()
@@ -1572,6 +1817,10 @@ func build_menu(layer: Node) -> void:
 	var rs := make_modal(layer, "STORE (SANDBOX)", 800, 660)
 	store_panel = rs[0]
 	store_box = rs[1]
+	var rl := make_modal(layer, "LOADOUT & POWER-UPS", 820, 640)
+	load_panel = rl[0]
+	load_box = rl[1]
+	build_pu_hud(layer)
 
 
 func build_stub(layer: Node, title: String, lines: Array) -> Panel:
@@ -1938,6 +2187,11 @@ func open_modal(p: Control) -> void:
 
 func close_modal() -> void:
 	play_sfx("ui")
+	if view_pre >= 0 and view_pre != equipped:
+		view_pre = -1
+		apply_skin()
+		lobby_recolor()
+	view_pre = -1
 	if cur_modal:
 		cur_modal.visible = false
 	cur_modal = null
@@ -1956,6 +2210,7 @@ func refresh_hud() -> void:
 	hud_speed.visible = play and free_ui
 	menu_box.visible = (state != 1) and free_ui and not paused
 	pause_row.visible = paused and free_ui
+	pu_box.visible = play and free_ui
 	hud_msg.visible = free_ui
 	nav_col.visible = state == 0
 	lobby_btn.visible = state == 2
@@ -2159,9 +2414,22 @@ func select_map(i: int) -> void:
 
 
 # ---- skins
+func build_skins_side(r: Array) -> void:
+	var pn: Panel = r[0]
+	pn.anchor_left = 1.0
+	pn.anchor_right = 1.0
+	pn.offset_right = -ins_r
+	pn.offset_left = -ins_r - 520.0
+	var psb := glass_style(Color(0.4, 0.8, 1.0), Color(0.04, 0.06, 0.13, 0.62))
+	pn.add_theme_stylebox_override("panel", psb)
+	pn.custom_minimum_size = Vector2(520, 640)
+	pn.pivot_offset = Vector2(260, 320)
+
+
 func build_skins(layer: Node) -> void:
 	var r := make_modal(layer, "SKINS & BUNDLES", 860, 640)
 	skins_panel = r[0]
+	build_skins_side(r)
 	skins_box = r[1]
 
 
@@ -2199,30 +2467,41 @@ func check_milestones() -> String:
 func refresh_skins() -> void:
 	clear_box(skins_box)
 	var w := Label.new()
-	w.text = "Coins: %d   Diamonds: %d" % [wallet, dia]
-	w.add_theme_font_size_override("font_size", 24)
+	w.text = "Coins %d   Diamonds %d" % [wallet, dia]
+	w.add_theme_font_size_override("font_size", 22)
 	skins_box.add_child(w)
+	var em := Button.new()
+	em.text = "Preview / Emote"
+	em.add_theme_font_size_override("font_size", 22)
+	em.custom_minimum_size = Vector2(0, 48)
+	em.pressed.connect(emote_pressed)
+	skins_box.add_child(em)
 	for i in range(SKINS.size()):
 		var sk: Dictionary = SKINS[i]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 6)
 		row.add_child(swatch(sk["body"]))
 		row.add_child(swatch(sk["ring"]))
-		row.add_child(swatch(sk["trail"]))
 		var nl := Label.new()
-		nl.text = "%s\n%s" % [sk["n"], sk["how"]]
-		nl.add_theme_font_size_override("font_size", 22)
+		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
+		nl.add_theme_font_size_override("font_size", 17)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nl)
+		var tb := Button.new()
+		tb.text = "Try"
+		tb.add_theme_font_size_override("font_size", 20)
+		tb.custom_minimum_size = Vector2(60, 50)
+		tb.pressed.connect(try_skin.bind(i))
+		row.add_child(tb)
 		var b := Button.new()
-		b.add_theme_font_size_override("font_size", 26)
-		b.custom_minimum_size = Vector2(190, 60)
+		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size = Vector2(104, 50)
 		if unlocked.has(i):
 			b.text = "Equipped" if i == equipped else "Equip"
 			b.disabled = (i == equipped)
 			b.pressed.connect(equip_skin.bind(i))
 		elif int(sk["cost"]) < 0 and int(sk.get("dia", 0)) == 0:
-			b.text = "Pass only"
+			b.text = "Pass tier"
 			b.disabled = true
 		elif int(sk["cost"]) < 0:
 			b.text = "%d gems" % int(sk["dia"])
@@ -2238,6 +2517,7 @@ func refresh_skins() -> void:
 
 func equip_skin(i: int) -> void:
 	equipped = i
+	view_pre = i
 	apply_skin()
 	save_settings()
 	refresh_skins()
@@ -2668,6 +2948,14 @@ func reset_game() -> void:
 	arena_end = -1.0
 	hit_cd = 0.0
 	hud_mode.text = ""
+	for k in PU_KEYS:
+		pu[k] = 0.0
+	djump_ready = true
+	flip_t = 0.0
+	if shield_mesh:
+		shield_mesh.visible = false
+	for pr in pu_bars:
+		pr[0].visible = false
 	player.position = Vector3(0, 0, -2 - float(start_idx * ZONE_CHUNKS) * CHUNK_LEN)
 	if state != 0:
 		extend_track()
@@ -2871,14 +3159,14 @@ func build_lobby() -> void:
 func lobby_recolor() -> void:
 	if lobby == null:
 		return
-	var c: Color = SKINS[equipped]["ring"]
+	var c: Color = SKINS[view_skin()]["ring"]
 	for g in lobby_glow:
 		var m := g.material_override as StandardMaterial3D
 		m.albedo_color = c
 		m.emission = c
 	lobby_light.light_color = c
 	if lobby_aura:
-		var tc: Color = SKINS[equipped]["trail"]
+		var tc: Color = SKINS[view_skin()]["trail"]
 		var am2 := lobby_aura.material_override as StandardMaterial3D
 		am2.albedo_color = tc
 		am2.emission = tc
@@ -2894,8 +3182,14 @@ func animate_lobby(delta: float) -> void:
 	hero_yaw += hero_vel
 	hero_vel *= 0.92
 	var bob := sin(run_time * 2.0) * 0.06
-	player.position = LOBBY + Vector3(0, 0.15 + bob, 0)
-	player.rotation.y = PI - 0.55 + hero_yaw + sin(run_time * 0.7) * 0.06
+	var hop := 0.0
+	var spin := 0.0
+	if emote_t > 0.0:
+		emote_t -= delta
+		hop = absf(sin((1.6 - emote_t) * PI * 2.0)) * 0.9
+		spin = (1.0 - emote_t / 1.6) * TAU
+	player.position = LOBBY + Vector3(0, 0.15 + bob + hop, 0)
+	player.rotation.y = PI - 0.55 + hero_yaw + sin(run_time * 0.7) * 0.06 + spin
 	rig.scale = Vector3(1.0, 1.0 + sin(run_time * 2.4) * 0.025, 1.0)
 	for i in range(2):
 		if squad[i] != null:
@@ -2904,9 +3198,10 @@ func animate_lobby(delta: float) -> void:
 
 
 func lobby_camera(delta: float) -> void:
-	var want := LOBBY + Vector3(sin(run_time * 0.3) * 0.25, 1.7, 5.2)
+	cam_off = lerpf(cam_off, 1.7 if cur_modal == skins_panel else 0.0, minf(1.0, delta * 5.0))
+	var want := LOBBY + Vector3(sin(run_time * 0.3) * 0.25 + cam_off, 1.7, 5.2)
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
-	cam.look_at(LOBBY + Vector3(0, 1.0, 0))
+	cam.look_at(LOBBY + Vector3(cam_off, 1.0, 0))
 	cam.fov = lerpf(cam.fov, 50.0, minf(1.0, delta * 4.0))
 
 
@@ -2929,6 +3224,9 @@ func start_game() -> void:
 		freeze_t = 3.4
 	hud_msg.text = ""
 	run_time = 0.0
+	if starter_pu >= 0 and wallet >= 25 and mode_run != 2:
+		wallet -= 25
+		activate_pu(starter_pu)
 	play_sfx("boost", -6.0)
 	refresh_hud()
 
@@ -2999,6 +3297,14 @@ func do_hop() -> void:
 		vy = 10.0
 		coyote = 0.0
 		play_sfx("land", -10.0)
+	elif pu["djump"] > 0.0 and djump_ready and pu["fly"] <= 0.0:
+		djump_ready = false
+		vy = 10.5
+		flip_t = 0.5
+		play_sfx("boost", -8.0)
+		burst(PU_COL[2])
+		hud_banner.text = "DOUBLE JUMP!"
+		banner_t = 1.0
 	else:
 		jump_buf = 0.15
 
@@ -3112,6 +3418,11 @@ func _process(delta: float) -> void:
 		elif which == "board2":
 			lb_tab = 1
 			open_board()
+		elif which == "vault":
+			open_skins()
+			try_skin(7)
+		elif which == "loadout":
+			open_loadout()
 		elif which == "spin":
 			open_spin()
 		elif which == "pass":
@@ -3185,6 +3496,7 @@ func update_play(delta: float) -> void:
 		hud_banner.text = NAMES[zone]
 		petals.emitting = true
 	boost_t = maxf(0.0, boost_t - delta)
+	update_pu(delta)
 	combo_t -= delta
 	if combo_t <= 0.0 and combo > 0:
 		combo = 0
@@ -3295,7 +3607,7 @@ func update_play(delta: float) -> void:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
 		hud_combo.text = ""
-	boost_fx.emitting = boost_t > 0.0
+	boost_fx.emitting = boost_t > 0.0 or pu["fly"] > 0.0
 	var wet := zone != 1 or is_tunnel(idx)
 	if wet and was_air and py <= 0.0:
 		burst(trail_col)
@@ -3318,6 +3630,11 @@ func update_player_xform(delta: float) -> void:
 	var lean := clampf((u_target - u) * 0.12, -0.5, 0.5)
 	var yaw := atan(dcurve(pz)) - lean * 0.6
 	player.rotation = Vector3(0, yaw, 0)
+	if flip_t > 0.0:
+		player.rotation.x = -(1.0 - flip_t / 0.5) * TAU
+	elif pu["fly"] > 0.0:
+		player.rotation.x = -0.3
+		player.rotation.z = lean * 0.8
 	var tilt := 0.0
 	if is_tunnel(idx_of(pz)):
 		var c := clampf(u, -TR * 0.82, TR * 0.82)
@@ -3455,6 +3772,9 @@ func spawn_chunk(idx: int) -> void:
 				add_obstacle(ch, 2, fu, z)
 			else:
 				add_obstacle(ch, 0, fu, z)
+			continue
+		if idx > 1 and rng.randf() < 0.1 and mode_run != 4 and r == 1:
+			add_obstacle(ch, 6, rng.randf_range(-4.0, 4.0), z)
 			continue
 		var roll := rng.randf()
 		var uu := rng.randf_range(-5.0, 5.0)
@@ -3926,6 +4246,22 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 		glow_box(n, Vector3(1.4, 0.14, 0.4), Vector3(0, 0.2, -0.4), Color(1.0, 1.0, 1.0))
 		o["w"] = 1.5
 		o["d"] = 1.5
+	elif kind == 6:
+		var pi_: int = rng.randi_range(0, 5)
+		o["pu"] = pi_
+		var orb := add_sphere(n, 0.55, Vector3(0, 1.5, 0), PU_COL[pi_])
+		orb.material_override = mat(PU_COL[pi_], 2.5)
+		var ringp := MeshInstance3D.new()
+		var tp := TorusMesh.new()
+		tp.inner_radius = 0.75
+		tp.outer_radius = 0.85
+		ringp.mesh = tp
+		ringp.material_override = mat(Color(1, 1, 1), 2.0)
+		ringp.position = Vector3(0, 1.5, 0)
+		n.add_child(ringp)
+		spinners.append({"n": ringp, "axis": Vector3(1, 0, 0), "w": 3.0})
+		o["w"] = 1.1
+		o["d"] = 1.0
 	else:
 		var coin := add_cyl(n, 0.45, 0.45, 0.1, Vector3(0, 1.2 + py * 0.0, 0), Color(1.0, 0.85, 0.1))
 		coin.material_override = mat(Color(1.0, 0.85, 0.1), 0.8)
@@ -3980,10 +4316,31 @@ func check_hits() -> void:
 				continue
 			if god:
 				continue
+			if pu["turbo"] > 0.0:
+				o["used"] = true
+				smash(o)
+				smashed += 1
+				add_combo(2)
+				shake = maxf(shake, 0.5)
+				play_sfx("smash")
+				continue
+			if try_shield():
+				o["used"] = true
+				smash(o)
+				speed *= 0.85
+				continue
 			game_over("CRASH!")
 			return
+		elif k == 6:
+			o["used"] = true
+			o["n"].visible = false
+			activate_pu(int(o["pu"]))
 		elif k == 4:
-			if py > 0.45 or god:
+			if py > 0.45 or god or pu["fly"] > 0.0:
+				continue
+			if try_shield():
+				o["used"] = true
+				vy = 9.0
 				continue
 			if mode_run == 1:
 				o["used"] = true
@@ -4252,10 +4609,13 @@ func update_strikes(delta: float) -> void:
 				var dx := absf(u - float(st["u"]))
 				var dz := absf(player.position.z - float(st["z"]))
 				var ymax := 1.8 if meteor else 3.5
-				if dx < 2.0 and dz < 2.3 and py < ymax and boost_t <= 0.0 and not god:
-					clear_strikes()
-					game_over("METEOR HIT!" if meteor else "LAVA GEYSER!")
-					return
+				if dx < 2.0 and dz < 2.3 and py < ymax and boost_t <= 0.0 and not god and pu["fly"] <= 0.0:
+					if try_shield():
+						st["hit"] = true
+					else:
+						clear_strikes()
+						game_over("METEOR HIT!" if meteor else "LAVA GEYSER!")
+						return
 		else:
 			ring.scale = Vector3.ONE * (1.0 + t * 7.0)
 			if not meteor:
