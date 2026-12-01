@@ -217,6 +217,9 @@ var room_panel: Panel
 var room_box: VBoxContainer
 var chat_log: Array = []
 var mic_on := false
+var cine_map := -1
+var cine_mode := -1
+const MODE_COL := [Color(0.3, 0.8, 1.0), Color(1.0, 0.8, 0.2), Color(1.0, 0.3, 0.3), Color(0.8, 0.4, 1.0), Color(0.4, 1.0, 0.5)]
 const RELAY := "wss://slide-runner-relay.onrender.com"
 const PEER_POS := [Vector3(-3.2, 0.1, -1.8), Vector3(3.2, 0.1, -1.8), Vector3(-5.2, 0.1, -3.2), Vector3(5.2, 0.1, -3.2), Vector3(-2.0, 0.1, -3.8), Vector3(2.0, 0.1, -3.8), Vector3(0.0, 0.1, -4.6)]
 const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
@@ -2268,9 +2271,37 @@ func build_mode(layer: Node) -> void:
 	mode_box = r[1]
 
 
+func cine_tint(i: int) -> void:
+	cine_map = i
+	cine_mode = -1
+	var cols: Array = map_colors(i)
+	set_zone_look(i, 1.0)
+	lobby_light.light_color = cols[3]
+	for g in lobby_glow:
+		var m := g.material_override as StandardMaterial3D
+		m.albedo_color = cols[3]
+		m.emission = cols[3]
+	play_sfx("whoosh", -8.0)
+	toast("Previewing " + MAP_SHORT[i])
+
+
+func cine_tint_mode(i: int) -> void:
+	cine_mode = i
+	cine_map = -1
+	var c: Color = MODE_COL[i]
+	lobby_light.light_color = c
+	for g in lobby_glow:
+		var m := g.material_override as StandardMaterial3D
+		m.albedo_color = c
+		m.emission = c
+	play_sfx("whoosh", -8.0)
+	toast("Previewing " + str(MODES[i][0]))
+
+
 func open_mode() -> void:
 	refresh_mode()
 	open_modal(mode_panel)
+	cine_tint_mode(cur_mode)
 
 
 func refresh_mode() -> void:
@@ -2287,13 +2318,22 @@ func refresh_mode() -> void:
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(740, 0)
 		row.add_child(d)
+		var hr := HBoxContainer.new()
 		var b := Button.new()
 		b.text = "Selected" if i == cur_mode else "Select"
 		b.disabled = (i == cur_mode)
 		b.add_theme_font_size_override("font_size", 26)
-		b.custom_minimum_size = Vector2(0, 54)
+		b.custom_minimum_size = Vector2(360, 54)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(select_mode.bind(i))
-		row.add_child(b)
+		hr.add_child(b)
+		var pv := Button.new()
+		pv.text = "Preview"
+		pv.add_theme_font_size_override("font_size", 24)
+		pv.custom_minimum_size = Vector2(200, 54)
+		pv.pressed.connect(cine_tint_mode.bind(i))
+		hr.add_child(pv)
+		row.add_child(hr)
 		mode_box.add_child(row)
 
 
@@ -2630,6 +2670,11 @@ func close_modal() -> void:
 	if cur_modal:
 		cur_modal.visible = false
 	cur_modal = null
+	if cine_map >= 0 or cine_mode >= 0:
+		cine_map = -1
+		cine_mode = -1
+		set_zone_look(cur_map, 1.0)
+		lobby_recolor()
 	refresh_hud()
 
 
@@ -2788,6 +2833,7 @@ func map_colors(i: int) -> Array:
 func open_maps() -> void:
 	refresh_maps()
 	open_modal(maps_panel)
+	cine_tint(cur_map)
 
 
 func refresh_maps() -> void:
@@ -2829,13 +2875,22 @@ func refresh_maps() -> void:
 		ds.text = "%s\nBest: %d m" % [descs[i], int(best_map[i])]
 		ds.add_theme_font_size_override("font_size", 20)
 		card.add_child(ds)
+		var hr2 := HBoxContainer.new()
 		var pb := Button.new()
 		pb.text = "Selected" if i == cur_map else "Select"
 		pb.disabled = (i == cur_map)
 		pb.add_theme_font_size_override("font_size", 28)
 		pb.custom_minimum_size = Vector2(0, 56)
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.pressed.connect(select_map.bind(i))
-		card.add_child(pb)
+		hr2.add_child(pb)
+		var pv2 := Button.new()
+		pv2.text = "Preview"
+		pv2.add_theme_font_size_override("font_size", 24)
+		pv2.custom_minimum_size = Vector2(130, 56)
+		pv2.pressed.connect(cine_tint.bind(i))
+		hr2.add_child(pv2)
+		card.add_child(hr2)
 		grid.add_child(card)
 
 
@@ -3733,6 +3788,15 @@ func animate_lobby(delta: float) -> void:
 
 func lobby_camera(delta: float) -> void:
 	cam_off = lerpf(cam_off, 1.7 if cur_modal == skins_panel else 0.0, minf(1.0, delta * 5.0))
+	if cur_modal == maps_panel or cur_modal == mode_panel:
+		var a := run_time * 0.35
+		var rad := 6.2 + sin(run_time * 0.22) * 1.6
+		var h := 1.6 + (sin(run_time * 0.28) * 0.5 + 0.5) * 2.4
+		var want2 := LOBBY + Vector3(sin(a) * rad, h, cos(a) * rad)
+		cam.position = cam.position.lerp(want2, minf(1.0, delta * 2.2))
+		cam.look_at(LOBBY + Vector3(0, 1.0 + sin(run_time * 0.5) * 0.3, 0))
+		cam.fov = lerpf(cam.fov, 46.0 + sin(run_time * 0.18) * 8.0, minf(1.0, delta * 2.0))
+		return
 	var want := LOBBY + Vector3(sin(run_time * 0.3) * 0.25 + cam_off, 1.7, 5.2)
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
 	cam.look_at(LOBBY + Vector3(cam_off, 1.0, 0))
@@ -3948,6 +4012,9 @@ func _process(delta: float) -> void:
 			play_emote(1)
 		elif which == "room":
 			room_pressed()
+		elif which.begins_with("cmap"):
+			open_maps()
+			cine_tint(clampi(int(which.substr(4)), 0, 7))
 		elif which == "backflip":
 			play_emote(3)
 		elif which.begins_with("c"):
