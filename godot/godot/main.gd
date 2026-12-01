@@ -196,6 +196,22 @@ var djump_ready := true
 var flip_t := 0.0
 var view_pre := -1
 var emote_t := 0.0
+var emote_id := 0
+var emote_dur := 1.6
+var emote_panel: Panel
+var emote_box: VBoxContainer
+var entry_eq := 0
+var entries_unl: Array = [0]
+var entry_t := 0.0
+var entry_pop := false
+var squad_entry: Array = [0.0, 0.0]
+var squad_pop: Array = [false, false]
+const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
+const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
+const EMOTE_COL := [Color(1.0, 0.85, 0.2), Color(1.0, 0.4, 0.9), Color(0.4, 0.9, 1.0), Color(0.5, 1.0, 0.5), Color(1.0, 0.6, 0.1), Color(0.7, 0.5, 1.0)]
+const EMOTE_SFX := ["coin", "play", "ui", "whoosh", "boost", "land"]
+const ENTRY_A := [["SKY-DROP IMPACT", "Fall from the sky and slam the pedestal."], ["NEON RING BURST", "Pop in with an exploding neon ring."], ["DRIFT-IN", "Slide in sideways like a drift star."], ["GOLDEN FLASH", "Arrive in a flash of gold."]]
+const ENTRY_DUR := 1.3
 var cam_off := 0.0
 var pu_box: VBoxContainer
 var pu_bars: Array = []
@@ -448,6 +464,8 @@ func load_settings() -> void:
 		spin_day = int(cf.get_value("e", "spin_day", 0))
 		starter_pu = int(cf.get_value("e", "starter_pu", -1))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
+		entries_unl = cf.get_value("e", "entries_unl", [0])
+		entry_eq = clampi(int(cf.get_value("e", "entry_eq", 0)), 0, 3)
 	if country == "":
 		var loc := OS.get_locale()
 		country = loc.get_slice("_", 1).to_upper() if loc.contains("_") else "IN"
@@ -499,6 +517,8 @@ func save_settings() -> void:
 	cf.set_value("e", "spin_day", spin_day)
 	cf.set_value("e", "starter_pu", starter_pu)
 	cf.set_value("e", "wins_total", wins_total)
+	cf.set_value("e", "entries_unl", entries_unl)
+	cf.set_value("e", "entry_eq", entry_eq)
 	cf.save("user://settings.cfg")
 
 
@@ -867,14 +887,113 @@ func try_skin(i: int) -> void:
 	view_pre = i
 	apply_skin()
 	lobby_recolor()
-	emote_t = 1.6
+	emote_id = 4
+	emote_dur = 2.0
+	emote_t = 2.0
 	play_sfx("coin", -4.0)
 	refresh_skins()
 
 
 func emote_pressed() -> void:
 	play_sfx("ui")
-	emote_t = 1.6
+	refresh_emotes()
+	open_modal(emote_panel)
+
+
+func play_emote(i: int) -> void:
+	emote_id = i
+	emote_dur = EMOTE_DUR[i]
+	emote_t = emote_dur
+	if cur_modal == emote_panel:
+		close_modal()
+	play_sfx(EMOTE_SFX[i], -3.0)
+	burst(EMOTE_COL[i])
+
+
+func entry_lock_label(i: int) -> String:
+	match i:
+		1:
+			return "Slide Pass free tier 10"
+		2:
+			return "Slide Pass free tier 20"
+		3:
+			return "Slide Pass PREMIUM tier 3"
+	return ""
+
+
+func build_emotes(layer: Node) -> void:
+	var r := make_modal(layer, "EMOTES & ENTRY", 860, 660)
+	emote_panel = r[0]
+	emote_box = r[1]
+
+
+func refresh_emotes() -> void:
+	clear_box(emote_box)
+	var h := Label.new()
+	h.text = "Pick an emote. It plays live on your character."
+	h.add_theme_font_size_override("font_size", 20)
+	emote_box.add_child(h)
+	for i in range(EMOTES.size()):
+		var row := HBoxContainer.new()
+		row.add_child(swatch(EMOTE_COL[i]))
+		var l := Label.new()
+		l.text = "%s\n%s" % [EMOTES[i][0], EMOTES[i][1]]
+		l.add_theme_font_size_override("font_size", 20)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var b := Button.new()
+		b.text = "Play"
+		b.add_theme_font_size_override("font_size", 22)
+		b.custom_minimum_size = Vector2(140, 56)
+		b.pressed.connect(play_emote.bind(i))
+		row.add_child(b)
+		emote_box.add_child(row)
+	var h2 := Label.new()
+	h2.text = "SQUAD ENTRY ANIMATION (plays when you or a teammate joins the room):"
+	h2.add_theme_font_size_override("font_size", 20)
+	emote_box.add_child(h2)
+	for i in range(ENTRY_A.size()):
+		var row2 := HBoxContainer.new()
+		var l2 := Label.new()
+		var lock := ""
+		if not entries_unl.has(i):
+			lock = "  [locked: " + entry_lock_label(i) + "]"
+		l2.text = "%s\n%s%s" % [ENTRY_A[i][0], ENTRY_A[i][1], lock]
+		l2.add_theme_font_size_override("font_size", 20)
+		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row2.add_child(l2)
+		var b2 := Button.new()
+		b2.add_theme_font_size_override("font_size", 20)
+		b2.custom_minimum_size = Vector2(150, 56)
+		if entry_eq == i:
+			b2.text = "ACTIVE"
+			b2.disabled = true
+		elif entries_unl.has(i):
+			b2.text = "Select"
+			b2.pressed.connect(func() -> void:
+				entry_eq = i
+				save_settings()
+				play_sfx("ui")
+				refresh_emotes())
+		else:
+			b2.text = "Locked"
+			b2.disabled = true
+		row2.add_child(b2)
+		emote_box.add_child(row2)
+
+
+func entry_start() -> void:
+	entry_t = ENTRY_DUR
+	entry_pop = false
+	match entry_eq:
+		0:
+			play_sfx("whoosh", -4.0)
+		1:
+			play_sfx("boost", -6.0)
+		2:
+			play_sfx("whoosh", -4.0)
+		3:
+			play_sfx("coin", -4.0)
 
 
 func apply_skin() -> void:
@@ -1024,6 +1143,7 @@ func build_ui() -> void:
 	build_skins(layer)
 	build_streak(layer)
 	build_board(layer)
+	build_emotes(layer)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -1594,11 +1714,15 @@ func toggle_squad(i: int) -> void:
 		rg.rotation.y = PI + (0.4 if i == 0 else -0.4)
 		squad[i] = rg
 		squad_nm[i] = pick_name(squad_nm)
+		squad_entry[i] = ENTRY_DUR
+		squad_pop[i] = false
+		play_sfx("whoosh", -5.0)
 		toast("%s joined your room (simulated teammate, no server)" % squad_nm[i])
 	else:
 		squad[i].queue_free()
 		squad[i] = null
 		squad_nm[i] = ""
+		squad_entry[i] = 0.0
 		toast("Teammate left the room")
 
 
@@ -1930,16 +2054,22 @@ func pass_tier() -> int:
 
 func pass_reward(t: int, prem: bool) -> Dictionary:
 	if not prem:
-		return {"coins": 40 + t * 10, "dia": 0, "skin": -1, "label": "%d coins" % (40 + t * 10)}
+		if t == 10:
+			return {"coins": 0, "dia": 0, "skin": -1, "entry": 1, "label": "Entry: Neon Ring Burst"}
+		if t == 20:
+			return {"coins": 0, "dia": 0, "skin": -1, "entry": 2, "label": "Entry: Drift-In"}
+		return {"coins": 40 + t * 10, "dia": 0, "skin": -1, "entry": -1, "label": "%d coins" % (40 + t * 10)}
+	if t == 3:
+		return {"coins": 0, "dia": 0, "skin": -1, "entry": 3, "label": "Entry: Golden Flash"}
 	if t == 6:
-		return {"coins": 0, "dia": 0, "skin": 6, "label": "Skin: Neon Samurai"}
+		return {"coins": 0, "dia": 0, "skin": 6, "entry": -1, "label": "Skin: Neon Samurai"}
 	if t == 15:
-		return {"coins": 0, "dia": 0, "skin": 7, "label": "Skin: Phoenix"}
+		return {"coins": 0, "dia": 0, "skin": 7, "entry": -1, "label": "Skin: Phoenix"}
 	if t == 30:
-		return {"coins": 0, "dia": 0, "skin": 8, "label": "Skin: Slide Legend"}
+		return {"coins": 0, "dia": 0, "skin": 8, "entry": -1, "label": "Skin: Slide Legend"}
 	if t % 5 == 0:
-		return {"coins": 0, "dia": 20, "skin": -1, "label": "20 diamonds"}
-	return {"coins": 100 + t * 15, "dia": 0, "skin": -1, "label": "%d coins" % (100 + t * 15)}
+		return {"coins": 0, "dia": 20, "skin": -1, "entry": -1, "label": "20 diamonds"}
+	return {"coins": 100 + t * 15, "dia": 0, "skin": -1, "entry": -1, "label": "%d coins" % (100 + t * 15)}
 
 
 func add_pass_xp(n: int) -> void:
@@ -1955,6 +2085,8 @@ func claim_pass(t: int, prem: bool) -> void:
 	dia += int(r["dia"])
 	if int(r["skin"]) >= 0 and not unlocked.has(int(r["skin"])):
 		unlocked.append(int(r["skin"]))
+	if int(r["entry"]) >= 0 and not entries_unl.has(int(r["entry"])):
+		entries_unl.append(int(r["entry"]))
 	lst.append(t)
 	api.track("pass_claim", {"tier": t, "prem": prem})
 	play_sfx("coin")
@@ -3030,6 +3162,7 @@ func show_ready() -> void:
 	fx.emitting = false
 	boost_fx.emitting = false
 	refresh_hud()
+	entry_start()
 	if toast_lbl:
 		toast("TIP: " + TIPS[rng.randi() % TIPS.size()])
 
@@ -3228,16 +3361,91 @@ func animate_lobby(delta: float) -> void:
 	var bob := sin(run_time * 2.0) * 0.06
 	var hop := 0.0
 	var spin := 0.0
+	var flip := 0.0
+	var tilt := 0.0
+	var es := 1.0 + sin(run_time * 2.4) * 0.025
 	if emote_t > 0.0:
 		emote_t -= delta
-		hop = absf(sin((1.6 - emote_t) * PI * 2.0)) * 0.9
-		spin = (1.0 - emote_t / 1.6) * TAU
-	player.position = LOBBY + Vector3(0, 0.15 + bob + hop, 0)
+		var k := clampf(1.0 - emote_t / emote_dur, 0.0, 1.0)
+		match emote_id:
+			0:
+				hop = sin(k * PI) * 1.3
+				es += sin(k * PI) * 0.25
+			1:
+				hop = absf(sin(k * TAU * 2.0)) * 0.3
+				tilt = sin(k * TAU * 3.0) * 0.28
+				spin = sin(k * TAU * 1.5) * 0.35
+			2:
+				hop = absf(sin(k * TAU)) * 0.18
+				tilt = 0.35 + sin(k * TAU * 2.0) * 0.2
+			3:
+				hop = sin(k * PI) * 1.5
+				flip = -TAU * k
+			4:
+				hop = absf(sin(k * TAU)) * 0.6
+				spin = TAU * 2.0 * k
+			5:
+				es += sin(k * TAU * 4.0) * 0.12
+				spin = sin(k * TAU * 6.0) * 0.12
+				hop = absf(sin(k * TAU * 2.0)) * 0.12
+	var edx := 0.0
+	var edy := 0.0
+	var esc := 1.0
+	if entry_t > 0.0:
+		entry_t -= delta
+		var ek := clampf(1.0 - entry_t / ENTRY_DUR, 0.0, 1.0)
+		match entry_eq:
+			0:
+				edy = (1.0 - ek) * (1.0 - ek) * 14.0
+				if ek >= 0.92 and not entry_pop:
+					entry_pop = true
+					shake = 0.35
+					burst(Color(0.8, 0.7, 0.5))
+					play_sfx("land")
+			1:
+				esc = 0.2 + ek * 0.8 + sin(ek * PI) * 0.25
+				spin += TAU * ek
+				if not entry_pop:
+					entry_pop = true
+					burst(Color(0.2, 0.9, 1.0))
+			2:
+				edx = (1.0 - ek) * (1.0 - ek) * 7.0
+				tilt += (1.0 - ek) * 0.5
+			3:
+				esc = 0.3 + ek * 0.7
+				if not entry_pop:
+					entry_pop = true
+					burst(Color(1.0, 0.85, 0.2))
+	player.position = LOBBY + Vector3(edx, 0.15 + bob + hop + edy, 0)
 	player.rotation.y = PI - 0.55 + hero_yaw + sin(run_time * 0.7) * 0.06 + spin
-	rig.scale = Vector3(1.0, 1.0 + sin(run_time * 2.4) * 0.025, 1.0)
+	rig.scale = Vector3(esc, es * esc, esc)
+	rig.rotation = Vector3(flip, 0.0, tilt)
 	for i in range(2):
 		if squad[i] != null:
-			squad[i].position.y = 0.1 + sin(run_time * 2.0 + float(i)) * 0.05
+			var sb := 0.1 + sin(run_time * 2.0 + float(i)) * 0.05
+			var sdy := 0.0
+			var sdx := 0.0
+			var ssc := 1.0
+			var srot := 0.0
+			if squad_entry[i] > 0.0:
+				squad_entry[i] -= delta
+				var sk2 := clampf(1.0 - squad_entry[i] / ENTRY_DUR, 0.0, 1.0)
+				match entry_eq:
+					0:
+						sdy = (1.0 - sk2) * (1.0 - sk2) * 12.0
+					1:
+						ssc = 0.2 + sk2 * 0.8 + sin(sk2 * PI) * 0.25
+						srot = TAU * sk2
+					2:
+						sdx = (1.0 - sk2) * (1.0 - sk2) * 6.0 * (1.0 if i == 0 else -1.0)
+					3:
+						ssc = 0.3 + sk2 * 0.7
+				if sk2 >= 0.9 and not squad_pop[i]:
+					squad_pop[i] = true
+					play_sfx("land", -6.0)
+			squad[i].position = SQUAD_POS[i] + Vector3(sdx, sb + sdy, 0)
+			squad[i].scale = Vector3.ONE * ssc
+			squad[i].rotation.y = PI + (0.4 if i == 0 else -0.4) + srot
 	update_lobby_anim(delta)
 
 
@@ -3450,7 +3658,13 @@ func _process(delta: float) -> void:
 	if ui_open != "" and run_time > 0.3 and not autotest:
 		var which := ui_open
 		ui_open = ""
-		if which == "settings":
+		if which == "emote":
+			emote_pressed()
+		elif which == "dance":
+			play_emote(1)
+		elif which == "backflip":
+			play_emote(3)
+		elif which == "settings":
 			open_settings()
 		elif which == "maps":
 			open_maps()
