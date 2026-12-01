@@ -311,12 +311,17 @@ var spin_box: VBoxContainer
 var spin_lbl: Label
 var spinning := false
 var spin_msg := ""
+var royale_vouchers := 0
+var royale_msg := ""
+var royale_lbl: Label
+var royaling := false
 var lobby_aura: CPUParticles3D
 var holo: MeshInstance3D
 var lobby_beams: Array = []
 var lobby_fall: Array = []
 const SQUAD_POS := [Vector3(-2.5, 0.0, -1.6), Vector3(2.5, 0.0, -1.6)]
 const SPIN_R := [["50 coins", 0], ["100 coins", 1], ["200 coins", 2], ["5 diamonds", 3], ["40 pass XP", 4], ["1 streak shield", 5]]
+const ROYALE_R := [["30 diamonds", 0], ["80 diamonds", 1], ["150 coins", 2], ["400 coins", 3], ["80 pass XP", 4], ["1 streak shield", 5], ["1 voucher", 6], ["a locked skin", 7]]
 var dia := 0
 var pass_xp := 0
 var pass_prem := false
@@ -521,6 +526,7 @@ func load_settings() -> void:
 		lost_claimed = cf.get_value("e", "lost_claimed", [])
 		runs_total = int(cf.get_value("e", "runs_total", 0))
 		spin_day = int(cf.get_value("e", "spin_day", 0))
+		royale_vouchers = int(cf.get_value("e", "royale_vouchers", 0))
 		starter_pu = int(cf.get_value("e", "starter_pu", -1))
 		pu_lvl = cf.get_value("e", "pu_lvl", [0, 0, 0, 0, 0, 0])
 		pname = str(cf.get_value("e", "pname", "You"))
@@ -583,6 +589,7 @@ func save_settings() -> void:
 	cf.set_value("e", "lost_claimed", lost_claimed)
 	cf.set_value("e", "runs_total", runs_total)
 	cf.set_value("e", "spin_day", spin_day)
+	cf.set_value("e", "royale_vouchers", royale_vouchers)
 	cf.set_value("e", "starter_pu", starter_pu)
 	cf.set_value("e", "pu_lvl", pu_lvl)
 	cf.set_value("e", "pname", pname)
@@ -2143,6 +2150,39 @@ func open_spin() -> void:
 func refresh_spin() -> void:
 	clear_box(spin_box)
 	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	var sep := Label.new()
+	sep.text = "LUCK ROYALE (spins use vouchers or diamonds earned in game - never real money)"
+	sep.add_theme_font_size_override("font_size", 28)
+	sep.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
+	sep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spin_box.add_child(sep)
+	royale_lbl = Label.new()
+	royale_lbl.text = royale_msg if royale_msg != "" else "Royale pool: diamonds, coins, pass XP, streak shields, vouchers, locked skins."
+	royale_lbl.add_theme_font_size_override("font_size", 34)
+	royale_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+	royale_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	royale_lbl.custom_minimum_size = Vector2(0, 100)
+	royale_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spin_box.add_child(royale_lbl)
+	var vc := Label.new()
+	vc.text = "Royale vouchers: %d     Diamonds: %d" % [royale_vouchers, dia]
+	vc.add_theme_font_size_override("font_size", 22)
+	spin_box.add_child(vc)
+	var rb := Button.new()
+	rb.add_theme_font_size_override("font_size", 30)
+	rb.custom_minimum_size = Vector2(0, 70)
+	rb.text = "SPIN ROYALE (1 voucher)"
+	rb.disabled = royale_vouchers < 1 or royaling
+	rb.pressed.connect(do_royale.bind(false))
+	spin_box.add_child(rb)
+	var rb2 := Button.new()
+	rb2.add_theme_font_size_override("font_size", 30)
+	rb2.custom_minimum_size = Vector2(0, 70)
+	rb2.text = "SPIN ROYALE (40 diamonds)"
+	rb2.disabled = dia < 40 or royaling
+	rb2.pressed.connect(do_royale.bind(true))
+	spin_box.add_child(rb2)
+
 	var t1 := Label.new()
 	t1.text = "FREE DAILY SPIN"
 	t1.add_theme_font_size_override("font_size", 34)
@@ -2210,6 +2250,59 @@ func do_spin() -> void:
 		save_settings()
 		refresh_spin()
 		refresh_hud())
+
+func do_royale(use_dia: bool) -> void:
+	if royaling:
+		return
+	if use_dia:
+		if dia < 40:
+			return
+		dia -= 40
+	else:
+		if royale_vouchers < 1:
+			return
+		royale_vouchers -= 1
+	royaling = true
+	var pick := rng.randi_range(0, ROYALE_R.size() - 1)
+	play_sfx("whoosh")
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		if is_instance_valid(royale_lbl):
+			royale_lbl.text = str(ROYALE_R[int(v) % ROYALE_R.size()][0]), 0.0, 24.0, 1.3)
+	tw.tween_callback(func() -> void:
+		royaling = false
+		var kind: int = int(ROYALE_R[pick][1])
+		royale_msg = "Won " + str(ROYALE_R[pick][0]) + "!"
+		if kind == 0:
+			dia += 30
+		elif kind == 1:
+			dia += 80
+		elif kind == 2:
+			wallet += 150
+		elif kind == 3:
+			wallet += 400
+		elif kind == 4:
+			pass_xp += 80
+		elif kind == 5:
+			shields += 1
+		elif kind == 6:
+			royale_vouchers += 1
+		elif kind == 7:
+			var locked: Array = []
+			for i in range(SKINS.size()):
+				if not unlocked.has(i):
+					locked.append(i)
+			if locked.is_empty():
+				wallet += 300
+				royale_msg = "All skins owned - won 300 coins instead!"
+			else:
+				var si: int = int(locked[rng.randi_range(0, locked.size() - 1)])
+				unlocked.append(si)
+				royale_msg = "Won skin: " + str(SKINS[si]["n"]) + "!"
+		play_sfx("coin")
+		save_settings()
+		refresh_spin())
+
 
 func build_lobby_stub_end() -> void:
 	pass
