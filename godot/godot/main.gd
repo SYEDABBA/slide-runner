@@ -178,6 +178,22 @@ var hit_cd := 0.0
 var strikes: Array = []
 var strike_t := 2.0
 var lobby: Node3D = null
+var dia := 0
+var pass_xp := 0
+var pass_prem := false
+var pass_cf: Array = []
+var pass_cp: Array = []
+var ms: Dictionary = {"day": 0, "week": 0, "prog": {}, "done": []}
+var lost_streak := 0
+var lost_claimed: Array = []
+var api = null
+var lb_mode := 0
+var runs_total := 0
+var wins_total := 0
+var pass_box: VBoxContainer
+var store_box: VBoxContainer
+var store_msg := ""
+var pass_scroll_tier := 0
 var lobby_ang := 2.6
 var lobby_light: OmniLight3D
 var lobby_glow: Array = []
@@ -205,6 +221,10 @@ var SKINS := [
 	{"n": "Berry Bunny", "body": Color(1.0, 0.78, 0.85), "belly": Color(1.0, 0.95, 0.97), "nose": Color(1.0, 0.4, 0.55), "ear": Color(1.0, 0.78, 0.85), "ring": Color(0.7, 0.35, 0.95), "stripe": Color(1.0, 0.8, 0.95), "trail": Color(1.0, 0.55, 0.8), "ears": 3, "cost": 600, "how": "600 coins or combo x10"},
 	{"n": "Galaxy Cat", "body": Color(0.2, 0.15, 0.4), "belly": Color(0.5, 0.4, 0.8), "nose": Color(0.4, 1.0, 0.9), "ear": Color(0.2, 0.15, 0.4), "ring": Color(0.1, 0.9, 1.0), "stripe": Color(0.8, 0.4, 1.0), "trail": Color(0.6, 0.4, 1.0), "ears": 4, "cost": 900, "how": "900 coins or 5000 m total"},
 	{"n": "Golden Legend", "body": Color(1.0, 0.8, 0.2), "belly": Color(1.0, 0.95, 0.7), "nose": Color(0.9, 0.3, 0.2), "ear": Color(1.0, 0.8, 0.2), "ring": Color(1.0, 0.75, 0.1), "stripe": Color(1.0, 1.0, 0.6), "trail": Color(1.0, 0.9, 0.3), "ears": 5, "cost": 1500, "how": "1500 coins or 7-day streak"},
+	{"n": "Neon Samurai", "body": Color(0.1, 0.1, 0.18), "belly": Color(0.3, 0.9, 1.0), "nose": Color(1.0, 0.2, 0.6), "ear": Color(0.1, 0.1, 0.18), "ring": Color(1.0, 0.2, 0.6), "stripe": Color(0.2, 1.0, 1.0), "trail": Color(1.0, 0.3, 0.7), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 6"},
+	{"n": "Phoenix", "body": Color(0.95, 0.3, 0.1), "belly": Color(1.0, 0.8, 0.2), "nose": Color(0.2, 0.05, 0.0), "ear": Color(1.0, 0.45, 0.1), "ring": Color(1.0, 0.5, 0.0), "stripe": Color(1.0, 0.9, 0.3), "trail": Color(1.0, 0.55, 0.15), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 15"},
+	{"n": "Slide Legend", "body": Color(0.85, 0.9, 1.0), "belly": Color(1.0, 1.0, 1.0), "nose": Color(0.3, 0.5, 1.0), "ear": Color(0.6, 0.7, 1.0), "ring": Color(0.5, 0.8, 1.0), "stripe": Color(1.0, 1.0, 1.0), "trail": Color(0.7, 0.9, 1.0), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 30"},
+	{"n": "Diamond Dragon", "body": Color(0.1, 0.55, 0.45), "belly": Color(0.8, 1.0, 0.9), "nose": Color(1.0, 0.8, 0.1), "ear": Color(0.1, 0.7, 0.55), "ring": Color(0.2, 1.0, 0.8), "stripe": Color(0.7, 1.0, 0.95), "trail": Color(0.3, 1.0, 0.85), "ears": 0, "cost": -1, "dia": 300, "how": "300 diamonds"}
 ]
 const PM := [0.72, 1.0, 1.4]
 const MAXS := [55.0, 75.0, 100.0]
@@ -279,8 +299,11 @@ func _ready() -> void:
 			start_idx = int(a.substr(11))
 		if a.begins_with("--shotat="):
 			shot_at = float(a.substr(9))
+	api = APIManager.new()
+	api.load_queue()
 	load_best()
 	load_settings()
+	api.guest_login()
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 7)
 	if mode_arg >= 0:
@@ -338,6 +361,16 @@ func load_settings() -> void:
 		shields = int(cf.get_value("p", "shields", 0))
 		claimed = cf.get_value("p", "claimed", [])
 		country = str(cf.get_value("p", "country", ""))
+		dia = int(cf.get_value("e", "dia", 0))
+		pass_xp = int(cf.get_value("e", "pass_xp", 0))
+		pass_prem = bool(cf.get_value("e", "pass_prem", false))
+		pass_cf = cf.get_value("e", "pass_cf", [])
+		pass_cp = cf.get_value("e", "pass_cp", [])
+		ms = cf.get_value("e", "ms", {"day": 0, "week": 0, "prog": {}, "done": []})
+		lost_streak = int(cf.get_value("e", "lost_streak", 0))
+		lost_claimed = cf.get_value("e", "lost_claimed", [])
+		runs_total = int(cf.get_value("e", "runs_total", 0))
+		wins_total = int(cf.get_value("e", "wins_total", 0))
 	if country == "":
 		var loc := OS.get_locale()
 		country = loc.get_slice("_", 1).to_upper() if loc.contains("_") else "IN"
@@ -377,6 +410,16 @@ func save_settings() -> void:
 	cf.set_value("p", "shields", shields)
 	cf.set_value("p", "claimed", claimed)
 	cf.set_value("p", "country", country)
+	cf.set_value("e", "dia", dia)
+	cf.set_value("e", "pass_xp", pass_xp)
+	cf.set_value("e", "pass_prem", pass_prem)
+	cf.set_value("e", "pass_cf", pass_cf)
+	cf.set_value("e", "pass_cp", pass_cp)
+	cf.set_value("e", "ms", ms)
+	cf.set_value("e", "lost_streak", lost_streak)
+	cf.set_value("e", "lost_claimed", lost_claimed)
+	cf.set_value("e", "runs_total", runs_total)
+	cf.set_value("e", "wins_total", wins_total)
 	cf.save("user://settings.cfg")
 
 
@@ -787,8 +830,8 @@ func build_ui() -> void:
 	hud_dist.position = Vector2(24, 14)
 	hud_coin = make_label(layer, 40, Control.PRESET_TOP_RIGHT)
 	hud_coin.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hud_coin.size = Vector2(300, 60)
-	hud_coin.position = Vector2(-324, 14)
+	hud_coin.size = Vector2(420, 60)
+	hud_coin.position = Vector2(-444, 14)
 	hud_speed = make_label(layer, 28, Control.PRESET_BOTTOM_LEFT)
 	hud_speed.position = Vector2(24, -64)
 	hud_banner = make_label(layer, 40, Control.PRESET_CENTER_TOP)
@@ -951,8 +994,12 @@ func build_menu(layer: Node) -> void:
 	pause_row.add_child(menu_button("Settings", 220, open_settings))
 	pause_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 40)
 	build_mode(layer)
-	pass_panel = build_stub(layer, "SLIDE PASS", ["Season pass with 30 tiers (free + premium tracks).", "Coming in the economy build. Progress will count from runs you play now."])
-	store_panel = build_stub(layer, "STORE", ["Diamonds and Coins store (sandbox only, no real payments).", "Coming in the economy build."])
+	var rp := make_modal(layer, "SLIDE PASS", 900, 660)
+	pass_panel = rp[0]
+	pass_box = rp[1]
+	var rs := make_modal(layer, "STORE (SANDBOX)", 800, 660)
+	store_panel = rs[0]
+	store_box = rs[1]
 
 
 func build_stub(layer: Node, title: String, lines: Array) -> Panel:
@@ -1010,11 +1057,251 @@ func select_mode(i: int) -> void:
 
 
 func open_pass() -> void:
+	refresh_pass()
 	open_modal(pass_panel)
 
 
 func open_store() -> void:
+	store_msg = ""
+	refresh_store()
 	open_modal(store_panel)
+
+
+func pass_tier() -> int:
+	return mini(30, pass_xp / 100)
+
+
+func pass_reward(t: int, prem: bool) -> Dictionary:
+	if not prem:
+		return {"coins": 40 + t * 10, "dia": 0, "skin": -1, "label": "%d coins" % (40 + t * 10)}
+	if t == 6:
+		return {"coins": 0, "dia": 0, "skin": 6, "label": "Skin: Neon Samurai"}
+	if t == 15:
+		return {"coins": 0, "dia": 0, "skin": 7, "label": "Skin: Phoenix"}
+	if t == 30:
+		return {"coins": 0, "dia": 0, "skin": 8, "label": "Skin: Slide Legend"}
+	if t % 5 == 0:
+		return {"coins": 0, "dia": 20, "skin": -1, "label": "20 diamonds"}
+	return {"coins": 100 + t * 15, "dia": 0, "skin": -1, "label": "%d coins" % (100 + t * 15)}
+
+
+func add_pass_xp(n: int) -> void:
+	pass_xp = mini(pass_xp + n, 3000)
+
+
+func claim_pass(t: int, prem: bool) -> void:
+	var lst: Array = pass_cp if prem else pass_cf
+	if t > pass_tier() or lst.has(t) or (prem and not pass_prem):
+		return
+	var r := pass_reward(t, prem)
+	wallet += int(r["coins"])
+	dia += int(r["dia"])
+	if int(r["skin"]) >= 0 and not unlocked.has(int(r["skin"])):
+		unlocked.append(int(r["skin"]))
+	lst.append(t)
+	api.track("pass_claim", {"tier": t, "prem": prem})
+	play_sfx("coin")
+	save_settings()
+	refresh_pass()
+
+
+func buy_pass() -> void:
+	if not pass_prem and dia >= 500:
+		var v: Dictionary = api.verify_purchase("premium_pass", 500)
+		if bool(v.get("ok", false)):
+			dia -= 500
+			pass_prem = true
+			save_settings()
+	refresh_pass()
+
+
+func refresh_pass() -> void:
+	clear_box(pass_box)
+	var t := pass_tier()
+	var hd := Label.new()
+	hd.text = "Tier %d / 30     XP %d     Coins %d   Diamonds %d" % [t, pass_xp, wallet, dia]
+	hd.add_theme_font_size_override("font_size", 26)
+	pass_box.add_child(hd)
+	var pb := ProgressBar.new()
+	pb.custom_minimum_size = Vector2(0, 30)
+	pb.max_value = 100.0
+	pb.value = 100.0 if t >= 30 else float(pass_xp % 100)
+	pb.show_percentage = false
+	pass_box.add_child(pb)
+	var nx := Label.new()
+	nx.text = "MAX TIER" if t >= 30 else "%d XP to tier %d. Earn XP from every run, mission and streak milestone." % [100 - pass_xp % 100, t + 1]
+	nx.add_theme_font_size_override("font_size", 20)
+	pass_box.add_child(nx)
+	var pbtn := Button.new()
+	pbtn.add_theme_font_size_override("font_size", 24)
+	pbtn.custom_minimum_size = Vector2(0, 54)
+	if pass_prem:
+		pbtn.text = "PREMIUM UNLOCKED"
+		pbtn.disabled = true
+	else:
+		pbtn.text = "Unlock Premium track: 500 diamonds (sandbox)"
+		pbtn.disabled = dia < 500
+		pbtn.pressed.connect(buy_pass)
+	pass_box.add_child(pbtn)
+	var grid := GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 12)
+	pass_box.add_child(grid)
+	for h in ["Tier", "Free", "", "Premium", ""]:
+		grid.add_child(board_cell(str(h), Color(0.7, 0.85, 1.0)))
+	for i in range(1, 31):
+		var reached := i <= t
+		var col := Color(1, 1, 1) if reached else Color(0.55, 0.6, 0.7)
+		grid.add_child(board_cell(str(i), col))
+		var fr := pass_reward(i, false)
+		grid.add_child(board_cell(str(fr["label"]), col))
+		grid.add_child(pass_claim_btn(i, false))
+		var pr := pass_reward(i, true)
+		grid.add_child(board_cell(str(pr["label"]), col if pass_prem else Color(0.6, 0.5, 0.3)))
+		grid.add_child(pass_claim_btn(i, true))
+	var note := Label.new()
+	note.text = "Sandbox build: premium unlock uses mock diamonds, no real payment."
+	note.add_theme_font_size_override("font_size", 18)
+	pass_box.add_child(note)
+
+
+func pass_claim_btn(i: int, prem: bool) -> Button:
+	var b := Button.new()
+	b.add_theme_font_size_override("font_size", 20)
+	b.custom_minimum_size = Vector2(110, 44)
+	var lst: Array = pass_cp if prem else pass_cf
+	if lst.has(i):
+		b.text = "Claimed"
+		b.disabled = true
+	elif i > pass_tier():
+		b.text = "Locked"
+		b.disabled = true
+	elif prem and not pass_prem:
+		b.text = "Premium"
+		b.disabled = true
+	else:
+		b.text = "CLAIM"
+		b.pressed.connect(claim_pass.bind(i, prem))
+	return b
+
+
+# ---- store (mock)
+const PACKS := [[100, "Starter"], [550, "Value"], [1200, "Mega"]]
+
+
+func refresh_store() -> void:
+	clear_box(store_box)
+	var hd := Label.new()
+	hd.text = "Coins %d     Diamonds %d" % [wallet, dia]
+	hd.add_theme_font_size_override("font_size", 30)
+	store_box.add_child(hd)
+	if store_msg != "":
+		var m := Label.new()
+		m.text = store_msg
+		m.add_theme_font_size_override("font_size", 22)
+		m.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+		store_box.add_child(m)
+	var t1 := Label.new()
+	t1.text = "DIAMOND PACKS (SANDBOX: free test packs, no real money)"
+	t1.add_theme_font_size_override("font_size", 24)
+	store_box.add_child(t1)
+	for pk in PACKS:
+		store_box.add_child(store_btn("%s: %d diamonds" % [pk[1], pk[0]], buy_pack.bind(int(pk[0]))))
+	var t2 := Label.new()
+	t2.text = "GOLD COINS"
+	t2.add_theme_font_size_override("font_size", 24)
+	store_box.add_child(t2)
+	store_box.add_child(store_btn("Watch rewarded ad (mock): +60 coins", watch_ad))
+	var ex := store_btn("Exchange 10 diamonds for 100 coins", exchange_dia)
+	ex.disabled = dia < 10
+	store_box.add_child(ex)
+	var nt := Label.new()
+	nt.text = "No real payment is connected. Packs and ads are placeholders for a later release; ads fall back to a free reward when offline."
+	nt.add_theme_font_size_override("font_size", 18)
+	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	store_box.add_child(nt)
+
+
+func store_btn(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(0, 62)
+	b.pressed.connect(cb)
+	return b
+
+
+func buy_pack(n: int) -> void:
+	var v: Dictionary = api.verify_purchase("diamonds_%d" % n, n)
+	if bool(v.get("ok", false)):
+		dia += n
+		store_msg = "Sandbox pack added: +%d diamonds." % n
+		save_settings()
+	refresh_store()
+
+
+func watch_ad() -> void:
+	var a: Dictionary = api.rewarded_ad()
+	wallet += int(a.get("coins", 60))
+	store_msg = "Mock ad finished: +%d coins." % int(a.get("coins", 60))
+	save_settings()
+	refresh_store()
+
+
+func exchange_dia() -> void:
+	if dia >= 10:
+		dia -= 10
+		wallet += 100
+		store_msg = "Exchanged 10 diamonds for 100 coins."
+		save_settings()
+	refresh_store()
+
+
+# ---- missions
+const DAILY := [["d_dist", "Slide 1500 m", 1500, 120, 30], ["d_smash", "Smash 20 obstacles", 20, 100, 30], ["d_coin", "Collect 100 coins", 100, 100, 30], ["d_runs", "Play 3 runs", 3, 80, 20]]
+const WEEKLY := [["w_dist", "Slide 10000 m", 10000, 500, 100], ["w_runs", "Play 15 runs", 15, 300, 80], ["w_wins", "Win 3 race or arena matches", 3, 400, 100]]
+
+
+func roll_missions() -> void:
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	var wk := today / 7
+	if int(ms.get("day", 0)) != today:
+		for m in DAILY:
+			ms["prog"].erase(m[0])
+			ms["done"].erase(m[0])
+		ms["day"] = today
+	if int(ms.get("week", 0)) != wk:
+		for m in WEEKLY:
+			ms["prog"].erase(m[0])
+			ms["done"].erase(m[0])
+		ms["week"] = wk
+
+
+func mission_add(id: String, n: int) -> void:
+	ms["prog"][id] = int(ms["prog"].get(id, 0)) + n
+
+
+func claim_mission(id: String) -> void:
+	for lst in [DAILY, WEEKLY]:
+		for m in lst:
+			if m[0] == id and not ms["done"].has(id) and int(ms["prog"].get(id, 0)) >= int(m[2]):
+				ms["done"].append(id)
+				wallet += int(m[3])
+				add_pass_xp(int(m[4]))
+				play_sfx("coin")
+	save_settings()
+	refresh_streak()
+
+
+func recover_streak() -> void:
+	if lost_streak > 0 and dia >= 50:
+		dia -= 50
+		streak = lost_streak + 1
+		claimed = lost_claimed.duplicate()
+		lost_streak = 0
+		streak_msg = "Streak recovered with 50 diamonds!"
+		save_settings()
+	refresh_streak()
 
 
 func make_modal(layer: Node, title: String, w: float, h: float) -> Array:
@@ -1098,7 +1385,7 @@ func refresh_hud() -> void:
 		sm = "\n" + streak_msg
 	lobby_title.text = "%s  |  %s\nBest here %d m   Streak %d%s" % [MODES[cur_mode][0], NAMES[cur_map], int(best_map[cur_map]), streak, sm]
 	if state == 0:
-		hud_coin.text = "Coins %d" % wallet
+		hud_coin.text = "Coins %d   Gems %d" % [wallet, dia]
 	if play_btn:
 		play_btn.text = "RETRY" if state == 2 else "PLAY"
 
@@ -1330,7 +1617,7 @@ func check_milestones() -> String:
 func refresh_skins() -> void:
 	clear_box(skins_box)
 	var w := Label.new()
-	w.text = "Coins: %d     (3D preview: your character behind this panel)" % wallet
+	w.text = "Coins: %d   Diamonds: %d" % [wallet, dia]
 	w.add_theme_font_size_override("font_size", 24)
 	skins_box.add_child(w)
 	for i in range(SKINS.size()):
@@ -1352,6 +1639,13 @@ func refresh_skins() -> void:
 			b.text = "Equipped" if i == equipped else "Equip"
 			b.disabled = (i == equipped)
 			b.pressed.connect(equip_skin.bind(i))
+		elif int(sk["cost"]) < 0 and int(sk.get("dia", 0)) == 0:
+			b.text = "Pass only"
+			b.disabled = true
+		elif int(sk["cost"]) < 0:
+			b.text = "%d gems" % int(sk["dia"])
+			b.disabled = dia < int(sk["dia"])
+			b.pressed.connect(buy_skin_dia.bind(i))
 		else:
 			b.text = "Buy %d" % int(sk["cost"])
 			b.disabled = wallet < int(sk["cost"])
@@ -1364,6 +1658,17 @@ func equip_skin(i: int) -> void:
 	equipped = i
 	apply_skin()
 	save_settings()
+	refresh_skins()
+
+
+func buy_skin_dia(i: int) -> void:
+	var c: int = int(SKINS[i]["dia"])
+	if dia >= c and not unlocked.has(i):
+		dia -= c
+		unlocked.append(i)
+		equipped = i
+		apply_skin()
+		save_settings()
 	refresh_skins()
 
 
@@ -1380,7 +1685,7 @@ func buy_skin(i: int) -> void:
 
 # ---- streak
 func build_streak(layer: Node) -> void:
-	var r := make_modal(layer, "DAILY STREAK", 760, 620)
+	var r := make_modal(layer, "STREAK & MISSIONS", 820, 680)
 	streak_panel = r[0]
 	streak_box = r[1]
 
@@ -1440,6 +1745,42 @@ func refresh_streak() -> void:
 		l.text = "%s Day %d: %s" % [mark, m, rewards[m]]
 		l.add_theme_font_size_override("font_size", 26)
 		streak_box.add_child(l)
+	if lost_streak > 0:
+		var rb := Button.new()
+		rb.text = "Recover lost %d-day streak: 50 diamonds (you have %d)" % [lost_streak, dia]
+		rb.disabled = dia < 50
+		rb.add_theme_font_size_override("font_size", 24)
+		rb.custom_minimum_size = Vector2(0, 58)
+		rb.pressed.connect(recover_streak)
+		streak_box.add_child(rb)
+	roll_missions()
+	for grp in [["DAILY MISSIONS", DAILY], ["WEEKLY MISSIONS", WEEKLY]]:
+		var gt := Label.new()
+		gt.text = grp[0]
+		gt.add_theme_font_size_override("font_size", 28)
+		streak_box.add_child(gt)
+		for m in grp[1]:
+			var row := HBoxContainer.new()
+			var pg := int(ms["prog"].get(m[0], 0))
+			var ml := Label.new()
+			ml.text = "%s  (%d/%d)  +%d coins, +%d XP" % [m[1], mini(pg, int(m[2])), int(m[2]), int(m[3]), int(m[4])]
+			ml.add_theme_font_size_override("font_size", 22)
+			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(ml)
+			var cb := Button.new()
+			cb.add_theme_font_size_override("font_size", 22)
+			cb.custom_minimum_size = Vector2(150, 50)
+			if ms["done"].has(m[0]):
+				cb.text = "Claimed"
+				cb.disabled = true
+			elif pg >= int(m[2]):
+				cb.text = "CLAIM"
+				cb.pressed.connect(claim_mission.bind(str(m[0])))
+			else:
+				cb.text = "In progress"
+				cb.disabled = true
+			row.add_child(cb)
+			streak_box.add_child(row)
 
 
 func update_streak() -> void:
@@ -1458,6 +1799,8 @@ func update_streak() -> void:
 	else:
 		if streak > 1:
 			streak_msg = "Streak reset. Start again today!"
+			lost_streak = streak
+			lost_claimed = claimed.duplicate()
 		streak = 1
 		claimed.clear()
 	last_day = today
@@ -1475,6 +1818,7 @@ func update_streak() -> void:
 					unlocked.append(5)
 			else:
 				wallet += 400
+			add_pass_xp(60)
 			streak_msg += "Streak reward day %d claimed! " % m
 	save_settings()
 
@@ -1482,12 +1826,16 @@ func update_streak() -> void:
 # ---- ranking (mock data; replace lb_players / lb_countries with API calls later)
 func lb_players(map_i: int) -> Array:
 	var out: Array = []
+	var remote: Array = api.leaderboard(map_i, lb_mode)
+	if remote.size() > 0:
+		return remote
 	var r := RandomNumberGenerator.new()
-	r.seed = 1000 + map_i * 77
+	r.seed = 1000 + map_i * 77 + lb_mode * 13
 	for i in range(PLAYER_NAMES.size()):
 		var d := int(2500.0 + r.randf() * 7500.0)
 		out.append({"name": PLAYER_NAMES[i], "cc": PLAYER_CC[i], "dist": d, "skin": r.randi_range(0, 5), "streak": r.randi_range(1, 40), "you": false})
-	out.append({"name": "You", "cc": country, "dist": int(best_map[map_i]), "skin": equipped, "streak": streak, "you": true})
+	var mine := int(best_map[map_i]) if lb_mode == 0 else int(best_mode[lb_mode])
+	out.append({"name": "You", "cc": country, "dist": mine, "skin": equipped, "streak": streak, "you": true})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] > b["dist"])
 	return out
 
@@ -1540,6 +1888,9 @@ func refresh_board() -> void:
 	bar.add_child(board_btn("Map: " + MAP_SHORT[lb_map], func() -> void:
 		lb_map = (lb_map + 1) % 8
 		refresh_board()))
+	bar.add_child(board_btn("Mode: " + str(MODES[lb_mode][0]), func() -> void:
+		lb_mode = (lb_mode + 1) % 5
+		refresh_board()))
 	if lb_tab == 0:
 		bar.add_child(board_btn("Region: " + REGIONS[lb_region], func() -> void:
 			lb_region = (lb_region + 1) % REGIONS.size()
@@ -1548,7 +1899,7 @@ func refresh_board() -> void:
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 16)
 	board_box.add_child(grid)
-	var heads: Array = ["#", "Player", "Ctry", "Best m", "Badge"] if lb_tab == 0 else ["#", "Top player", "Ctry", "Total m", "Players"]
+	var heads: Array = ["#", "Player", "Ctry", "Score", "Badge"] if lb_tab == 0 else ["#", "Top player", "Ctry", "Total", "Players"]
 	for h in heads:
 		grid.add_child(board_cell(str(h), Color(0.7, 0.85, 1.0)))
 	if lb_tab == 0:
@@ -1583,7 +1934,7 @@ func refresh_board() -> void:
 			grid.add_child(board_cell(str(c["total"]), col2))
 			grid.add_child(board_cell(str(c["n"]), col2))
 	var note := Label.new()
-	note.text = "Your row is highlighted. Sample offline data; your best distance is inserted automatically."
+	note.text = "Your row is highlighted. Offline sample data; your best score for this map and mode is inserted. Sync is a stub."
 	note.add_theme_font_size_override("font_size", 18)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board_box.add_child(note)
@@ -1902,8 +2253,24 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	refresh_hud()
 
 
-func run_end_hooks(_bonus: int) -> void:
-	pass
+func run_end_hooks(bonus: int) -> void:
+	roll_missions()
+	runs_total += 1
+	var won := bonus > 0 and (mode_run == 1 or mode_run == 2)
+	if won:
+		wins_total += 1
+		mission_add("w_wins", 1)
+	mission_add("d_dist", int(dist))
+	mission_add("w_dist", int(dist))
+	mission_add("d_smash", smashed)
+	mission_add("d_coin", coins)
+	mission_add("d_runs", 1)
+	mission_add("w_runs", 1)
+	var xp := int(dist / 20.0) + smashed * 2 + coins + (20 if won else 0)
+	add_pass_xp(xp)
+	api.track("run_end", {"mode": mode_run, "map": cur_map, "dist": int(dist)})
+	api.cloud_save({"wallet": wallet, "dia": dia, "xp": pass_xp})
+	api.leaderboard(cur_map, mode_run)
 
 
 func on_tap() -> void:
@@ -2034,6 +2401,18 @@ func _process(delta: float) -> void:
 		elif which == "board2":
 			lb_tab = 1
 			open_board()
+		elif which == "pass":
+			pass_xp = 1250
+			pass_prem = true
+			dia = 600
+			open_pass()
+		elif which == "store":
+			dia = 120
+			open_store()
+		elif which == "streak2":
+			lost_streak = 6
+			dia = 90
+			open_streak()
 		elif which == "over":
 			game_over("CRASH!")
 		elif which == "pause":
@@ -3532,3 +3911,68 @@ func finish_arena(place: int) -> void:
 	else:
 		mode_score = 0
 		game_over("KNOCKED OUT", bonus, "Arena place %d of 6\n" % place)
+
+
+# ---- APIManager: every call has a mock/offline fallback. No real transport is wired.
+class APIManager extends RefCounted:
+	const BASE_URL := "https://api.example.invalid/v1"
+	var online := false
+	var queue: Array = []
+	var token := ""
+
+	func load_queue() -> void:
+		var f := FileAccess.open("user://api_queue.json", FileAccess.READ)
+		if f:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			if d is Array:
+				queue = d
+
+	func save_queue() -> void:
+		while queue.size() > 50:
+			queue.pop_front()
+		var f := FileAccess.open("user://api_queue.json", FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(queue))
+
+	func send(ep: String, payload: Dictionary, queued: bool) -> Dictionary:
+		# Placeholder transport: always offline. Writes are queued for a future sync.
+		if queued:
+			queue.append({"ep": ep, "p": payload})
+			save_queue()
+		return {"ok": false, "offline": true, "ep": ep}
+
+	func guest_login() -> Dictionary:
+		var r := send("auth/guest", {}, false)
+		token = "mock-guest"
+		return {"ok": true, "mock": true, "id": "guest", "src": r}
+
+	func cloud_save(data: Dictionary) -> Dictionary:
+		send("profile/save", data, true)
+		return {"ok": true, "mock": true}
+
+	func cloud_load() -> Dictionary:
+		send("profile/load", {}, false)
+		return {"ok": false, "mock": true}
+
+	func verify_purchase(sku: String, amount: int) -> Dictionary:
+		# Sandbox only: approves test packs locally. No money, no store, no keys.
+		send("pay/verify", {"sku": sku, "amount": amount}, true)
+		return {"ok": true, "mock": true, "sandbox": true}
+
+	func find_match(mode: int) -> Dictionary:
+		send("match/find", {"mode": mode}, false)
+		return {"ok": true, "mock": true, "room": "bots-%d" % mode}
+
+	func leaderboard(map_i: int, mode: int) -> Array:
+		send("lb/get", {"map": map_i, "mode": mode}, false)
+		return []
+
+	func rewarded_ad() -> Dictionary:
+		send("ads/rewarded", {}, false)
+		return {"ok": true, "mock": true, "coins": 60}
+
+	func track(ev: String, data: Dictionary) -> void:
+		send("analytics/event", {"e": ev, "d": data}, true)
+
+	func live_config() -> Dictionary:
+		return {"mock": true, "double_coins": false}
