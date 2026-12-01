@@ -216,6 +216,11 @@ var ad_t := 0.0
 var ad_kind := ""
 var revive_btn: Button = null
 var revive_used := false
+var lan_udp: PacketPeerUDP = null
+var net_lan := {}
+var lan_beacon_t := 0.0
+var lan_list_box: VBoxContainer = null
+var lan_status: Label = null
 var likes := 0
 var title_eq := 0
 var prof_panel: Panel = null
@@ -1401,6 +1406,62 @@ func cine_camera(delta: float) -> void:
 		cam.look_at(Vector3(curve(z - 10.0), hgt(z - 10.0) + 1.6, z - 10.0))
 
 
+func lan_start() -> void:
+	if lan_udp == null:
+		lan_udp = PacketPeerUDP.new()
+		lan_udp.set_broadcast_enabled(true)
+		lan_udp.bind(47475)
+	lan_beacon_t = 0.0
+	lan_refresh()
+
+
+func lan_refresh() -> void:
+	if lan_status == null or lan_list_box == null:
+		return
+	clear_box(lan_list_box)
+	var found := false
+	var now := Time.get_unix_time_from_system()
+	for ip in net_lan.keys():
+		var e: Dictionary = net_lan[ip]
+		if now - float(e["t"]) > 12.0:
+			continue
+		found = true
+		var r := HBoxContainer.new()
+		var l := Label.new()
+		l.text = String(e["name"])
+		l.add_theme_font_size_override("font_size", 20)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(l)
+		var b := Button.new()
+		b.text = "INVITE"
+		b.add_theme_font_size_override("font_size", 20)
+		b.custom_minimum_size = Vector2(120, 48)
+		var nm := String(e["name"])
+		b.pressed.connect(func() -> void:
+			play_sfx("ui")
+			toast("Ask " + nm + " to join your room code (top of this panel)."))
+		r.add_child(b)
+		lan_list_box.add_child(r)
+	lan_status.text = "Friends on your Wi-Fi will appear here:" if found else "No nearby players found yet. Both phones must be on the same Wi-Fi with this panel open."
+
+
+func lan_poll(delta: float) -> void:
+	if lan_udp == null:
+		return
+	lan_beacon_t -= delta
+	if lan_beacon_t <= 0.0:
+		lan_beacon_t = 2.0
+		lan_udp.set_dest_address("255.255.255.255", 47475)
+		lan_udp.put_packet(("SLIDERUNNER:" + pname).to_utf8_buffer())
+	while lan_udp.get_available_packet_count() > 0:
+		var msg := lan_udp.get_packet().get_string_from_utf8()
+		if msg.begins_with("SLIDERUNNER:"):
+			var nm := msg.substr(12)
+			if nm != pname:
+				net_lan[lan_udp.get_packet_ip()] = {"name": nm, "t": Time.get_unix_time_from_system()}
+	lan_refresh()
+
+
 func build_ad(layer: Node) -> void:
 	var r := make_modal(layer, "TEST AD", 560, 440)
 	ad_panel = r[0]
@@ -1447,6 +1508,9 @@ func ad_claim_pressed() -> void:
 	if ad_kind == "gems":
 		dia += 25
 		toast("+25 diamonds (test ad)")
+	elif ad_kind == "coins":
+		wallet += 100
+		toast("+100 coins (test video ad)")
 	elif ad_kind == "shield":
 		shields += 1
 		revive_used = true
@@ -2116,6 +2180,7 @@ func toggle_squad(i: int) -> void:
 func room_pressed() -> void:
 	play_sfx("ui")
 	refresh_room()
+	lan_start()
 	open_modal(room_panel)
 
 
@@ -2191,6 +2256,19 @@ func refresh_room() -> void:
 	who.text = "In room: " + (", ".join(names) if names.size() > 0 else "just you")
 	who.add_theme_font_size_override("font_size", 20)
 	room_box.add_child(who)
+	room_box.add_child(HSeparator.new())
+	var lt := Label.new()
+	lt.text = "NEARBY PLAYERS (same Wi-Fi):"
+	lt.add_theme_font_size_override("font_size", 22)
+	room_box.add_child(lt)
+	lan_status = Label.new()
+	lan_status.text = "Tap SCAN to find friends on your Wi-Fi."
+	lan_status.add_theme_font_size_override("font_size", 18)
+	lan_status.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
+	room_box.add_child(lan_status)
+	lan_list_box = VBoxContainer.new()
+	lan_list_box.add_theme_constant_override("separation", 4)
+	room_box.add_child(lan_list_box)
 	var cl := Label.new()
 	cl.text = ("Chat:\n" + "\n".join(chat_log)) if chat_log.size() > 0 else "Chat: messages appear here."
 	cl.add_theme_font_size_override("font_size", 20)
@@ -2368,6 +2446,7 @@ func update_lobby_anim(delta: float) -> void:
 	if toast_t > 0.0:
 		toast_t -= delta
 		toast_lbl.modulate.a = clampf(toast_t * 2.0, 0.0, 1.0)
+	lan_poll(delta)
 	if ad_t > 0.0:
 		ad_t -= delta
 		if is_instance_valid(ad_claim):
@@ -3038,6 +3117,18 @@ func refresh_store() -> void:
 		start_ad("gems"))
 	adr.add_child(adb)
 	store_box.add_child(adr)
+	var vdr := HBoxContainer.new()
+	vdr.add_theme_constant_override("separation", 8)
+	vdr.add_child(badge_icon(Color(0.4, 1.0, 0.6), "coins", Color(1, 1, 1), 44.0))
+	var vdb := Button.new()
+	vdb.text = "FREE 100 COINS  -  watch a video ad (mock)"
+	vdb.add_theme_font_size_override("font_size", 20)
+	vdb.custom_minimum_size = Vector2(0, 52)
+	vdb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vdb.pressed.connect(func() -> void:
+		start_ad("coins"))
+	vdr.add_child(vdb)
+	store_box.add_child(vdr)
 	if store_tab == 0:
 		var pr := Panel.new()
 		pr.custom_minimum_size = Vector2(0, 70)
