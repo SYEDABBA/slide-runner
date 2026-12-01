@@ -206,6 +206,19 @@ var entry_t := 0.0
 var entry_pop := false
 var squad_entry: Array = [0.0, 0.0]
 var squad_pop: Array = [false, false]
+var ws := WebSocketPeer.new()
+var net_state := 0  # 0 idle, 1 connecting, 2 online, 3 failed
+var net_room := ""
+var net_id := 0
+var net_status := ""
+var net_peers: Dictionary = {}
+var net_send_t := 0.0
+var room_panel: Panel
+var room_box: VBoxContainer
+var chat_log: Array = []
+var mic_on := false
+const RELAY := "wss://slide-runner-relay.onrender.com"
+const PEER_POS := [Vector3(-3.2, 0.1, -1.8), Vector3(3.2, 0.1, -1.8), Vector3(-5.2, 0.1, -3.2), Vector3(5.2, 0.1, -3.2), Vector3(-2.0, 0.1, -3.8), Vector3(2.0, 0.1, -3.8), Vector3(0.0, 0.1, -4.6)]
 const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
 const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
 const EMOTE_COL := [Color(1.0, 0.85, 0.2), Color(1.0, 0.4, 0.9), Color(0.4, 0.9, 1.0), Color(0.5, 1.0, 0.5), Color(1.0, 0.6, 0.1), Color(0.7, 0.5, 1.0)]
@@ -914,6 +927,8 @@ func play_emote(i: int) -> void:
 		close_modal()
 	play_sfx(EMOTE_SFX[i], -3.0)
 	burst(EMOTE_COL[i])
+	if net_state == 2:
+		ws.send_text(JSON.stringify({"t": "state", "pos": [0, 0, 0], "yaw": 0.0, "anim": "emote", "emote": i}))
 
 
 func entry_lock_label(i: int) -> String:
@@ -1186,6 +1201,7 @@ func build_ui() -> void:
 	build_streak(layer)
 	build_board(layer)
 	build_emotes(layer)
+	build_room(layer)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -1770,12 +1786,221 @@ func toggle_squad(i: int) -> void:
 
 func room_pressed() -> void:
 	play_sfx("ui")
+	refresh_room()
+	open_modal(room_panel)
+
+
+func build_room(layer: Node) -> void:
+	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680)
+	room_panel = r[0]
+	room_box = r[1]
+
+
+func refresh_room() -> void:
+	if room_box == null:
+		return
+	clear_box(room_box)
+	var st := Label.new()
+	st.text = "Status: " + (net_status if net_status != "" else "Offline. Bot teammates work without internet.")
+	st.add_theme_font_size_override("font_size", 22)
+	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_box.add_child(st)
+	var row := HBoxContainer.new()
+	var edit := LineEdit.new()
+	edit.placeholder_text = "ROOM CODE"
+	edit.max_length = 6
+	edit.custom_minimum_size = Vector2(200, 56)
+	edit.add_theme_font_size_override("font_size", 24)
+	row.add_child(edit)
+	var jb := Button.new()
+	jb.text = "JOIN"
+	jb.add_theme_font_size_override("font_size", 24)
+	jb.custom_minimum_size = Vector2(130, 56)
+	jb.pressed.connect(func() -> void:
+		var code := edit.text.strip_edges().to_upper()
+		if code.length() < 3:
+			toast("Enter a room code (3-6 chars) or tap CREATE ROOM")
+		else:
+			play_sfx("ui")
+			net_connect(code))
+	row.add_child(jb)
+	var cb := Button.new()
+	cb.text = "CREATE ROOM"
+	cb.add_theme_font_size_override("font_size", 24)
+	cb.custom_minimum_size = Vector2(230, 56)
+	cb.pressed.connect(func() -> void:
+		play_sfx("ui")
+		net_connect(""))
+	row.add_child(cb)
+	room_box.add_child(row)
+	var row2 := HBoxContainer.new()
+	var bb := Button.new()
+	bb.text = "ADD BOT TEAMMATE"
+	bb.add_theme_font_size_override("font_size", 20)
+	bb.custom_minimum_size = Vector2(270, 52)
+	bb.pressed.connect(room_bot_pressed)
+	row2.add_child(bb)
+	var mb := Button.new()
+	mb.text = "MIC: ON (local only)" if mic_on else "MIC: OFF"
+	mb.add_theme_font_size_override("font_size", 20)
+	mb.custom_minimum_size = Vector2(250, 52)
+	mb.pressed.connect(func() -> void:
+		mic_on = not mic_on
+		play_sfx("ui")
+		if mic_on:
+			toast("Voice chat not available yet: no free voice server. Mic is a local toggle only.")
+		refresh_room())
+	row2.add_child(mb)
+	room_box.add_child(row2)
+	var who := Label.new()
+	var names: Array = []
+	for i in range(2):
+		if squad[i] != null:
+			names.append(squad_nm[i] + " (bot)")
+	for pid in net_peers:
+		names.append(String(net_peers[pid]["name"]))
+	who.text = "In room: " + (", ".join(names) if names.size() > 0 else "just you")
+	who.add_theme_font_size_override("font_size", 20)
+	room_box.add_child(who)
+	var cl := Label.new()
+	cl.text = ("Chat:\n" + "\n".join(chat_log)) if chat_log.size() > 0 else "Chat: messages appear here."
+	cl.add_theme_font_size_override("font_size", 20)
+	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_box.add_child(cl)
+	var row3 := HBoxContainer.new()
+	var ce := LineEdit.new()
+	ce.placeholder_text = "Type a message"
+	ce.custom_minimum_size = Vector2(460, 52)
+	ce.add_theme_font_size_override("font_size", 22)
+	row3.add_child(ce)
+	var sb := Button.new()
+	sb.text = "SEND"
+	sb.add_theme_font_size_override("font_size", 22)
+	sb.custom_minimum_size = Vector2(130, 52)
+	sb.pressed.connect(func() -> void:
+		var msg := ce.text.strip_edges()
+		if msg == "":
+			return
+		if net_state == 2:
+			ws.send_text(JSON.stringify({"t": "chat", "msg": msg}))
+			ce.text = ""
+		else:
+			toast("Not connected. Join or create a room first."))
+	row3.add_child(sb)
+	room_box.add_child(row3)
+
+
+func room_bot_pressed() -> void:
+	play_sfx("ui")
 	if squad[0] == null:
 		toggle_squad(0)
 	elif squad[1] == null:
 		toggle_squad(1)
 	else:
-		toast("Room full (2 simulated teammates). Multiplayer needs a server.")
+		toast("Room full (2 bot slots)")
+	refresh_room()
+
+
+func net_connect(code: String) -> void:
+	if net_state == 1 or net_state == 2:
+		return
+	net_room = code.to_upper()
+	net_status = "Connecting to relay (free server can take ~1 min to wake)..."
+	net_state = 1
+	var err := ws.connect_to_url(RELAY)
+	if err != OK:
+		net_state = 3
+		net_status = "Connection failed. Bots mode."
+	refresh_room()
+
+
+func net_poll(delta: float) -> void:
+	ws.poll()
+	var st := ws.get_ready_state()
+	if net_state == 1:
+		if st == WebSocketPeer.STATE_OPEN:
+			net_state = 2
+			ws.send_text(JSON.stringify({"t": "join", "room": net_room, "name": "Player", "skin": equipped}))
+		elif st == WebSocketPeer.STATE_CLOSED:
+			net_state = 3
+			net_status = "Server asleep or unreachable. Bots mode. Tap JOIN/CREATE to retry."
+			refresh_room()
+	elif net_state == 2:
+		if st != WebSocketPeer.STATE_OPEN:
+			net_state = 3
+			net_status = "Disconnected. Bots mode. Tap JOIN/CREATE to retry."
+			var ids := net_peers.keys()
+			for pid in ids:
+				net_drop_peer(int(pid))
+			refresh_room()
+			return
+		while ws.get_available_packet_count() > 0:
+			net_handle(ws.get_packet().get_string_from_utf8())
+		net_send_t -= delta
+		if net_send_t <= 0.0:
+			net_send_t = 5.0
+			ws.send_text(JSON.stringify({"t": "ping"}))
+
+
+func net_add_peer(pid: int, pname: String, pskin: int) -> void:
+	if net_peers.has(pid) or lobby == null:
+		return
+	var rg2 := bot_rig(clampi(pskin, 0, SKINS.size() - 1))
+	lobby.add_child(rg2)
+	rg2.position = PEER_POS[net_peers.size() % PEER_POS.size()]
+	rg2.rotation.y = PI
+	net_peers[pid] = {"rig": rg2, "name": pname, "yaw": PI, "emote_t": 0.0, "emote_d": 1.0}
+	if cur_modal == room_panel:
+		refresh_room()
+
+
+func net_drop_peer(pid: int) -> void:
+	if not net_peers.has(pid):
+		return
+	var pr: Dictionary = net_peers[pid]
+	if is_instance_valid(pr["rig"]):
+		pr["rig"].queue_free()
+	net_peers.erase(pid)
+	if cur_modal == room_panel:
+		refresh_room()
+
+
+func net_handle(txt: String) -> void:
+	var m = JSON.parse_string(txt)
+	if typeof(m) != TYPE_DICTIONARY:
+		return
+	var tt := String(m.get("t", ""))
+	if tt == "joined":
+		net_id = int(m.get("id", 0))
+		net_room = String(m.get("room", ""))
+		net_status = "Online. Room code: " + net_room + " (share it with friends)"
+		for p in m.get("peers", []):
+			net_add_peer(int(p.get("id", 0)), String(p.get("name", "Player")), int(p.get("skin", 0)))
+		toast("Joined room " + net_room)
+		refresh_room()
+	elif tt == "peer_join":
+		var p2: Dictionary = m.get("peer", {})
+		net_add_peer(int(p2.get("id", 0)), String(p2.get("name", "Player")), int(p2.get("skin", 0)))
+		toast(String(p2.get("name", "Player")) + " joined the room")
+	elif tt == "peer_leave":
+		net_drop_peer(int(m.get("id", 0)))
+	elif tt == "peer_state":
+		var pid := int(m.get("id", -1))
+		if net_peers.has(pid):
+			var pr2: Dictionary = net_peers[pid]
+			var em2 := int(m.get("emote", -1))
+			if em2 >= 0 and em2 < EMOTE_DUR.size():
+				pr2["emote_d"] = EMOTE_DUR[em2]
+				pr2["emote_t"] = EMOTE_DUR[em2]
+	elif tt == "chat":
+		chat_log.append(String(m.get("name", "?")) + ": " + String(m.get("msg", "")))
+		if chat_log.size() > 6:
+			chat_log.pop_front()
+		if cur_modal == room_panel:
+			refresh_room()
+	elif tt == "full":
+		net_status = "Room is full (8 players)."
+		refresh_room()
 
 
 func update_lobby_ui() -> void:
@@ -3488,6 +3713,21 @@ func animate_lobby(delta: float) -> void:
 			squad[i].position = SQUAD_POS[i] + Vector3(sdx, sb + sdy, 0)
 			squad[i].scale = Vector3.ONE * ssc
 			squad[i].rotation.y = PI + (0.4 if i == 0 else -0.4) + srot
+	for pid in net_peers:
+		var pr3: Dictionary = net_peers[pid]
+		var rg3: Node3D = pr3["rig"]
+		if not is_instance_valid(rg3):
+			continue
+		var b3 := 0.1 + sin(run_time * 2.0 + float(pid % 7)) * 0.05
+		var h3 := 0.0
+		var s3 := 0.0
+		if pr3["emote_t"] > 0.0:
+			pr3["emote_t"] -= delta
+			var k3 := clampf(1.0 - pr3["emote_t"] / pr3["emote_d"], 0.0, 1.0)
+			h3 = absf(sin(k3 * TAU)) * 0.6
+			s3 = TAU * 2.0 * k3
+		rg3.position.y = b3 + h3
+		rg3.rotation.y = float(pr3["yaw"]) + s3
 	update_lobby_anim(delta)
 
 
@@ -3697,6 +3937,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	gesture_cd = maxf(0.0, gesture_cd - delta)
+	if net_state != 0:
+		net_poll(delta)
 	if ui_open != "" and run_time > 0.3 and not autotest:
 		var which := ui_open
 		ui_open = ""
@@ -3704,6 +3946,8 @@ func _process(delta: float) -> void:
 			emote_pressed()
 		elif which == "dance":
 			play_emote(1)
+		elif which == "room":
+			room_pressed()
 		elif which == "backflip":
 			play_emote(3)
 		elif which.begins_with("c"):
