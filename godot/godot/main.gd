@@ -310,7 +310,13 @@ var SKINS := [
 	{"n": "Neon Samurai", "body": Color(0.1, 0.1, 0.18), "belly": Color(0.3, 0.9, 1.0), "nose": Color(1.0, 0.2, 0.6), "ear": Color(0.1, 0.1, 0.18), "ring": Color(1.0, 0.2, 0.6), "stripe": Color(0.2, 1.0, 1.0), "trail": Color(1.0, 0.3, 0.7), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 6"},
 	{"n": "Phoenix", "body": Color(0.95, 0.3, 0.1), "belly": Color(1.0, 0.8, 0.2), "nose": Color(0.2, 0.05, 0.0), "ear": Color(1.0, 0.45, 0.1), "ring": Color(1.0, 0.5, 0.0), "stripe": Color(1.0, 0.9, 0.3), "trail": Color(1.0, 0.55, 0.15), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 15"},
 	{"n": "Slide Legend", "body": Color(0.85, 0.9, 1.0), "belly": Color(1.0, 1.0, 1.0), "nose": Color(0.3, 0.5, 1.0), "ear": Color(0.6, 0.7, 1.0), "ring": Color(0.5, 0.8, 1.0), "stripe": Color(1.0, 1.0, 1.0), "trail": Color(0.7, 0.9, 1.0), "ears": 0, "cost": -1, "dia": 0, "how": "Slide Pass premium, tier 30"},
-	{"n": "Diamond Dragon", "body": Color(0.1, 0.55, 0.45), "belly": Color(0.8, 1.0, 0.9), "nose": Color(1.0, 0.8, 0.1), "ear": Color(0.1, 0.7, 0.55), "ring": Color(0.2, 1.0, 0.8), "stripe": Color(0.7, 1.0, 0.95), "trail": Color(0.3, 1.0, 0.85), "ears": 0, "cost": -1, "dia": 300, "how": "300 diamonds"}
+	{"n": "Diamond Dragon", "body": Color(0.1, 0.55, 0.45), "belly": Color(0.8, 1.0, 0.9), "nose": Color(1.0, 0.8, 0.1), "ear": Color(0.1, 0.7, 0.55), "ring": Color(0.2, 1.0, 0.8), "stripe": Color(0.7, 1.0, 0.95), "trail": Color(0.3, 1.0, 0.85), "ears": 0, "cost": -1, "dia": 300, "how": "300 diamonds"},
+	{"n": "Shadow Shinobi", "body": Color(0.12, 0.12, 0.2), "belly": Color(0.2, 0.2, 0.3), "nose": Color(0.05, 0.05, 0.08), "ear": Color(0.12, 0.12, 0.2), "ring": Color(0.9, 0.15, 0.2), "stripe": Color(0.9, 0.2, 0.25), "trail": Color(1.0, 0.3, 0.3), "ears": 0, "gear": 1, "cost": 800, "how": "800 coins"},
+	{"n": "Cyber Street Runner", "body": Color(0.15, 0.16, 0.22), "belly": Color(0.1, 0.9, 0.9), "nose": Color(0.05, 0.05, 0.1), "ear": Color(0.15, 0.16, 0.22), "ring": Color(0.0, 0.9, 1.0), "stripe": Color(0.0, 1.0, 0.9), "trail": Color(0.2, 0.95, 1.0), "ears": 0, "gear": 2, "cost": 1100, "how": "1100 coins"},
+	{"n": "Sun Surfer", "body": Color(0.9, 0.7, 0.45), "belly": Color(1.0, 0.9, 0.7), "nose": Color(0.4, 0.2, 0.1), "ear": Color(0.9, 0.7, 0.45), "ring": Color(1.0, 0.8, 0.1), "stripe": Color(1.0, 0.6, 0.1), "trail": Color(1.0, 0.85, 0.3), "ears": 0, "gear": 3, "cost": 450, "how": "450 coins"},
+	{"n": "Mystic Kitsune", "body": Color(0.95, 0.93, 0.88), "belly": Color(1.0, 0.98, 0.95), "nose": Color(0.5, 0.2, 0.6), "ear": Color(0.95, 0.93, 0.88), "ring": Color(0.7, 0.3, 1.0), "stripe": Color(0.85, 0.6, 1.0), "trail": Color(0.8, 0.5, 1.0), "ears": 1, "gear": 4, "cost": 1300, "how": "1300 coins"},
+	{"n": "Royal Nomad", "body": Color(0.55, 0.35, 0.2), "belly": Color(0.85, 0.7, 0.5), "nose": Color(0.2, 0.1, 0.05), "ear": Color(0.55, 0.35, 0.2), "ring": Color(1.0, 0.7, 0.2), "stripe": Color(0.9, 0.6, 0.2), "trail": Color(1.0, 0.75, 0.35), "ears": 0, "gear": 5, "cost": 700, "how": "700 coins"},
+	{"n": "Robo-Scout", "body": Color(0.55, 0.6, 0.65), "belly": Color(0.75, 0.8, 0.85), "nose": Color(0.2, 1.0, 0.5), "ear": Color(0.5, 0.55, 0.6), "ring": Color(0.3, 1.0, 0.5), "stripe": Color(0.4, 1.0, 0.6), "trail": Color(0.4, 1.0, 0.6), "ears": 0, "gear": 6, "cost": 950, "how": "950 coins"}
 ]
 const PM := [0.72, 1.0, 1.4]
 const MAXS := [55.0, 75.0, 100.0]
@@ -1036,6 +1042,42 @@ func apply_skin() -> void:
 		var crown := add_cyl(rig, 0.3, 0.34, 0.16, Vector3(0, 1.62, -0.05), Color(1.0, 0.9, 0.2))
 		crown.material_override = mat(Color(1.0, 0.9, 0.2), 1.2)
 		ear_nodes.append(crown)
+	var gr: int = int(sk.get("gear", 0))
+	if gr == 1:
+		ear_nodes.append(add_box(rig, Vector3(0.85, 0.14, 0.6), Vector3(0, 1.42, -0.05), Color(0.9, 0.15, 0.2)))
+		var t1 := add_box(rig, Vector3(0.1, 0.4, 0.05), Vector3(0.18, 1.35, 0.42), Color(0.9, 0.15, 0.2))
+		t1.rotation.x = 0.6
+		ear_nodes.append(t1)
+		var t2 := add_box(rig, Vector3(0.1, 0.34, 0.05), Vector3(-0.14, 1.32, 0.44), Color(0.7, 0.1, 0.15))
+		t2.rotation.x = 0.75
+		ear_nodes.append(t2)
+	elif gr == 2:
+		var visor := add_box(rig, Vector3(0.62, 0.16, 0.12), Vector3(0, 1.32, -0.42), Color(0.0, 0.9, 1.0))
+		visor.material_override = mat(Color(0.0, 0.9, 1.0), 1.8)
+		ear_nodes.append(visor)
+	elif gr == 3:
+		ear_nodes.append(add_box(rig, Vector3(0.24, 0.14, 0.08), Vector3(-0.16, 1.32, -0.4), Color(0.08, 0.08, 0.1)))
+		ear_nodes.append(add_box(rig, Vector3(0.24, 0.14, 0.08), Vector3(0.16, 1.32, -0.4), Color(0.08, 0.08, 0.1)))
+		var tuft := add_cyl(rig, 0.16, 0.02, 0.3, Vector3(0, 1.62, -0.05), Color(1.0, 0.9, 0.4))
+		tuft.rotation.z = 0.3
+		ear_nodes.append(tuft)
+	elif gr == 4:
+		for ti in range(3):
+			var ang := (float(ti) - 1.0) * 0.5
+			var tail := add_cyl(rig, 0.16, 0.03, 0.7, Vector3(sin(ang) * 0.5, 0.75, 0.55 + absf(ang) * 0.1), Color(0.95, 0.93, 0.88))
+			tail.rotation.x = -1.1
+			tail.rotation.z = -ang * 0.7
+			ear_nodes.append(tail)
+	elif gr == 5:
+		ear_nodes.append(add_sphere(rig, 0.5, Vector3(0, 1.3, 0.14), Color(0.45, 0.28, 0.15), Vector3(1.0, 0.9, 0.9)))
+		ear_nodes.append(add_box(rig, Vector3(0.7, 0.16, 0.5), Vector3(0, 0.98, 0.1), Color(1.0, 0.7, 0.2)))
+	elif gr == 6:
+		var ant := add_cyl(rig, 0.02, 0.02, 0.35, Vector3(0.2, 1.75, 0.0), Color(0.4, 0.45, 0.5))
+		ear_nodes.append(ant)
+		var tip := add_sphere(rig, 0.06, Vector3(0.2, 1.95, 0.0), Color(0.2, 1.0, 0.5))
+		tip.material_override = mat(Color(0.2, 1.0, 0.5), 2.0)
+		ear_nodes.append(tip)
+		ear_nodes.append(add_box(rig, Vector3(0.4, 0.3, 0.1), Vector3(0, 0.7, -0.5), Color(0.3, 0.35, 0.4)))
 
 
 func build_ui() -> void:
@@ -3307,7 +3349,7 @@ func build_lobby() -> void:
 	ff.position = Vector3(0, 2.0, -6.0)
 	lobby.add_child(ff)
 	lobby_aura = CPUParticles3D.new()
-	lobby_aura.amount = 30
+	lobby_aura.amount = [12, 30, 44][gfx]
 	lobby_aura.lifetime = 1.8
 	lobby_aura.direction = Vector3(0, 1, 0)
 	lobby_aura.spread = 15.0
@@ -3664,6 +3706,8 @@ func _process(delta: float) -> void:
 			play_emote(1)
 		elif which == "backflip":
 			play_emote(3)
+		elif which.begins_with("c"):
+			try_skin(clampi(int(which.substr(1)), 0, SKINS.size() - 1))
 		elif which == "settings":
 			open_settings()
 		elif which == "maps":
