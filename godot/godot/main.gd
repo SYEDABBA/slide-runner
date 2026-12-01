@@ -190,6 +190,7 @@ var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0,
 const PU_KEYS := ["turbo", "magnet", "djump", "fly", "shield", "mega"]
 const PU_NAMES := ["TURBO SURGE", "COIN MAGNET", "DOUBLE JUMP", "SKY GLIDE", "AEGIS SHIELD", "MEGA SMASH"]
 const PU_GLY := ["TU", "MG", "2X", "GL", "SH", "MS"]
+const PU_ICON := ["rocket", "magnet", "boot", "glider", "shield", "hammer"]
 const PU_DUR := [6.0, 10.0, 12.0, 5.0, 20.0, 0.8]
 const PU_COL := [Color(1.0, 0.55, 0.1), Color(1.0, 0.85, 0.1), Color(0.5, 1.0, 0.5), Color(0.5, 0.8, 1.0), Color(0.3, 0.9, 1.0), Color(1.0, 0.3, 0.4)]
 const PU_DESC := ["Speed burst, wider view, smash through crates and fences.", "Pulls nearby coins to you.", "Jump again in mid-air.", "Glide above ground hazards for a few seconds.", "Blocks one crash or meteor hit.", "Shockwave that shatters nearby obstacles for bonus coins."]
@@ -264,6 +265,7 @@ const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
 const EMOTE_COL := [Color(1.0, 0.85, 0.2), Color(1.0, 0.4, 0.9), Color(0.4, 0.9, 1.0), Color(0.5, 1.0, 0.5), Color(1.0, 0.6, 0.1), Color(0.7, 0.5, 1.0)]
 const EMOTE_SFX := ["coin", "play", "ui", "whoosh", "boost", "land"]
 const EMOTE_GLY := ["VP", "VD", "HI", "BF", "CE", "LF"]
+const EMOTE_ICON := ["estar", "note", "wave", "flip", "confetti", "flex"]
 const ENTRY_A := [["SKY-DROP IMPACT", "Fall from the sky and slam the pedestal."], ["NEON RING BURST", "Pop in with an exploding neon ring."], ["DRIFT-IN", "Slide in sideways like a drift star."], ["GOLDEN FLASH", "Arrive in a flash of gold."]]
 const ENTRY_DUR := 1.3
 var cam_off := 0.0
@@ -1020,7 +1022,7 @@ func refresh_emotes() -> void:
 	emote_box.add_child(h)
 	for i in range(EMOTES.size()):
 		var row := HBoxContainer.new()
-		row.add_child(badge(EMOTE_COL[i], EMOTE_GLY[i]))
+		row.add_child(badge_icon(EMOTE_COL[i], EMOTE_ICON[i]))
 		var l := Label.new()
 		l.text = "%s\n%s" % [EMOTES[i][0], EMOTES[i][1]]
 		l.add_theme_font_size_override("font_size", 20)
@@ -1314,7 +1316,7 @@ func refresh_loadout() -> void:
 	load_box.add_child(h)
 	for i in range(6):
 		var row := HBoxContainer.new()
-		row.add_child(badge(PU_COL[i], PU_GLY[i]))
+		row.add_child(badge_icon(PU_COL[i], PU_ICON[i]))
 		var l := Label.new()
 		l.text = "%s  Lv %d/5\n%s" % [PU_NAMES[i], int(pu_lvl[i]), PU_DESC[i]]
 		l.add_theme_font_size_override("font_size", 20)
@@ -1384,9 +1386,8 @@ func build_pu_hud(layer: Node) -> void:
 	for i in range(6):
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ic := ColorRect.new()
-		ic.color = PU_COL[i]
-		ic.custom_minimum_size = Vector2(20, 20)
+		var ic := IconArt.new(PU_ICON[i], PU_COL[i], Color(1, 1, 1))
+		ic.custom_minimum_size = Vector2(24, 24)
 		row.add_child(ic)
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(150, 18)
@@ -3252,6 +3253,167 @@ func badge(col: Color, glyph: String) -> Panel:
 	return p
 
 
+class IconArt:
+	extends Control
+	var kind := "star"
+	var col := Color(1.0, 0.85, 0.3)
+	var col2 := Color(1.0, 1.0, 1.0)
+	func _init(k: String = "star", c: Color = Color(1.0, 0.85, 0.3), c2: Color = Color(1.0, 1.0, 1.0)) -> void:
+		kind = k
+		col = c
+		col2 = c2
+		custom_minimum_size = Vector2(56, 56)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var s: float = minf(size.x, size.y)
+		var c: Vector2 = size * 0.5
+		var r: float = s * 0.5
+		match kind:
+			"star", "estar":
+				_star(c, r * 0.9, col)
+				if kind == "estar":
+					draw_line(c + Vector2(-r * 0.75, r * 0.55), c + Vector2(-r * 0.2, r * 0.1), col2, r * 0.12)
+					draw_line(c + Vector2(r * 0.75, r * 0.55), c + Vector2(r * 0.2, r * 0.1), col2, r * 0.12)
+			"note":
+				draw_circle(c + Vector2(-r * 0.28, r * 0.5), r * 0.26, col)
+				draw_circle(c + Vector2(r * 0.42, r * 0.34), r * 0.26, col)
+				draw_line(c + Vector2(-r * 0.05, r * 0.48), c + Vector2(-r * 0.05, -r * 0.6), col, r * 0.12)
+				draw_line(c + Vector2(r * 0.65, r * 0.32), c + Vector2(r * 0.65, -r * 0.72), col, r * 0.12)
+				draw_line(c + Vector2(-r * 0.05, -r * 0.6), c + Vector2(r * 0.65, -r * 0.72), col, r * 0.12)
+			"wave":
+				draw_arc(c, r * 0.42, 0.0, TAU, 24, col, r * 0.16)
+				draw_arc(c, r * 0.72, -0.6, 0.6, 12, col2, r * 0.1)
+				draw_arc(c, r * 0.72, PI - 0.6, PI + 0.6, 12, col2, r * 0.1)
+				draw_circle(c + Vector2(r * 0.12, -r * 0.1), r * 0.18, col2)
+			"flip":
+				draw_arc(c, r * 0.62, -PI * 0.35, PI * 1.15, 28, col, r * 0.14)
+				var tip := c + Vector2(cos(-PI * 0.35), sin(-PI * 0.35)) * r * 0.62
+				draw_colored_polygon(PackedVector2Array([tip + Vector2(-r * 0.28, -r * 0.05), tip + Vector2(r * 0.1, -r * 0.3), tip + Vector2(r * 0.16, r * 0.16)]), col)
+			"confetti":
+				for i in range(8):
+					var a := i * TAU / 8.0
+					var d := Vector2(cos(a), sin(a))
+					draw_line(c + d * r * 0.28, c + d * r * 0.62, col, r * 0.09)
+					var p := c + d * r * 0.8
+					draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.1, -r * 0.1), p + Vector2(r * 0.1, -r * 0.1), p + Vector2(r * 0.1, r * 0.1), p + Vector2(-r * 0.1, r * 0.1)]), col2)
+			"flex":
+				draw_circle(c + Vector2(-r * 0.1, r * 0.05), r * 0.42, col)
+				draw_circle(c + Vector2(r * 0.34, -r * 0.34), r * 0.26, col)
+				draw_line(c + Vector2(r * 0.28, -r * 0.14), c + Vector2(-r * 0.02, r * 0.1), col2, r * 0.1)
+			"rocket":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.85), c + Vector2(r * 0.32, -r * 0.1), c + Vector2(r * 0.32, r * 0.3), c + Vector2(-r * 0.32, r * 0.3), c + Vector2(-r * 0.32, -r * 0.1)]), col)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.32, r * 0.05), c + Vector2(-r * 0.6, r * 0.55), c + Vector2(-r * 0.32, r * 0.45)]), col2)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.32, r * 0.05), c + Vector2(r * 0.6, r * 0.55), c + Vector2(r * 0.32, r * 0.45)]), col2)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.16, r * 0.4), c + Vector2(r * 0.16, r * 0.4), c + Vector2(0, r * 0.9)]), Color(1.0, 0.6, 0.1))
+				draw_circle(c + Vector2(0, -r * 0.15), r * 0.14, col2)
+			"magnet":
+				draw_arc(c + Vector2(0, -r * 0.1), r * 0.5, 0.0, PI, 20, Color(0.9, 0.2, 0.2), r * 0.24)
+				draw_line(c + Vector2(-r * 0.5, -r * 0.1), c + Vector2(-r * 0.5, r * 0.4), Color(0.9, 0.2, 0.2), r * 0.24)
+				draw_line(c + Vector2(r * 0.5, -r * 0.1), c + Vector2(r * 0.5, r * 0.4), Color(0.9, 0.2, 0.2), r * 0.24)
+				draw_line(c + Vector2(-r * 0.5, r * 0.4), c + Vector2(-r * 0.5, r * 0.62), Color(0.85, 0.85, 0.9), r * 0.24)
+				draw_line(c + Vector2(r * 0.5, r * 0.4), c + Vector2(r * 0.5, r * 0.62), Color(0.85, 0.85, 0.9), r * 0.24)
+				draw_circle(c + Vector2(-r * 0.15, r * 0.78), r * 0.1, Color(1.0, 0.85, 0.2))
+				draw_circle(c + Vector2(r * 0.18, r * 0.76), r * 0.08, Color(1.0, 0.85, 0.2))
+			"boot":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.25, -r * 0.7), c + Vector2(r * 0.1, -r * 0.7), c + Vector2(r * 0.1, r * 0.15), c + Vector2(r * 0.55, r * 0.15), c + Vector2(r * 0.55, r * 0.45), c + Vector2(-r * 0.25, r * 0.45)]), col)
+				_chev(c + Vector2(r * 0.45, -r * 0.35), r * 0.26, col2)
+				_chev(c + Vector2(r * 0.45, -r * 0.6), r * 0.26, col2)
+			"glider":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.85, -r * 0.15), c + Vector2(0, -r * 0.55), c + Vector2(r * 0.85, -r * 0.15), c + Vector2(r * 0.4, r * 0.1), c + Vector2(0, -r * 0.1), c + Vector2(-r * 0.4, r * 0.1)]), col)
+				draw_circle(c + Vector2(0, r * 0.25), r * 0.16, col2)
+				draw_line(c + Vector2(-r * 0.4, r * 0.1), c + Vector2(0, r * 0.2), col2, r * 0.08)
+				draw_line(c + Vector2(r * 0.4, r * 0.1), c + Vector2(0, r * 0.2), col2, r * 0.08)
+			"shield":
+				_hex(c, r * 0.85, col)
+				_hex(c, r * 0.55, Color(col2, 0.85))
+			"hammer":
+				draw_line(c + Vector2(-r * 0.1, -r * 0.05), c + Vector2(-r * 0.45, r * 0.7), Color(0.6, 0.45, 0.3), r * 0.16)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.3, -r * 0.45), c + Vector2(r * 0.55, -r * 0.45), c + Vector2(r * 0.55, r * 0.05), c + Vector2(-r * 0.3, r * 0.05)]), col)
+				draw_line(c + Vector2(r * 0.05, -r * 0.4), c + Vector2(r * 0.25, -r * 0.1), col2, r * 0.06)
+				draw_line(c + Vector2(r * 0.25, -r * 0.4), c + Vector2(r * 0.4, -r * 0.12), col2, r * 0.06)
+			"diamond":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.6, -r * 0.25), c + Vector2(-r * 0.3, -r * 0.65), c + Vector2(r * 0.3, -r * 0.65), c + Vector2(r * 0.6, -r * 0.25), c + Vector2(0, r * 0.7)]), col)
+				draw_line(c + Vector2(-r * 0.6, -r * 0.25), c + Vector2(r * 0.6, -r * 0.25), col2, r * 0.06)
+				draw_line(c + Vector2(-r * 0.3, -r * 0.65), c + Vector2(-r * 0.1, r * 0.35), col2, r * 0.05)
+				draw_line(c + Vector2(r * 0.3, -r * 0.65), c + Vector2(r * 0.1, r * 0.35), col2, r * 0.05)
+			"coins":
+				draw_circle(c + Vector2(-r * 0.28, r * 0.3), r * 0.3, col)
+				draw_circle(c + Vector2(r * 0.28, r * 0.34), r * 0.3, col)
+				draw_circle(c + Vector2(0, -r * 0.15), r * 0.34, col)
+				draw_circle(c + Vector2(0, -r * 0.15), r * 0.2, col2)
+			"portal":
+				draw_arc(c, r * 0.7, 0.0, TAU, 28, col, r * 0.1)
+				draw_arc(c, r * 0.45, PI * 0.3, PI * 1.6, 20, col2, r * 0.09)
+				draw_arc(c, r * 0.2, PI * 1.1, PI * 2.6, 16, col, r * 0.09)
+			"trophy":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.4, -r * 0.6), c + Vector2(r * 0.4, -r * 0.6), c + Vector2(r * 0.28, r * 0.0), c + Vector2(-r * 0.28, r * 0.0)]), col)
+				draw_arc(c + Vector2(-r * 0.42, -r * 0.42), r * 0.2, PI * 0.5, PI * 1.5, 12, col, r * 0.08)
+				draw_arc(c + Vector2(r * 0.42, -r * 0.42), r * 0.2, -PI * 0.5, PI * 0.5, 12, col, r * 0.08)
+				draw_line(c + Vector2(0, r * 0.0), c + Vector2(0, r * 0.35), col, r * 0.14)
+				draw_line(c + Vector2(-r * 0.28, r * 0.5), c + Vector2(r * 0.28, r * 0.5), col, r * 0.14)
+			"medal":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.25, -r * 0.85), c + Vector2(0, -r * 0.35), c + Vector2(r * 0.25, -r * 0.85), c + Vector2(r * 0.12, -r * 0.85), c + Vector2(0, -r * 0.5), c + Vector2(-r * 0.12, -r * 0.85)]), Color(0.85, 0.3, 0.35))
+				draw_circle(c + Vector2(0, r * 0.2), r * 0.42, col)
+				_star(c + Vector2(0, r * 0.2), r * 0.22, col2)
+			"crown":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.6, r * 0.4), c + Vector2(-r * 0.6, -r * 0.25), c + Vector2(-r * 0.3, r * 0.05), c + Vector2(0, -r * 0.5), c + Vector2(r * 0.3, r * 0.05), c + Vector2(r * 0.6, -r * 0.25), c + Vector2(r * 0.6, r * 0.4)]), col)
+				draw_circle(c + Vector2(0, -r * 0.55), r * 0.08, col2)
+			"voucher":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.4), c + Vector2(r * 0.7, -r * 0.4), c + Vector2(r * 0.7, r * 0.4), c + Vector2(-r * 0.7, r * 0.4)]), col)
+				draw_circle(c + Vector2(-r * 0.7, 0), r * 0.14, Color(0.06, 0.08, 0.15))
+				draw_circle(c + Vector2(r * 0.7, 0), r * 0.14, Color(0.06, 0.08, 0.15))
+				_star(c, r * 0.22, col2)
+			"xpstar":
+				_star(c, r * 0.85, col)
+				draw_circle(c, r * 0.3, col2)
+			"flame":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.8), c + Vector2(r * 0.35, -r * 0.2), c + Vector2(r * 0.28, r * 0.3), c + Vector2(0, r * 0.7), c + Vector2(-r * 0.28, r * 0.3), c + Vector2(-r * 0.35, -r * 0.2)]), col)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.2), c + Vector2(r * 0.16, r * 0.2), c + Vector2(0, r * 0.45), c + Vector2(-r * 0.16, r * 0.2)]), col2)
+			"check":
+				draw_line(c + Vector2(-r * 0.5, r * 0.05), c + Vector2(-r * 0.1, r * 0.45), col, r * 0.16)
+				draw_line(c + Vector2(-r * 0.1, r * 0.45), c + Vector2(r * 0.55, -r * 0.45), col, r * 0.16)
+			"lock":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.4, -r * 0.05), c + Vector2(r * 0.4, -r * 0.05), c + Vector2(r * 0.4, r * 0.6), c + Vector2(-r * 0.4, r * 0.6)]), col)
+				draw_arc(c + Vector2(0, -r * 0.1), r * 0.28, PI, TAU, 14, col, r * 0.14)
+				draw_circle(c + Vector2(0, r * 0.25), r * 0.09, col2)
+			"skin":
+				draw_circle(c + Vector2(-r * 0.3, -r * 0.62), r * 0.2, col)
+				draw_circle(c + Vector2(r * 0.3, -r * 0.62), r * 0.2, col)
+				draw_circle(c + Vector2(0, -r * 0.1), r * 0.52, col)
+				draw_circle(c + Vector2(0, r * 0.12), r * 0.28, col2)
+				draw_arc(c, r * 0.82, 0.0, TAU, 26, Color(col.r, col.g, col.b, 0.6), r * 0.08)
+	func _star(c: Vector2, r: float, cc: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in range(10):
+			var rr := r if i % 2 == 0 else r * 0.45
+			var a := -PI / 2.0 + i * PI / 5.0
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, cc)
+	func _hex(c: Vector2, r: float, cc: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in range(6):
+			var a := -PI / 2.0 + i * TAU / 6.0
+			pts.append(c + Vector2(cos(a), sin(a)) * r)
+		draw_colored_polygon(pts, cc)
+	func _chev(c: Vector2, r: float, cc: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.4), c + Vector2(0, -r * 0.4), c + Vector2(r, r * 0.4), c + Vector2(r, r * 0.9), c + Vector2(0, r * 0.1), c + Vector2(-r, r * 0.9)]), cc)
+
+
+func badge_icon(col: Color, kind: String, c2: Color = Color(1, 1, 1), sz: float = 56.0) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(sz, sz)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.08, 0.15, 0.95)
+	sb.border_color = col
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	p.add_theme_stylebox_override("panel", sb)
+	var ic := IconArt.new(kind, col, c2)
+	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.add_child(ic)
+	return p
+
+
 func milestone_ok(i: int) -> bool:
 	if i == 3:
 		return best_combo >= 10
@@ -3288,8 +3450,8 @@ func refresh_skins() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		var rc := Color(0.9, 0.75, 0.2) if int(sk["cost"]) >= 600 or int(sk.get("dia", 0)) > 0 else (Color(0.3, 0.85, 1.0) if int(sk["cost"]) > 0 else Color(0.6, 0.65, 0.75))
-		row.add_child(badge(sk["ring"], String(sk["n"]).left(2).to_upper()))
-		badge(rc, "OK" if unlocked.has(i) else "LK").custom_minimum_size = Vector2(40, 40)
+		row.add_child(badge_icon(sk["body"], "skin", sk["belly"]))
+		badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0)
 		var nl := Label.new()
 		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
 		nl.add_theme_font_size_override("font_size", 17)
@@ -6587,7 +6749,7 @@ func refresh_profile() -> void:
 	r0.add_theme_constant_override("separation", 14)
 	prof_box.add_child(r0)
 	var sk: Dictionary = SKINS[view_skin()]
-	r0.add_child(badge(sk["ring"], String(sk["n"]).left(2).to_upper()))
+	r0.add_child(badge_icon(sk["body"], "skin", sk["belly"]))
 	var ncol := VBoxContainer.new()
 	ncol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r0.add_child(ncol)
@@ -6704,9 +6866,9 @@ func refresh_profile() -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	prof_box.add_child(grid)
-	var ach := [["1W", wins_total > 0], ["10R", runs_total >= 10], ["1KC", total_dist >= 1000.0], ["T10", pass_tier() >= 10], ["7D", streak >= 7], ["HYP", likes >= 25]]
+	var ach := [["trophy", wins_total > 0], ["medal", runs_total >= 10], ["coins", total_dist >= 1000.0], ["crown", pass_tier() >= 10], ["flame", streak >= 7], ["estar", likes >= 25]]
 	for a in ach:
-		var bd := badge(Color(0.9, 0.75, 0.2) if bool(a[1]) else Color(0.35, 0.35, 0.45), str(a[0]))
+		var bd := badge_icon(Color(0.9, 0.75, 0.2) if bool(a[1]) else Color(0.35, 0.35, 0.45), str(a[0]), Color(1, 1, 1), 64.0)
 		bd.custom_minimum_size = Vector2(64, 64)
 		grid.add_child(bd)
 	var note := Label.new()
@@ -6781,12 +6943,19 @@ func build_emote_wheel(layer: Node) -> void:
 		b.offset_top = sin(ang) * rad - 52
 		b.offset_bottom = sin(ang) * rad + 52
 		emote_wheel.add_child(b)
+		var gi := IconArt.new(EMOTE_ICON[i], EMOTE_COL[i], Color(1, 1, 1))
+		gi.anchor_left = 0.15
+		gi.anchor_right = 0.85
+		gi.anchor_top = 0.08
+		gi.anchor_bottom = 0.62
+		gi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(gi)
 		var gl := Label.new()
-		gl.text = EMOTE_GLY[i] + "\n" + String(EMOTES[i][0]).left(6)
+		gl.text = String(EMOTES[i][0]).left(8)
 		gl.add_theme_font_size_override("font_size", 18)
 		gl.add_theme_color_override("font_color", EMOTE_COL[i])
 		gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		gl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		gl.set_anchors_preset(Control.PRESET_FULL_RECT)
 		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(gl)
