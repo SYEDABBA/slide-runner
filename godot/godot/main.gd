@@ -317,6 +317,8 @@ var spin_msg := ""
 var royale_vouchers := 0
 var royale_msg := ""
 var royale_lbl: Label
+var spin_wheel: Control
+var royale_wheel: Control
 var royaling := false
 var lobby_aura: CPUParticles3D
 var holo: MeshInstance3D
@@ -324,6 +326,10 @@ var lobby_beams: Array = []
 var lobby_fall: Array = []
 const SQUAD_POS := [Vector3(-2.5, 0.0, -1.6), Vector3(2.5, 0.0, -1.6)]
 const SPIN_R := [["50 coins", 0], ["100 coins", 1], ["200 coins", 2], ["5 diamonds", 3], ["40 pass XP", 4], ["1 streak shield", 5]]
+const SPIN_ICONS := ["coins", "coins", "coins", "diamond", "xpstar", "shield"]
+const SPIN_COLS := [Color(1.0, 0.8, 0.2), Color(1.0, 0.8, 0.2), Color(1.0, 0.8, 0.2), Color(0.4, 0.8, 1.0), Color(0.6, 0.9, 0.4), Color(0.5, 0.7, 1.0)]
+const ROYALE_ICONS := ["diamond", "diamond", "coins", "coins", "xpstar", "shield", "voucher", "skin"]
+const ROYALE_COLS := [Color(0.4, 0.8, 1.0), Color(0.4, 0.8, 1.0), Color(1.0, 0.8, 0.2), Color(1.0, 0.8, 0.2), Color(0.6, 0.9, 0.4), Color(0.5, 0.7, 1.0), Color(1.0, 0.5, 0.8), Color(0.9, 0.6, 0.3)]
 const ROYALE_R := [["30 diamonds", 0], ["80 diamonds", 1], ["150 coins", 2], ["400 coins", 3], ["80 pass XP", 4], ["1 streak shield", 5], ["1 voucher", 6], ["a locked skin", 7]]
 var dia := 0
 var pass_xp := 0
@@ -2158,6 +2164,9 @@ func refresh_spin() -> void:
 	sep.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
 	sep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	spin_box.add_child(sep)
+	var rw := make_wheel(ROYALE_ICONS, ROYALE_COLS)
+	royale_wheel = rw.get_child(0)
+	spin_box.add_child(rw)
 	royale_lbl = Label.new()
 	royale_lbl.text = royale_msg if royale_msg != "" else "Royale pool: diamonds, coins, pass XP, streak shields, vouchers, locked skins."
 	royale_lbl.add_theme_font_size_override("font_size", 34)
@@ -2189,6 +2198,9 @@ func refresh_spin() -> void:
 	t1.text = "FREE DAILY SPIN"
 	t1.add_theme_font_size_override("font_size", 34)
 	spin_box.add_child(t1)
+	var dw := make_wheel(SPIN_ICONS, SPIN_COLS)
+	spin_wheel = dw.get_child(0)
+	spin_box.add_child(dw)
 	spin_lbl = Label.new()
 	spin_lbl.text = spin_msg if spin_msg != "" else "Spin once a day for a free reward."
 	spin_lbl.add_theme_font_size_override("font_size", 40)
@@ -2228,10 +2240,14 @@ func do_spin() -> void:
 	spinning = true
 	var pick := rng.randi_range(0, SPIN_R.size() - 1)
 	play_sfx("whoosh")
+	if is_instance_valid(spin_lbl):
+		spin_lbl.text = "Spinning..."
+	if is_instance_valid(spin_wheel):
+		spin_wheel.rotation = 0.0
+		var tws := create_tween()
+		tws.tween_property(spin_wheel, "rotation", TAU * 4.0 - (float(pick) + 0.5) * TAU / SPIN_R.size(), 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await tws.finished
 	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void:
-		if is_instance_valid(spin_lbl):
-			spin_lbl.text = str(SPIN_R[int(v) % SPIN_R.size()][0]), 0.0, 24.0, 1.3)
 	tw.tween_callback(func() -> void:
 		spinning = false
 		var kind: int = int(SPIN_R[pick][1])
@@ -2267,10 +2283,14 @@ func do_royale(use_dia: bool) -> void:
 	royaling = true
 	var pick := rng.randi_range(0, ROYALE_R.size() - 1)
 	play_sfx("whoosh")
+	if is_instance_valid(royale_lbl):
+		royale_lbl.text = "Spinning..."
+	if is_instance_valid(royale_wheel):
+		royale_wheel.rotation = 0.0
+		var twr := create_tween()
+		twr.tween_property(royale_wheel, "rotation", TAU * 4.0 - (float(pick) + 0.5) * TAU / ROYALE_R.size(), 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await twr.finished
 	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void:
-		if is_instance_valid(royale_lbl):
-			royale_lbl.text = str(ROYALE_R[int(v) % ROYALE_R.size()][0]), 0.0, 24.0, 1.3)
 	tw.tween_callback(func() -> void:
 		royaling = false
 		var kind: int = int(ROYALE_R[pick][1])
@@ -2608,6 +2628,20 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 		tl.add_theme_color_override("font_color", Color(1, 1, 1) if reached else Color(0.55, 0.6, 0.7))
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(tl)
+		var ik := "coins"
+		var icol := Color(1.0, 0.85, 0.3)
+		if int(r["dia"]) > 0:
+			ik = "diamond"
+			icol = Color(0.4, 0.8, 1.0)
+		elif int(r["skin"]) >= 0:
+			ik = "skin"
+			icol = Color(0.9, 0.6, 0.3)
+		elif int(r["entry"]) >= 0:
+			ik = "portal"
+			icol = Color(0.8, 0.5, 1.0)
+		var icn := IconArt.new(ik, icol, Color(1, 1, 1))
+		icn.custom_minimum_size = Vector2(44, 44)
+		vb.add_child(icn)
 		var rl := Label.new()
 		rl.text = str(r["label"])
 		rl.add_theme_font_size_override("font_size", 16)
@@ -2745,6 +2779,9 @@ func refresh_store() -> void:
 		var fp := [[80, "Mini"], [300, "Super"], [980, "Royal"]]
 		for i in range(fp.size()):
 			var lbl := "%s pack: %d + %d BONUS diamonds (sandbox)" % [fp[i][1], int(fp[i][0]), int(fp[i][0])]
+			var hr2 := HBoxContainer.new()
+			hr2.add_theme_constant_override("separation", 8)
+			hr2.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 44.0 + i * 12.0))
 			var b2 := store_btn(lbl, func() -> void:
 				if not first_topup.has(i):
 					first_topup.append(i)
@@ -2756,14 +2793,22 @@ func refresh_store() -> void:
 			if first_topup.has(i):
 				b2.text = lbl + "  -  CLAIMED"
 				b2.disabled = true
-			store_box.add_child(b2)
+			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hr2.add_child(b2)
+			store_box.add_child(hr2)
 	elif store_tab == 1:
 		var t1 := Label.new()
 		t1.text = "DIAMOND PACKS (sandbox test packs, no real money)"
 		t1.add_theme_font_size_override("font_size", 22)
 		store_box.add_child(t1)
 		for pk in PACKS:
-			store_box.add_child(store_btn("%s: %d diamonds" % [pk[1], pk[0]], buy_pack.bind(int(pk[0]))))
+			var hr3 := HBoxContainer.new()
+			hr3.add_theme_constant_override("separation", 8)
+			hr3.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 52.0))
+			var pb2 := store_btn("%s: %d diamonds" % [pk[1], pk[0]], buy_pack.bind(int(pk[0])))
+			pb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hr3.add_child(pb2)
+			store_box.add_child(hr3)
 	elif store_tab == 2:
 		var t2 := Label.new()
 		t2.text = "WEEKLY PASS (sandbox)"
@@ -3369,6 +3414,8 @@ class IconArt:
 			"flame":
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.8), c + Vector2(r * 0.35, -r * 0.2), c + Vector2(r * 0.28, r * 0.3), c + Vector2(0, r * 0.7), c + Vector2(-r * 0.28, r * 0.3), c + Vector2(-r * 0.35, -r * 0.2)]), col)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.2), c + Vector2(r * 0.16, r * 0.2), c + Vector2(0, r * 0.45), c + Vector2(-r * 0.16, r * 0.2)]), col2)
+			"ptr":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(r * 0.5, -r * 0.5), c + Vector2(0, r * 0.6)]), col)
 			"check":
 				draw_line(c + Vector2(-r * 0.5, r * 0.05), c + Vector2(-r * 0.1, r * 0.45), col, r * 0.16)
 				draw_line(c + Vector2(-r * 0.1, r * 0.45), c + Vector2(r * 0.55, -r * 0.45), col, r * 0.16)
@@ -3397,6 +3444,75 @@ class IconArt:
 		draw_colored_polygon(pts, cc)
 	func _chev(c: Vector2, r: float, cc: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.4), c + Vector2(0, -r * 0.4), c + Vector2(r, r * 0.4), c + Vector2(r, r * 0.9), c + Vector2(0, r * 0.1), c + Vector2(-r, r * 0.9)]), cc)
+
+
+class IconWheel:
+	extends Control
+	var items: Array = []
+	var cols: Array = []
+	func _init(it: Array = [], cl: Array = []) -> void:
+		items = it
+		cols = cl
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _ready() -> void:
+		var n := items.size()
+		for i in range(n):
+			var ic := IconArt.new(items[i], Color(1, 1, 1), Color(1, 1, 1))
+			ic.custom_minimum_size = Vector2(40, 40)
+			var am := (i + 0.5) * TAU / n - PI / 2.0
+			ic.anchor_left = 0.5
+			ic.anchor_right = 0.5
+			ic.anchor_top = 0.5
+			ic.anchor_bottom = 0.5
+			var rr := 130.0 * 0.62
+			ic.offset_left = cos(am) * rr - 20
+			ic.offset_right = cos(am) * rr + 20
+			ic.offset_top = sin(am) * rr - 20
+			ic.offset_bottom = sin(am) * rr + 20
+			add_child(ic)
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5
+		var n := items.size()
+		if n == 0:
+			return
+		for i in range(n):
+			var a0 := i * TAU / n - PI / 2.0
+			var pts := PackedVector2Array([c])
+			for k in range(9):
+				var a := a0 + TAU / n * k / 8.0
+				pts.append(c + Vector2(cos(a), sin(a)) * r)
+			var cc: Color = cols[i % cols.size()] if cols.size() > 0 else Color(0.3, 0.3, 0.4)
+			cc.a = 0.35
+			draw_colored_polygon(pts, cc)
+		draw_arc(c, r - 2, 0.0, TAU, 40, Color(1, 1, 1, 0.6), 3.0)
+		draw_circle(c, r * 0.12, Color(1.0, 0.9, 0.3))
+
+
+func make_wheel(items: Array, cols: Array) -> Control:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(0, 280)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var w := IconWheel.new(items, cols)
+	w.anchor_left = 0.5
+	w.anchor_right = 0.5
+	w.anchor_top = 0.5
+	w.anchor_bottom = 0.5
+	w.offset_left = -130
+	w.offset_right = 130
+	w.offset_top = -130
+	w.offset_bottom = 130
+	wrap.add_child(w)
+	var ptr := IconArt.new("ptr", Color(1.0, 0.9, 0.3), Color(1, 1, 1))
+	ptr.custom_minimum_size = Vector2(40, 40)
+	ptr.anchor_left = 0.5
+	ptr.anchor_right = 0.5
+	ptr.offset_left = -20
+	ptr.offset_right = 20
+	ptr.offset_top = 0
+	ptr.offset_bottom = 40
+	wrap.add_child(ptr)
+	return wrap
 
 
 func badge_icon(col: Color, kind: String, c2: Color = Color(1, 1, 1), sz: float = 56.0) -> Panel:
