@@ -188,10 +188,12 @@ const TIPS := ["Grab glowing orbs for power-ups. Equip a starter in LOADOUT.", "
 var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0, "mega": 0.0}
 const PU_KEYS := ["turbo", "magnet", "djump", "fly", "shield", "mega"]
 const PU_NAMES := ["TURBO SURGE", "COIN MAGNET", "DOUBLE JUMP", "SKY GLIDE", "AEGIS SHIELD", "MEGA SMASH"]
+const PU_GLY := ["TU", "MG", "2X", "GL", "SH", "MS"]
 const PU_DUR := [6.0, 10.0, 12.0, 5.0, 20.0, 0.8]
 const PU_COL := [Color(1.0, 0.55, 0.1), Color(1.0, 0.85, 0.1), Color(0.5, 1.0, 0.5), Color(0.5, 0.8, 1.0), Color(0.3, 0.9, 1.0), Color(1.0, 0.3, 0.4)]
 const PU_DESC := ["Speed burst, wider view, smash through crates and fences.", "Pulls nearby coins to you.", "Jump again in mid-air.", "Glide above ground hazards for a few seconds.", "Blocks one crash or meteor hit.", "Shockwave that shatters nearby obstacles for bonus coins."]
 var starter_pu := -1
+var pu_lvl: Array = [0, 0, 0, 0, 0, 0]
 var djump_ready := true
 var flip_t := 0.0
 var view_pre := -1
@@ -248,6 +250,7 @@ const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE
 const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
 const EMOTE_COL := [Color(1.0, 0.85, 0.2), Color(1.0, 0.4, 0.9), Color(0.4, 0.9, 1.0), Color(0.5, 1.0, 0.5), Color(1.0, 0.6, 0.1), Color(0.7, 0.5, 1.0)]
 const EMOTE_SFX := ["coin", "play", "ui", "whoosh", "boost", "land"]
+const EMOTE_GLY := ["VP", "VD", "HI", "BF", "CE", "LF"]
 const ENTRY_A := [["SKY-DROP IMPACT", "Fall from the sky and slam the pedestal."], ["NEON RING BURST", "Pop in with an exploding neon ring."], ["DRIFT-IN", "Slide in sideways like a drift star."], ["GOLDEN FLASH", "Arrive in a flash of gold."]]
 const ENTRY_DUR := 1.3
 var cam_off := 0.0
@@ -507,6 +510,7 @@ func load_settings() -> void:
 		runs_total = int(cf.get_value("e", "runs_total", 0))
 		spin_day = int(cf.get_value("e", "spin_day", 0))
 		starter_pu = int(cf.get_value("e", "starter_pu", -1))
+		pu_lvl = cf.get_value("e", "pu_lvl", [0, 0, 0, 0, 0, 0])
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 		entries_unl = cf.get_value("e", "entries_unl", [0])
 		entry_eq = clampi(int(cf.get_value("e", "entry_eq", 0)), 0, 3)
@@ -521,6 +525,8 @@ func load_settings() -> void:
 		best_map.append(0)
 	while best_mode.size() < 6:
 		best_mode.append(0)
+	while pu_lvl.size() < 6:
+		pu_lvl.append(0)
 	for b in best_map:
 		best = maxi(best, int(b))
 
@@ -560,6 +566,7 @@ func save_settings() -> void:
 	cf.set_value("e", "runs_total", runs_total)
 	cf.set_value("e", "spin_day", spin_day)
 	cf.set_value("e", "starter_pu", starter_pu)
+	cf.set_value("e", "pu_lvl", pu_lvl)
 	cf.set_value("e", "wins_total", wins_total)
 	cf.set_value("e", "entries_unl", entries_unl)
 	cf.set_value("e", "entry_eq", entry_eq)
@@ -981,7 +988,7 @@ func refresh_emotes() -> void:
 	emote_box.add_child(h)
 	for i in range(EMOTES.size()):
 		var row := HBoxContainer.new()
-		row.add_child(swatch(EMOTE_COL[i]))
+		row.add_child(badge(EMOTE_COL[i], EMOTE_GLY[i]))
 		var l := Label.new()
 		l.text = "%s\n%s" % [EMOTES[i][0], EMOTES[i][1]]
 		l.add_theme_font_size_override("font_size", 20)
@@ -1267,38 +1274,49 @@ func open_loadout() -> void:
 func refresh_loadout() -> void:
 	clear_box(load_box)
 	var h := Label.new()
-	h.text = "Pick one starter power-up (costs 25 coins per run, mock economy). Tap again to unequip."
+	h.text = "Grab glowing orbs on the track to trigger power-ups. Upgrades here are permanent, and your equipped starter is FREE."
 	h.add_theme_font_size_override("font_size", 20)
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	load_box.add_child(h)
 	for i in range(6):
 		var row := HBoxContainer.new()
-		var sw := swatch(PU_COL[i])
-		row.add_child(sw)
+		row.add_child(badge(PU_COL[i], PU_GLY[i]))
 		var l := Label.new()
-		l.text = "%s\n%s" % [PU_NAMES[i], PU_DESC[i]]
+		l.text = "%s  Lv %d/5\n%s" % [PU_NAMES[i], int(pu_lvl[i]), PU_DESC[i]]
 		l.add_theme_font_size_override("font_size", 20)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 22)
-		b.custom_minimum_size = Vector2(160, 60)
+		b.custom_minimum_size = Vector2(150, 60)
 		b.text = "STARTER" if starter_pu == i else "Equip"
 		b.pressed.connect(func() -> void:
 			starter_pu = -1 if starter_pu == i else i
 			save_settings()
-			play_sfx("ui")
 			refresh_loadout())
 		row.add_child(b)
+		var up := Button.new()
+		up.add_theme_font_size_override("font_size", 22)
+		up.custom_minimum_size = Vector2(170, 60)
+		var lv: int = int(pu_lvl[i])
+		if lv >= 5:
+			up.text = "MAX"
+			up.disabled = true
+		else:
+			up.text = "UP %dc" % (150 * (lv + 1))
+			up.disabled = wallet < 150 * (lv + 1)
+			up.pressed.connect(func() -> void:
+				var lv2: int = int(pu_lvl[i])
+				var cost := 150 * (lv2 + 1)
+				if wallet >= cost and lv2 < 5:
+					wallet -= cost
+					pu_lvl[i] = lv2 + 1
+					save_settings()
+					play_sfx("coin")
+					refresh_loadout())
+		row.add_child(up)
 		load_box.add_child(row)
-	var n := Label.new()
-	n.text = "Power-ups also appear as glowing orbs on the track. Timers show on the left during a run."
-	n.add_theme_font_size_override("font_size", 18)
-	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	load_box.add_child(n)
-
-
 func call_out(text: String, c: int, xp: int) -> void:
 	coins += c
 	add_pass_xp(xp)
@@ -1375,13 +1393,13 @@ func build_pu_hud(layer: Node) -> void:
 
 func activate_pu(i: int) -> void:
 	var key: String = PU_KEYS[i]
-	pu[key] = PU_DUR[i]
+	pu[key] = PU_DUR[i] * (1.0 + 0.1 * float(pu_lvl[i]))
 	hud_banner.text = PU_NAMES[i] + "!"
 	banner_t = 1.6
 	play_sfx("boost" if i == 0 else "coin", -3.0)
 	burst(PU_COL[i])
 	if i == 0:
-		boost_t = maxf(boost_t, PU_DUR[i])
+		boost_t = maxf(boost_t, float(pu[key]))
 	elif i == 2:
 		djump_ready = true
 	elif i == 3:
@@ -2499,7 +2517,12 @@ func pass_claim_btn(i: int, prem: bool) -> Button:
 		b.text = "Premium"
 		b.disabled = true
 	else:
-		b.text = "CLAIM"
+		b.text = "CLAIM!"
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.85, 0.65, 0.1)
+		sb.set_corner_radius_all(10)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
 		b.pressed.connect(claim_pass.bind(i, prem))
 	return b
 
@@ -2958,6 +2981,25 @@ func swatch(c: Color) -> ColorRect:
 	cr.color = c
 	cr.custom_minimum_size = Vector2(36, 36)
 	return cr
+
+func badge(col: Color, glyph: String) -> Panel:
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(56, 56)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.08, 0.15, 0.95)
+	sb.border_color = col
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := Label.new()
+	l.text = glyph
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.add_child(l)
+	return p
 
 
 func milestone_ok(i: int) -> bool:
@@ -3851,8 +3893,7 @@ func start_game() -> void:
 		setup_ow()
 	hud_msg.text = ""
 	run_time = 0.0
-	if starter_pu >= 0 and wallet >= 25 and mode_run != 2 and mode_run != 5:
-		wallet -= 25
+	if starter_pu >= 0 and mode_run != 2 and mode_run != 5:
 		activate_pu(starter_pu)
 	play_sfx("boost", -6.0)
 	refresh_hud()
@@ -4465,6 +4506,9 @@ func spawn_chunk(idx: int) -> void:
 		if idx > 1 and rng.randf() < 0.1 and mode_run != 4 and r == 1:
 			add_obstacle(ch, 6, rng.randf_range(-4.0, 4.0), z)
 			continue
+		if idx > 1 and rng.randf() < 0.08 and mode_run != 4 and r == 2:
+			add_obstacle(ch, 7, rng.randf_range(-4.0, 4.0), z)
+			continue
 		var roll := rng.randf()
 		var uu := rng.randf_range(-5.0, 5.0)
 		if cur_map == 7:
@@ -4951,6 +4995,13 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 		spinners.append({"n": ringp, "axis": Vector3(1, 0, 0), "w": 3.0})
 		o["w"] = 1.1
 		o["d"] = 1.0
+	elif kind == 7:
+		add_box(n, Vector3(1.3, 1.3, 1.3), Vector3(0, 1.1, 0), Color(0.85, 0.6, 0.15)).material_override = mat(Color(0.85, 0.6, 0.15), 0.9)
+		glow_box(n, Vector3(1.7, 0.14, 1.7), Vector3(0, 0.2, 0), Color(1.0, 0.8, 0.2))
+		add_box(n, Vector3(0.5, 0.14, 0.14), Vector3(0, 1.1, 0.66), Color(1, 1, 1)).material_override = mat(Color(1, 1, 1), 2.0)
+		add_box(n, Vector3(0.14, 0.5, 0.14), Vector3(0, 1.1, 0.66), Color(1, 1, 1)).material_override = mat(Color(1, 1, 1), 2.0)
+		o["w"] = 1.0
+		o["d"] = 1.0
 	else:
 		var coin := add_cyl(n, 0.45, 0.45, 0.1, Vector3(0, 1.2 + py * 0.0, 0), Color(1.0, 0.85, 0.1))
 		coin.material_override = mat(Color(1.0, 0.85, 0.1), 0.8)
@@ -5032,6 +5083,21 @@ func check_hits() -> void:
 			o["used"] = true
 			o["n"].visible = false
 			activate_pu(int(o["pu"]))
+		elif k == 7:
+			o["used"] = true
+			smash(o)
+			var roll2 := rng.randf()
+			if roll2 < 0.45:
+				activate_pu(rng.randi_range(0, 5))
+				call_out("MYSTERY CRATE!", 2, 5)
+			elif roll2 < 0.8:
+				coins += 50
+				call_out("CRATE: +50 COINS!", 2, 5)
+				play_sfx("coin")
+			else:
+				add_pass_xp(40)
+				call_out("CRATE: +40 PASS XP!", 2, 5)
+				play_sfx("coin")
 		elif k == 4:
 			if py > 0.45 or god or pu["fly"] > 0.0:
 				continue
