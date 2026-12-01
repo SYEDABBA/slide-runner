@@ -200,6 +200,7 @@ var title_eq := 0
 var prof_panel: Panel = null
 var prof_box: VBoxContainer = null
 var prof_name_in: LineEdit = null
+var emote_wheel: Control = null
 const TITLES := [["ROOKIE", 0], ["SLIDER", 500], ["SKY RIDER", 2000], ["LEGEND", 6000]]
 var djump_ready := true
 var flip_t := 0.0
@@ -1249,6 +1250,7 @@ func build_ui() -> void:
 	build_room(layer)
 	build_ow_ui(layer)
 	build_profile(layer)
+	build_emote_wheel(layer)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -1732,6 +1734,7 @@ func build_lobby_ui(root: Control) -> void:
 	# right nav
 	nav_card(root, 1, 0, 0.0, 138.0, 190.0, 100.0, orange, "STORE", "Gems & coins", open_store)
 	nav_card(root, 1, 0, 0.0, 250.0, 190.0, 100.0, purple, "VAULT", "Skins & bundles", open_skins)
+	nav_card(root, 1, 0, 0.0, 362.0, 190.0, 100.0, Color(1.0, 0.4, 0.9), "EMOTES", "Radial wheel", open_emote_wheel)
 	# left nav: slide pass card
 	var pc := glass_box(root, 0, 0, 0, 114, 310, 150, gold)
 	ulabel(pc, "SLIDE PASS", 28, Vector2(14, 6), gold)
@@ -3052,8 +3055,9 @@ func refresh_skins() -> void:
 		var sk: Dictionary = SKINS[i]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		row.add_child(swatch(sk["body"]))
-		row.add_child(swatch(sk["ring"]))
+		var rc := Color(0.9, 0.75, 0.2) if int(sk["cost"]) >= 600 or int(sk.get("dia", 0)) > 0 else (Color(0.3, 0.85, 1.0) if int(sk["cost"]) > 0 else Color(0.6, 0.65, 0.75))
+		row.add_child(badge(sk["ring"], String(sk["n"]).left(2).to_upper()))
+		badge(rc, "OK" if unlocked.has(i) else "LK").custom_minimum_size = Vector2(40, 40)
 		var nl := Label.new()
 		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
 		nl.add_theme_font_size_override("font_size", 17)
@@ -4149,6 +4153,8 @@ func _process(delta: float) -> void:
 			open_loadout()
 		elif which == "profile":
 			open_profile()
+		elif which == "wheel":
+			open_emote_wheel()
 		elif which == "spin":
 			open_spin()
 		elif which == "pass":
@@ -6258,6 +6264,12 @@ func build_ow_ui(layer: Node) -> void:
 	place(ex, 1, 1, 220, 90, 190, 64)
 	ex.pressed.connect(ow_exit)
 	ow_ui.add_child(ex)
+	var emb := Button.new()
+	emb.text = "EMOTE"
+	emb.add_theme_font_size_override("font_size", 26)
+	place(emb, 0, 1, 30, 170, 190, 64)
+	emb.pressed.connect(open_emote_wheel)
+	ow_ui.add_child(emb)
 	var rk := Button.new()
 	rk.text = "RANKS"
 	rk.add_theme_font_size_override("font_size", 26)
@@ -6457,3 +6469,85 @@ func refresh_profile() -> void:
 	cb2.custom_minimum_size = Vector2(0, 56)
 	cb2.pressed.connect(close_modal)
 	prof_box.add_child(cb2)
+
+
+# ---------------------------------------------------------------- radial emote wheel (9b)
+func build_emote_wheel(layer: Node) -> void:
+	emote_wheel = Control.new()
+	emote_wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	emote_wheel.visible = false
+	layer.add_child(emote_wheel)
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.06, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	emote_wheel.add_child(dim)
+	var tap := Button.new()
+	tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tap.flat = true
+	tap.pressed.connect(close_modal)
+	emote_wheel.add_child(tap)
+	var hub := Panel.new()
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = Color(0.08, 0.1, 0.18, 0.95)
+	hsb.border_color = Color(1.0, 0.8, 0.2)
+	hsb.set_border_width_all(4)
+	hsb.set_corner_radius_all(60)
+	hub.add_theme_stylebox_override("panel", hsb)
+	hub.anchor_left = 0.5
+	hub.anchor_right = 0.5
+	hub.anchor_top = 0.5
+	hub.anchor_bottom = 0.5
+	hub.offset_left = -70
+	hub.offset_right = 70
+	hub.offset_top = -70
+	hub.offset_bottom = 70
+	emote_wheel.add_child(hub)
+	var hl := Label.new()
+	hl.text = "EMOTE"
+	hl.add_theme_font_size_override("font_size", 24)
+	hl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2))
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hub.add_child(hl)
+	for i in range(EMOTES.size()):
+		var ang := TAU * float(i) / float(EMOTES.size()) - PI / 2.0
+		var b := Panel.new()
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color(0.08, 0.1, 0.18, 0.96)
+		bsb.border_color = EMOTE_COL[i]
+		bsb.set_border_width_all(4)
+		bsb.set_corner_radius_all(20)
+		b.add_theme_stylebox_override("panel", bsb)
+		b.anchor_left = 0.5
+		b.anchor_right = 0.5
+		b.anchor_top = 0.5
+		b.anchor_bottom = 0.5
+		var rad := 190.0
+		b.offset_left = cos(ang) * rad - 52
+		b.offset_right = cos(ang) * rad + 52
+		b.offset_top = sin(ang) * rad - 52
+		b.offset_bottom = sin(ang) * rad + 52
+		emote_wheel.add_child(b)
+		var gl := Label.new()
+		gl.text = EMOTE_GLY[i] + "\n" + String(EMOTES[i][0]).left(6)
+		gl.add_theme_font_size_override("font_size", 18)
+		gl.add_theme_color_override("font_color", EMOTE_COL[i])
+		gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		gl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		gl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(gl)
+		var tb := Button.new()
+		tb.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tb.flat = true
+		tb.pressed.connect(func() -> void:
+			play_emote(i)
+			close_modal())
+		b.add_child(tb)
+	modals.append(emote_wheel)
+
+
+func open_emote_wheel() -> void:
+	play_sfx("whoosh", -5.0)
+	open_modal(emote_wheel)
