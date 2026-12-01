@@ -197,6 +197,17 @@ const PU_DESC := ["Speed burst, wider view, smash through crates and fences.", "
 var starter_pu := -1
 var pu_lvl: Array = [0, 0, 0, 0, 0, 0]
 var pname := "You"
+var signed_in := false
+var login_provider := ""
+var steer_sens := 1.0
+var haptics_on := true
+var login_panel: Panel = null
+var login_name_in: LineEdit = null
+var cine_t := 0.0
+var cine_dur := 6.0
+var cine_prev: Control = null
+var cine_bars: Array = []
+var cine_label: Label = null
 var likes := 0
 var title_eq := 0
 var prof_panel: Panel = null
@@ -265,7 +276,7 @@ const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
 const EMOTE_COL := [Color(1.0, 0.85, 0.2), Color(1.0, 0.4, 0.9), Color(0.4, 0.9, 1.0), Color(0.5, 1.0, 0.5), Color(1.0, 0.6, 0.1), Color(0.7, 0.5, 1.0)]
 const EMOTE_SFX := ["coin", "play", "ui", "whoosh", "boost", "land"]
 const EMOTE_GLY := ["VP", "VD", "HI", "BF", "CE", "LF"]
-const EMOTE_ICON := ["estar", "note", "wave", "flip", "confetti", "flex"]
+const EMOTE_ICON := ["pvictory", "pdance", "pwave", "pflip", "pcele", "pflex"]
 const ENTRY_A := [["SKY-DROP IMPACT", "Fall from the sky and slam the pedestal."], ["NEON RING BURST", "Pop in with an exploding neon ring."], ["DRIFT-IN", "Slide in sideways like a drift star."], ["GOLDEN FLASH", "Arrive in a flash of gold."]]
 const ENTRY_DUR := 1.3
 var cam_off := 0.0
@@ -477,6 +488,8 @@ func _ready() -> void:
 	build_ui()
 	build_audio()
 	apply_settings()
+	if not signed_in and ui_open == "" and not autotest:
+		open_login()
 	get_viewport().size_changed.connect(on_resize)
 	on_resize()
 	build_lobby()
@@ -511,6 +524,8 @@ func load_settings() -> void:
 		gfx = clampi(int(cf.get_value("g", "gfx", 0)), 0, 2)
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
+		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
+		haptics_on = bool(cf.get_value("g", "haptics", true))
 		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
 		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 8)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
@@ -539,6 +554,8 @@ func load_settings() -> void:
 		starter_pu = int(cf.get_value("e", "starter_pu", -1))
 		pu_lvl = cf.get_value("e", "pu_lvl", [0, 0, 0, 0, 0, 0])
 		pname = str(cf.get_value("e", "pname", "You"))
+		signed_in = bool(cf.get_value("e", "signed_in", false))
+		login_provider = str(cf.get_value("e", "login_provider", ""))
 		likes = int(cf.get_value("e", "likes", 0))
 		title_eq = int(cf.get_value("e", "title_eq", 0))
 		first_topup = cf.get_value("e", "first_topup", [])
@@ -574,6 +591,8 @@ func save_settings() -> void:
 	cf.set_value("g", "gfx", gfx)
 	cf.set_value("g", "tilt", tilt_on)
 	cf.set_value("g", "pads", pads_on)
+	cf.set_value("g", "steer_sens", steer_sens)
+	cf.set_value("g", "haptics", haptics_on)
 	cf.set_value("p", "map", cur_map)
 	cf.set_value("p", "mode", cur_mode)
 	cf.set_value("p", "best_mode", best_mode)
@@ -602,6 +621,8 @@ func save_settings() -> void:
 	cf.set_value("e", "starter_pu", starter_pu)
 	cf.set_value("e", "pu_lvl", pu_lvl)
 	cf.set_value("e", "pname", pname)
+	cf.set_value("e", "signed_in", signed_in)
+	cf.set_value("e", "login_provider", login_provider)
 	cf.set_value("e", "likes", likes)
 	cf.set_value("e", "title_eq", title_eq)
 	cf.set_value("e", "first_topup", first_topup)
@@ -623,6 +644,7 @@ func apply_settings() -> void:
 	if sun:
 		sun.shadow_enabled = (gfx == 2)
 		sun.directional_shadow_max_distance = 70.0
+	get_viewport().msaa_3d = Viewport.MSAA_2X if gfx == 2 else Viewport.MSAA_DISABLED
 	if petals:
 		petals.amount = PETAL_N[gfx]
 	if gfx_btn:
@@ -1018,6 +1040,11 @@ func build_emotes(layer: Node) -> void:
 	var r := make_modal(layer, "EMOTES & ENTRY", 860, 660)
 	emote_panel = r[0]
 	emote_box = r[1]
+	emote_panel.anchor_left = 1.0
+	emote_panel.anchor_right = 1.0
+	emote_panel.offset_right = -ins_r
+	emote_panel.offset_left = -ins_r - 640.0
+	emote_panel.custom_minimum_size = Vector2(640, 640)
 
 
 func refresh_emotes() -> void:
@@ -1277,6 +1304,138 @@ func build_ui() -> void:
 	build_ow_ui(layer)
 	build_profile(layer)
 	build_emote_wheel(layer)
+	build_cine(layer)
+	build_login(layer)
+
+
+func buzz(ms: int) -> void:
+	if haptics_on:
+		Input.vibrate_handheld(ms)
+
+
+func build_cine(layer: Node) -> void:
+	for k in range(2):
+		var bar := ColorRect.new()
+		bar.color = Color(0, 0, 0, 0.92)
+		bar.anchor_left = 0.0
+		bar.anchor_right = 1.0
+		if k == 0:
+			bar.anchor_top = 0.0
+			bar.anchor_bottom = 0.0
+			bar.offset_top = 0.0
+			bar.offset_bottom = 64.0
+		else:
+			bar.anchor_top = 1.0
+			bar.anchor_bottom = 1.0
+			bar.offset_top = -64.0
+			bar.offset_bottom = 0.0
+		bar.offset_left = 0.0
+		bar.offset_right = 0.0
+		bar.visible = false
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(bar)
+		cine_bars.append(bar)
+	cine_label = Label.new()
+	cine_label.add_theme_font_size_override("font_size", 40)
+	cine_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	cine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cine_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cine_label.anchor_left = 0.0
+	cine_label.anchor_right = 1.0
+	cine_label.anchor_top = 1.0
+	cine_label.anchor_bottom = 1.0
+	cine_label.offset_left = 0.0
+	cine_label.offset_right = 0.0
+	cine_label.offset_top = -150.0
+	cine_label.offset_bottom = -80.0
+	cine_label.visible = false
+	cine_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(cine_label)
+
+
+func start_cine(label: String) -> void:
+	cine_prev = cur_modal
+	if cine_prev:
+		cine_prev.visible = false
+		cur_modal = null
+	cine_t = cine_dur
+	for b in cine_bars:
+		b.visible = true
+	if cine_label:
+		cine_label.text = label
+		cine_label.visible = true
+
+
+func cine_camera(delta: float) -> void:
+	var p := 1.0 - cine_t / cine_dur
+	var ang := -PI * 0.6 + p * PI * 1.2
+	var rad := 9.0 - p * 2.5
+	cam.position = LOBBY + Vector3(sin(ang) * rad, 2.6 + sin(p * PI) * 1.8, cos(ang) * rad)
+	cam.look_at(LOBBY + Vector3(0, 1.2, 0))
+
+
+func build_login(layer: Node) -> void:
+	var r := make_modal(layer, "SIGN IN", 620, 560)
+	login_panel = r[0]
+	var vb: VBoxContainer = r[1]
+	var h := Label.new()
+	h.text = "Sign in to keep your name, coins, skins and progress safe on this device."
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_theme_font_size_override("font_size", 22)
+	vb.add_child(h)
+	login_name_in = LineEdit.new()
+	login_name_in.placeholder_text = "Your player name"
+	login_name_in.text = pname
+	login_name_in.custom_minimum_size = Vector2(0, 56)
+	login_name_in.add_theme_font_size_override("font_size", 26)
+	vb.add_child(login_name_in)
+	var g := Button.new()
+	g.text = "G   Continue with Google"
+	g.add_theme_font_size_override("font_size", 28)
+	g.custom_minimum_size = Vector2(0, 64)
+	var gsb := StyleBoxFlat.new()
+	gsb.bg_color = Color(0.95, 0.96, 1.0)
+	gsb.set_corner_radius_all(14)
+	g.add_theme_stylebox_override("normal", gsb)
+	g.add_theme_color_override("font_color", Color(0.1, 0.12, 0.2))
+	g.add_theme_color_override("font_hover_color", Color(0.1, 0.12, 0.2))
+	g.add_theme_color_override("font_pressed_color", Color(0.1, 0.12, 0.2))
+	g.add_theme_color_override("font_focus_color", Color(0.3, 0.6, 1.0))
+	g.pressed.connect(func() -> void:
+		finish_login("google"))
+	vb.add_child(g)
+	var gst := Button.new()
+	gst.text = "Play as Guest"
+	gst.add_theme_font_size_override("font_size", 28)
+	gst.custom_minimum_size = Vector2(0, 64)
+	gst.pressed.connect(func() -> void:
+		finish_login("guest"))
+	vb.add_child(gst)
+	var info := Label.new()
+	info.text = "This build signs you in on this device. Full Google account sync turns on after the free Google Cloud setup (steps sent in chat)."
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 18)
+	info.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
+	vb.add_child(info)
+
+
+func finish_login(provider: String) -> void:
+	var np := login_name_in.text.strip_edges().left(14)
+	pname = np if np != "" else "You"
+	login_provider = provider
+	signed_in = true
+	save_settings()
+	play_sfx("coin", -6.0)
+	toast("Welcome, " + pname + "!")
+	close_modal()
+	refresh_hud()
+
+
+func open_login() -> void:
+	if login_panel == null:
+		return
+	login_name_in.text = pname
+	open_modal(login_panel)
 
 
 func menu_button(text: String, w: float, cb: Callable) -> Button:
@@ -2515,7 +2674,9 @@ func refresh_mode() -> void:
 		pv.text = "Preview"
 		pv.add_theme_font_size_override("font_size", 24)
 		pv.custom_minimum_size = Vector2(200, 54)
-		pv.pressed.connect(cine_tint_mode.bind(i))
+		pv.pressed.connect(func() -> void:
+			cine_tint_mode(i)
+			start_cine(str(MODES[i][0]) + "  -  CINEMATIC PREVIEW"))
 		hr.add_child(pv)
 		row.add_child(hr)
 		mode_box.add_child(row)
@@ -3138,6 +3299,12 @@ func build_settings(layer: Node) -> void:
 		pads_on = v
 		save_settings()
 		refresh_hud())
+	make_slider_row(vb, "Steer sensitivity", (steer_sens - 0.4) / 1.6, func(v: float) -> void:
+		steer_sens = 0.4 + v * 1.6
+		save_settings())
+	make_toggle_row(vb, "Vibration (haptics)", haptics_on, func(v: bool) -> void:
+		haptics_on = v
+		save_settings())
 
 
 func set_preset(i: int) -> void:
@@ -3235,7 +3402,9 @@ func refresh_maps() -> void:
 		pv2.text = "Preview"
 		pv2.add_theme_font_size_override("font_size", 24)
 		pv2.custom_minimum_size = Vector2(130, 56)
-		pv2.pressed.connect(cine_tint.bind(i))
+		pv2.pressed.connect(func() -> void:
+			cine_tint(i)
+			start_cine(MAP_SHORT[i] + "  -  CINEMATIC PREVIEW"))
 		hr2.add_child(pv2)
 		card.add_child(hr2)
 		grid.add_child(card)
@@ -3344,6 +3513,8 @@ class IconArt:
 					draw_line(c + d * r * 0.28, c + d * r * 0.62, col, r * 0.09)
 					var p := c + d * r * 0.8
 					draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.1, -r * 0.1), p + Vector2(r * 0.1, -r * 0.1), p + Vector2(r * 0.1, r * 0.1), p + Vector2(-r * 0.1, r * 0.1)]), col2)
+			"pvictory", "pdance", "pwave", "pflip", "pcele", "pflex":
+				_pose_icon(c, r, kind)
 			"flex":
 				draw_circle(c + Vector2(-r * 0.1, r * 0.05), r * 0.42, col)
 				draw_circle(c + Vector2(r * 0.34, -r * 0.34), r * 0.26, col)
@@ -3447,6 +3618,49 @@ class IconArt:
 		draw_colored_polygon(pts, cc)
 	func _chev(c: Vector2, r: float, cc: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.4), c + Vector2(0, -r * 0.4), c + Vector2(r, r * 0.4), c + Vector2(r, r * 0.9), c + Vector2(0, r * 0.1), c + Vector2(-r, r * 0.9)]), cc)
+
+
+	func _pose_icon(c: Vector2, r: float, k: String) -> void:
+		var head_c := c + Vector2(0, -r * 0.34)
+		var neck := c + Vector2(0, -r * 0.12)
+		var hip := c + Vector2(0, r * 0.42)
+		draw_circle(head_c, r * 0.22, col)
+		draw_line(neck, hip, col, r * 0.16)
+		match k:
+			"pvictory":
+				draw_line(neck, neck + Vector2(-r * 0.5, -r * 0.55), col2, r * 0.14)
+				draw_line(neck, neck + Vector2(r * 0.5, -r * 0.55), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(-r * 0.35, r * 0.45), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(r * 0.35, r * 0.45), col2, r * 0.14)
+			"pdance":
+				draw_line(neck, neck + Vector2(-r * 0.55, -r * 0.15), col2, r * 0.14)
+				draw_line(neck, neck + Vector2(r * 0.5, -r * 0.5), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(-r * 0.2, r * 0.5), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(r * 0.5, r * 0.3), col2, r * 0.14)
+			"pwave":
+				draw_line(neck, neck + Vector2(-r * 0.4, r * 0.2), col2, r * 0.14)
+				draw_line(neck, neck + Vector2(r * 0.45, -r * 0.5), col2, r * 0.14)
+				draw_arc(neck + Vector2(r * 0.62, -r * 0.62), r * 0.22, -1.2, 0.5, 8, col2, r * 0.08)
+				draw_line(hip, hip + Vector2(-r * 0.3, r * 0.5), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(r * 0.3, r * 0.5), col2, r * 0.14)
+			"pflip":
+				draw_arc(c, r * 0.6, -PI * 0.4, PI * 1.1, 24, col, r * 0.12)
+				draw_circle(c + Vector2(r * 0.15, -r * 0.1), r * 0.28, col2)
+			"pcele":
+				draw_line(neck, neck + Vector2(-r * 0.55, -r * 0.3), col2, r * 0.14)
+				draw_line(neck, neck + Vector2(r * 0.55, -r * 0.3), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(-r * 0.3, r * 0.5), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(r * 0.3, r * 0.5), col2, r * 0.14)
+				for j in range(6):
+					var a := TAU * float(j) / 6.0
+					draw_circle(c + Vector2(cos(a), sin(a)) * r * 0.78, r * 0.06, col)
+			"pflex":
+				draw_line(neck, neck + Vector2(-r * 0.45, r * 0.05), col2, r * 0.14)
+				draw_line(neck + Vector2(-r * 0.45, r * 0.05), neck + Vector2(-r * 0.5, -r * 0.38), col2, r * 0.14)
+				draw_line(neck, neck + Vector2(r * 0.45, r * 0.05), col2, r * 0.14)
+				draw_line(neck + Vector2(r * 0.45, r * 0.05), neck + Vector2(r * 0.5, -r * 0.38), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(-r * 0.3, r * 0.5), col2, r * 0.14)
+				draw_line(hip, hip + Vector2(r * 0.3, r * 0.5), col2, r * 0.14)
 
 
 class IconWheel:
@@ -3571,7 +3785,7 @@ func refresh_skins() -> void:
 		row.add_theme_constant_override("separation", 6)
 		var rc := Color(0.9, 0.75, 0.2) if int(sk["cost"]) >= 600 or int(sk.get("dia", 0)) > 0 else (Color(0.3, 0.85, 1.0) if int(sk["cost"]) > 0 else Color(0.6, 0.65, 0.75))
 		row.add_child(badge_icon(sk["body"], "skin", sk["belly"]))
-		badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0)
+		row.add_child(badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0))
 		var nl := Label.new()
 		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
 		nl.add_theme_font_size_override("font_size", 17)
@@ -4506,6 +4720,7 @@ func do_hop() -> void:
 		vy = 10.0
 		coyote = 0.0
 		play_sfx("land", -10.0)
+		buzz(25)
 	elif pu["djump"] > 0.0 and djump_ready and pu["fly"] <= 0.0:
 		djump_ready = false
 		vy = 10.5
@@ -4580,11 +4795,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if touching and state == 1 and cur_modal == null:
 			touch_moved += event.relative.length()
 			if mode_run == 2:
-				arena_in += event.relative * 0.07
+				arena_in += event.relative * 0.07 * steer_sens
 			elif mode_run == 5:
-				ow_in += event.relative * 0.045
+				ow_in += event.relative * 0.045 * steer_sens
 			else:
-				u_target += event.relative.x * DRAGK[preset]
+				u_target += event.relative.x * DRAGK[preset] * steer_sens
 			if gesture_cd <= 0.0 and mode_run != 5:
 				if event.relative.y < -28.0:
 					do_hop()
@@ -4654,6 +4869,11 @@ func _process(delta: float) -> void:
 			open_settings()
 		elif which == "maps":
 			open_maps()
+		elif which == "login":
+			open_login()
+		elif which == "film":
+			cine_tint_mode(0)
+			start_cine("Solo Run  -  CINEMATIC PREVIEW")
 		elif which == "skins":
 			open_skins()
 		elif which == "streak":
@@ -4967,6 +5187,19 @@ func animate(delta: float) -> void:
 
 
 func update_camera(delta: float) -> void:
+	if cine_t > 0.0:
+		cine_t -= delta
+		cine_camera(delta)
+		if cine_t <= 0.0:
+			for b in cine_bars:
+				b.visible = false
+			if cine_label:
+				cine_label.visible = false
+			if cine_prev:
+				var prev_m: Control = cine_prev
+				cine_prev = null
+				open_modal(prev_m)
+		return
 	if state == 0:
 		lobby_camera(delta)
 		return
@@ -5608,7 +5841,7 @@ func check_hits() -> void:
 			shake = maxf(shake, 0.5)
 			play_sfx("smash")
 			burst(Color(0.8, 0.6, 0.35))
-			Input.vibrate_handheld(30)
+			buzz(30)
 		elif k == 1:
 			if py > 3.2:
 				continue
@@ -6258,7 +6491,7 @@ func update_arena(delta: float) -> void:
 					hit_cd = 0.2
 					shake = maxf(shake, 0.45)
 					play_sfx("smash", -4.0)
-					Input.vibrate_handheld(30)
+					buzz(30)
 	# eliminations
 	for e in a_ent:
 		if not e["alive"]:
