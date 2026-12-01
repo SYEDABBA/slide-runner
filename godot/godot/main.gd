@@ -179,6 +179,12 @@ var hit_cd := 0.0
 var strikes: Array = []
 var strike_t := 2.0
 var lobby: Node3D = null
+var hud_call: Label
+var call_t := 0.0
+var land_t := 0.0
+var crash_t := 0.0
+var near_count := 0
+const TIPS := ["Grab glowing orbs for power-ups. Equip a starter in LOADOUT.", "Double Jump lets you flip again in mid-air.", "Sky Glide flies over meteors and void gaps.", "Skim past obstacles for CLOSE CALL bonus coins.", "Aegis Shield blocks one hit, keep it for meteors.", "Smash 5 crates in a row for a SMASH bonus."]
 var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0, "mega": 0.0}
 const PU_KEYS := ["turbo", "magnet", "djump", "fly", "shield", "mega"]
 const PU_NAMES := ["TURBO SURGE", "COIN MAGNET", "DOUBLE JUMP", "SKY GLIDE", "AEGIS SHIELD", "MEGA SMASH"]
@@ -1089,7 +1095,31 @@ func refresh_loadout() -> void:
 	load_box.add_child(n)
 
 
+func call_out(text: String, c: int, xp: int) -> void:
+	coins += c
+	add_pass_xp(xp)
+	hud_call.text = "%s  +%d" % [text, c]
+	call_t = 1.3
+	hud_call.scale = Vector2(1.4, 1.4)
+	play_sfx("coin", -3.0)
+
+
 func build_pu_hud(layer: Node) -> void:
+	hud_call = Label.new()
+	hud_call.add_theme_font_size_override("font_size", 40)
+	hud_call.add_theme_color_override("font_color", Color(0.5, 1.0, 0.8))
+	hud_call.add_theme_color_override("font_outline_color", Color(0, 0.1, 0.2, 0.95))
+	hud_call.add_theme_constant_override("outline_size", 10)
+	hud_call.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_call.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	hud_call.offset_left = -300.0
+	hud_call.offset_right = 300.0
+	hud_call.offset_top = 270.0
+	hud_call.offset_bottom = 330.0
+	hud_call.pivot_offset = Vector2(300, 30)
+	hud_call.modulate.a = 0.0
+	hud_call.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hud_call)
 	pu_box = VBoxContainer.new()
 	pu_box.add_theme_constant_override("separation", 4)
 	pu_box.position = Vector2(ins_l, 120.0)
@@ -1230,6 +1260,12 @@ func update_pu(delta: float) -> void:
 	if not djump_ready and py <= 0.05:
 		djump_ready = true
 	flip_t = maxf(0.0, flip_t - delta)
+	if call_t > 0.0:
+		call_t -= delta
+		hud_call.modulate.a = clampf(call_t * 3.0, 0.0, 1.0)
+		hud_call.scale = hud_call.scale.lerp(Vector2.ONE, minf(1.0, delta * 12.0))
+	if boost_t > 0.0:
+		shake = maxf(shake, 0.12)
 	shield_mesh.visible = pu["shield"] > 0.0
 	shield_mesh.scale = Vector3.ONE * (1.0 + 0.04 * sin(run_time * 8.0))
 	for i in range(6):
@@ -2952,6 +2988,12 @@ func reset_game() -> void:
 		pu[k] = 0.0
 	djump_ready = true
 	flip_t = 0.0
+	land_t = 0.0
+	crash_t = 0.0
+	call_t = 0.0
+	near_count = 0
+	if hud_call:
+		hud_call.modulate.a = 0.0
 	if shield_mesh:
 		shield_mesh.visible = false
 	for pr in pu_bars:
@@ -2988,6 +3030,8 @@ func show_ready() -> void:
 	fx.emitting = false
 	boost_fx.emitting = false
 	refresh_hud()
+	if toast_lbl:
+		toast("TIP: " + TIPS[rng.randi() % TIPS.size()])
 
 
 func build_lobby() -> void:
@@ -3235,6 +3279,9 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	state = 2
 	over_t = 0.0
 	shake = 1.0
+	crash_t = 1.0 if bonus == 0 else 0.0
+	for pr in pu_bars:
+		pr[0].visible = false
 	play_sfx("crash" if bonus == 0 else "coin")
 	var sc := int(dist)
 	wallet += coins + bonus
@@ -3303,8 +3350,7 @@ func do_hop() -> void:
 		flip_t = 0.5
 		play_sfx("boost", -8.0)
 		burst(PU_COL[2])
-		hud_banner.text = "DOUBLE JUMP!"
-		banner_t = 1.0
+		call_out("DOUBLE JUMP!", 3, 2)
 	else:
 		jump_buf = 0.15
 
@@ -3539,6 +3585,7 @@ func update_play(delta: float) -> void:
 	py += vy * delta
 	if py <= 0.0:
 		if was_air:
+			land_t = 0.18
 			if slam:
 				slam = false
 				shake = maxf(shake, 0.6)
@@ -3629,12 +3676,21 @@ func update_player_xform(delta: float) -> void:
 	player.position = pos
 	var lean := clampf((u_target - u) * 0.12, -0.5, 0.5)
 	var yaw := atan(dcurve(pz)) - lean * 0.6
-	player.rotation = Vector3(0, yaw, 0)
+	player.rotation = Vector3(0, yaw, -lean * 1.1)
+	land_t = maxf(0.0, land_t - delta)
+	var sq := Vector3.ONE
+	if land_t > 0.0:
+		var f := land_t / 0.18
+		sq = Vector3(1.0 + 0.25 * f, 1.0 - 0.3 * f, 1.0 + 0.25 * f)
+	elif absf(vy) > 3.0 and py > 0.1:
+		var st := clampf(absf(vy) * 0.012, 0.0, 0.18)
+		sq = Vector3(1.0 - st * 0.5, 1.0 + st, 1.0 - st * 0.5)
+	rig.scale = rig.scale.lerp(sq, minf(1.0, delta * 20.0)) if delta > 0.0 else sq
 	if flip_t > 0.0:
 		player.rotation.x = -(1.0 - flip_t / 0.5) * TAU
 	elif pu["fly"] > 0.0:
 		player.rotation.x = -0.3
-		player.rotation.z = lean * 0.8
+		player.rotation.z = -lean * 0.9
 	var tilt := 0.0
 	if is_tunnel(idx_of(pz)):
 		var c := clampf(u, -TR * 0.82, TR * 0.82)
@@ -3680,6 +3736,11 @@ func animate(delta: float) -> void:
 	shake = maxf(0.0, shake - delta * 1.8)
 	if state == 0:
 		animate_lobby(delta)
+	elif state == 2 and crash_t > 0.0:
+		crash_t -= delta
+		player.rotation.y += 14.0 * crash_t * delta
+		player.rotation.x += 5.0 * crash_t * delta
+		player.position.y += (crash_t - 0.45) * 7.0 * delta
 
 
 func update_camera(delta: float) -> void:
@@ -4287,6 +4348,12 @@ func check_hits() -> void:
 	for o in obstacles:
 		if o["used"] or not is_instance_valid(o["n"]):
 			continue
+		if int(o["k"]) == 1 and not o.get("near", false) and absf(float(o["z"]) - pz) < float(o["d"]) and py < 3.2:
+			var ndu := absf(u - float(o["u"]))
+			if ndu > float(o["w"]) + 0.7 and ndu < float(o["w"]) + 1.7:
+				o["near"] = true
+				near_count += 1
+				call_out("CLOSE CALL!", 5, 3)
 		if absf(float(o["z"]) - pz) > float(o["d"]) + 0.8:
 			continue
 		if absf(u - float(o["u"])) > float(o["w"]) + 0.7:
@@ -4299,6 +4366,8 @@ func check_hits() -> void:
 			smash(o)
 			smashed += 1
 			add_combo(1)
+			if smashed % 5 == 0:
+				call_out("SMASH x%d!" % smashed, 5, 3)
 			speed *= 0.96
 			shake = maxf(shake, 0.5)
 			play_sfx("smash")
@@ -4609,6 +4678,8 @@ func update_strikes(delta: float) -> void:
 				var dx := absf(u - float(st["u"]))
 				var dz := absf(player.position.z - float(st["z"]))
 				var ymax := 1.8 if meteor else 3.5
+				if dx >= 2.0 and dx < 3.4 and dz < 3.5 and py < ymax and state == 1:
+					call_out("METEOR DODGE!", 8, 4)
 				if dx < 2.0 and dz < 2.3 and py < ymax and boost_t <= 0.0 and not god and pu["fly"] <= 0.0:
 					if try_shield():
 						st["hit"] = true
