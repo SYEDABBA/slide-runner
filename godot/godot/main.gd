@@ -2991,6 +2991,9 @@ func open_modal(p: Control) -> void:
 	for m in modals:
 		m.visible = false
 	p.visible = true
+	toast_t = 0.0
+	if is_instance_valid(toast_lbl):
+		toast_lbl.modulate.a = 0.0
 	cur_modal = p
 	p.pivot_offset = p.custom_minimum_size / 2.0
 	p.scale = Vector2(0.88, 0.88)
@@ -3502,6 +3505,7 @@ func make_wheel(items: Array, cols: Array) -> Control:
 	w.offset_right = 130
 	w.offset_top = -130
 	w.offset_bottom = 130
+	w.pivot_offset = Vector2(130, 130)
 	wrap.add_child(w)
 	var ptr := IconArt.new("ptr", Color(1.0, 0.9, 0.3), Color(1, 1, 1))
 	ptr.custom_minimum_size = Vector2(40, 40)
