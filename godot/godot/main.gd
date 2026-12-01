@@ -69,6 +69,35 @@ var paused := false
 var pause_btn: Button
 var zone_btns: Array = []
 var splashed: Dictionary = {}
+var swayers: Array = []
+var drifters: Array = []
+var menu_row: HBoxContainer
+var speed_btn: Button
+var set_btn: Button
+var settings_panel: Panel
+var speed_bar: ProgressBar
+var boost_fx: CPUParticles3D
+var splash_fx: CPUParticles3D
+var water_shader: Shader
+var wheat_shader: Shader
+var in_water := false
+var music_on := true
+var music_vol := 0.6
+var sfx_vol := 0.9
+var sfx_mute := false
+var preset := 1
+var gfx := 0
+var speed_group_btns: Array = []
+var restart_btn: Button
+const PM := [0.72, 1.0, 1.4]
+const MAXS := [55.0, 75.0, 100.0]
+const LAUNCH := [12.5, 15.0, 19.0]
+const FOVB := [88.0, 95.0, 104.0]
+const SHK := [0.7, 1.0, 1.3]
+const PRESET_NAMES := ["LOW", "MID", "HIGH"]
+const GFX_NAMES := ["BALANCED", "HIGH", "ULTRA"]
+const WHEAT_N := [260, 380, 520]
+const PETAL_N := [14, 30, 50]
 
 
 # ---------------------------------------------------------------- terrain math
@@ -128,10 +157,12 @@ func _ready() -> void:
 		if a.begins_with("--shotat="):
 			shot_at = float(a.substr(9))
 	load_best()
+	load_settings()
 	build_world()
 	build_player()
 	build_ui()
 	build_audio()
+	apply_settings()
 	get_viewport().size_changed.connect(on_resize)
 	on_resize()
 	reset_game()
@@ -154,6 +185,44 @@ func load_best() -> void:
 		best = int(cf.get_value("s", "best", 0))
 
 
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://settings.cfg") == OK:
+		music_on = bool(cf.get_value("a", "music_on", true))
+		music_vol = float(cf.get_value("a", "music_vol", 0.6))
+		sfx_vol = float(cf.get_value("a", "sfx_vol", 0.9))
+		sfx_mute = bool(cf.get_value("a", "sfx_mute", false))
+		preset = clampi(int(cf.get_value("g", "preset", 1)), 0, 2)
+		gfx = clampi(int(cf.get_value("g", "gfx", 0)), 0, 2)
+
+
+func save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("a", "music_on", music_on)
+	cf.set_value("a", "music_vol", music_vol)
+	cf.set_value("a", "sfx_vol", sfx_vol)
+	cf.set_value("a", "sfx_mute", sfx_mute)
+	cf.set_value("g", "preset", preset)
+	cf.set_value("g", "gfx", gfx)
+	cf.save("user://settings.cfg")
+
+
+func apply_settings() -> void:
+	if music:
+		music.volume_db = linear_to_db(maxf(music_vol, 0.0001)) - 10.0
+		if music_on and not music.playing:
+			music.play()
+		if not music_on:
+			music.stop()
+	if sun:
+		sun.shadow_enabled = (gfx == 2)
+		sun.directional_shadow_max_distance = 70.0
+	if petals:
+		petals.amount = PETAL_N[gfx]
+	if speed_btn:
+		speed_btn.text = "Speed: " + PRESET_NAMES[preset]
+
+
 func save_best() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("s", "best", best)
@@ -164,6 +233,9 @@ func mat(c: Color, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.8
+	m.rim_enabled = true
+	m.rim = 0.25
+	m.rim_tint = 0.5
 	if glow > 0.0:
 		m.emission_enabled = true
 		m.emission = c
@@ -212,7 +284,55 @@ func add_cyl(parent: Node, r1: float, r2: float, h: float, pos: Vector3, c: Colo
 	return mi
 
 
+func make_shaders() -> void:
+	water_shader = Shader.new()
+	water_shader.code = """shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 c1 : source_color = vec4(0.08, 0.62, 0.95, 1.0);
+uniform vec4 c2 : source_color = vec4(0.1, 0.88, 0.9, 1.0);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float r = sin(wp.x * 1.7 + TIME * 1.5) * sin(wp.z * 0.6 - TIME * 2.5) + sin(wp.z * 2.3 - TIME * 3.0 + wp.x) * 0.5;
+	vec3 col = mix(c1.rgb, c2.rgb, r * 0.25 + 0.5);
+	float e = abs(UV.x - 0.5) * 2.0;
+	float foam = smoothstep(0.8, 0.96, e + 0.04 * sin(wp.z * 3.0 + TIME * 2.0));
+	float spark = pow(max(sin(wp.x * 9.0 + TIME * 4.0) * sin(wp.z * 7.0 - TIME * 3.0), 0.0), 8.0);
+	ALBEDO = mix(col, vec3(1.0), foam);
+	EMISSION = col * 0.15 + vec3(spark * 0.8);
+	ROUGHNESS = 0.25;
+	SPECULAR = 0.8;
+}
+"""
+	wheat_shader = Shader.new()
+	wheat_shader.code = """shader_type spatial;
+varying vec3 wp;
+varying float hy;
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wp = w;
+	hy = clamp(VERTEX.y / 1.5 + 0.5, 0.0, 1.0);
+	float wave = sin(TIME * 2.0 + w.z * 0.25 + w.x * 0.15) * 0.5 + sin(TIME * 3.1 + w.z * 0.6) * 0.2;
+	VERTEX.x += wave * 0.25 * hy;
+}
+void fragment() {
+	float n = sin(wp.x * 3.7) * sin(wp.z * 2.9) * 0.5 + 0.5;
+	vec3 base = mix(vec3(0.85, 0.5, 0.1), vec3(1.0, 0.82, 0.28), hy);
+	ALBEDO = mix(base, base * vec3(1.1, 0.9, 0.8), n * 0.5);
+	EMISSION = base * 0.1;
+	ROUGHNESS = 0.7;
+}
+"""
+
+
+func water_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = water_shader
+	return m
+
+
 func build_world() -> void:
+	make_shaders()
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	var sky := Sky.new()
@@ -337,6 +457,39 @@ func build_player() -> void:
 	fx.material_override = mat(Color(0.75, 0.9, 1.0))
 	player.add_child(fx)
 	fx.position = Vector3(0, 0.2, 0.9)
+	boost_fx = CPUParticles3D.new()
+	boost_fx.amount = 36
+	boost_fx.lifetime = 0.5
+	boost_fx.direction = Vector3(0, 0.2, 1)
+	boost_fx.spread = 15.0
+	boost_fx.initial_velocity_min = 6.0
+	boost_fx.initial_velocity_max = 10.0
+	boost_fx.gravity = Vector3.ZERO
+	var bm := SphereMesh.new()
+	bm.radius = 0.16
+	bm.height = 0.32
+	bm.radial_segments = 6
+	bm.rings = 3
+	boost_fx.mesh = bm
+	boost_fx.material_override = mat(Color(1.0, 0.85, 0.2), 2.0)
+	boost_fx.emitting = false
+	player.add_child(boost_fx)
+	boost_fx.position = Vector3(0, 0.6, 0.9)
+	splash_fx = CPUParticles3D.new()
+	splash_fx.amount = 28
+	splash_fx.lifetime = 0.7
+	splash_fx.one_shot = true
+	splash_fx.explosiveness = 1.0
+	splash_fx.direction = Vector3(0, 1, 0)
+	splash_fx.spread = 70.0
+	splash_fx.initial_velocity_min = 4.0
+	splash_fx.initial_velocity_max = 9.0
+	splash_fx.gravity = Vector3(0, -14, 0)
+	splash_fx.mesh = fm
+	splash_fx.material_override = mat(Color(0.8, 0.95, 1.0), 0.6)
+	splash_fx.emitting = false
+	player.add_child(splash_fx)
+	splash_fx.position = Vector3(0, 0.3, 0)
 
 
 func build_ui() -> void:
@@ -363,20 +516,168 @@ func build_ui() -> void:
 	pause_btn.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_btn.pressed.connect(toggle_pause)
 	layer.add_child(pause_btn)
+	restart_btn = Button.new()
+	restart_btn.text = "R"
+	restart_btn.add_theme_font_size_override("font_size", 34)
+	restart_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	restart_btn.size = Vector2(80, 70)
+	restart_btn.position = Vector2(-194, 80)
+	restart_btn.pressed.connect(func() -> void:
+		if state == 1:
+			start_game())
+	layer.add_child(restart_btn)
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	menu_row = HBoxContainer.new()
+	menu_row.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	menu_row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	menu_row.position = Vector2(-400, -130)
+	menu_row.size = Vector2(800, 80)
+	menu_row.add_theme_constant_override("separation", 14)
+	layer.add_child(menu_row)
 	for z in range(2):
 		var b := Button.new()
 		b.text = "Zone %d" % (z + 1)
-		b.add_theme_font_size_override("font_size", 34)
-		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		b.size = Vector2(220, 80)
-		b.position = Vector2(-240 + float(z) * 260, -130)
+		b.add_theme_font_size_override("font_size", 32)
+		b.custom_minimum_size = Vector2(170, 76)
 		b.pressed.connect(pick_zone.bind(z))
-		layer.add_child(b)
-		zone_btns.append(b)
+		menu_row.add_child(b)
+	speed_btn = Button.new()
+	speed_btn.add_theme_font_size_override("font_size", 32)
+	speed_btn.custom_minimum_size = Vector2(230, 76)
+	speed_btn.pressed.connect(cycle_speed)
+	menu_row.add_child(speed_btn)
+	set_btn = Button.new()
+	set_btn.text = "Settings"
+	set_btn.add_theme_font_size_override("font_size", 32)
+	set_btn.custom_minimum_size = Vector2(190, 76)
+	set_btn.pressed.connect(open_settings)
+	menu_row.add_child(set_btn)
+	speed_bar = ProgressBar.new()
+	speed_bar.show_percentage = false
+	speed_bar.size = Vector2(260, 16)
+	speed_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	speed_bar.position = Vector2(24, -90)
+	layer.add_child(speed_bar)
+	build_settings(layer)
 	hud_msg = make_label(layer, 50, Control.PRESET_FULL_RECT)
 	hud_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func make_toggle_row(parent: Node, text: String, on: bool, cb: Callable) -> void:
+	var cbtn := CheckButton.new()
+	cbtn.text = text
+	cbtn.button_pressed = on
+	cbtn.add_theme_font_size_override("font_size", 30)
+	cbtn.custom_minimum_size = Vector2(0, 56)
+	cbtn.toggled.connect(cb)
+	parent.add_child(cbtn)
+
+
+func make_slider_row(parent: Node, text: String, v: float, cb: Callable) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 28)
+	parent.add_child(l)
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = v
+	sl.custom_minimum_size = Vector2(0, 40)
+	sl.value_changed.connect(cb)
+	parent.add_child(sl)
+
+
+func build_settings(layer: Node) -> void:
+	settings_panel = Panel.new()
+	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	settings_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	settings_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	settings_panel.size = Vector2(640, 620)
+	settings_panel.position = Vector2(-320, -310)
+	settings_panel.visible = false
+	layer.add_child(settings_panel)
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(30, 20)
+	vb.size = Vector2(580, 580)
+	vb.add_theme_constant_override("separation", 6)
+	settings_panel.add_child(vb)
+	var title := Label.new()
+	title.text = "SETTINGS"
+	title.add_theme_font_size_override("font_size", 40)
+	vb.add_child(title)
+	make_toggle_row(vb, "Music", music_on, func(v: bool) -> void:
+		music_on = v
+		apply_settings()
+		save_settings())
+	make_slider_row(vb, "Music volume", music_vol, func(v: float) -> void:
+		music_vol = v
+		apply_settings()
+		save_settings())
+	make_toggle_row(vb, "SFX mute", sfx_mute, func(v: bool) -> void:
+		sfx_mute = v
+		save_settings())
+	make_slider_row(vb, "SFX volume", sfx_vol, func(v: float) -> void:
+		sfx_vol = v
+		save_settings())
+	var sl_title := Label.new()
+	sl_title.text = "Speed"
+	sl_title.add_theme_font_size_override("font_size", 28)
+	vb.add_child(sl_title)
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 10)
+	vb.add_child(srow)
+	var grp := ButtonGroup.new()
+	for i in range(3):
+		var sb := Button.new()
+		sb.toggle_mode = true
+		sb.button_group = grp
+		sb.text = ["Low", "Mid", "High"][i]
+		sb.add_theme_font_size_override("font_size", 30)
+		sb.custom_minimum_size = Vector2(180, 62)
+		sb.button_pressed = (i == preset)
+		sb.pressed.connect(set_preset.bind(i))
+		srow.add_child(sb)
+		speed_group_btns.append(sb)
+	var gb := Button.new()
+	gb.add_theme_font_size_override("font_size", 30)
+	gb.custom_minimum_size = Vector2(0, 62)
+	gb.text = "Graphics: " + GFX_NAMES[gfx]
+	gb.pressed.connect(func() -> void:
+		gfx = (gfx + 1) % 3
+		apply_settings()
+		save_settings()
+		gb.text = "Graphics: " + GFX_NAMES[gfx])
+	vb.add_child(gb)
+	var cl := Button.new()
+	cl.add_theme_font_size_override("font_size", 32)
+	cl.custom_minimum_size = Vector2(0, 66)
+	cl.text = "Close"
+	cl.pressed.connect(close_settings)
+	vb.add_child(cl)
+
+
+func cycle_speed() -> void:
+	set_preset((preset + 1) % 3)
+
+
+func set_preset(i: int) -> void:
+	preset = i
+	for k in range(speed_group_btns.size()):
+		speed_group_btns[k].set_pressed_no_signal(k == preset)
+	apply_settings()
+	save_settings()
+
+
+func open_settings() -> void:
+	settings_panel.visible = true
+
+
+func close_settings() -> void:
+	settings_panel.visible = false
 
 
 func make_label(parent: Node, fs: int, preset: int) -> Label:
@@ -460,12 +761,12 @@ func make_music() -> AudioStreamWAV:
 
 
 func play_sfx(name: String, vol := 0.0) -> void:
-	if not sfx.has(name):
+	if not sfx.has(name) or sfx_mute:
 		return
 	var p: AudioStreamPlayer = sfx_players[sfx_i % sfx_players.size()]
 	sfx_i += 1
 	p.stream = sfx[name]
-	p.volume_db = vol
+	p.volume_db = vol + linear_to_db(maxf(sfx_vol, 0.0001))
 	p.play()
 
 
@@ -487,7 +788,7 @@ func reset_game() -> void:
 	u_target = 0.0
 	py = 0.0
 	vy = 0.0
-	speed = 24.0
+	speed = 24.0 * PM[preset]
 	boost_t = 0.0
 	dist = 0.0
 	coins = 0
@@ -509,6 +810,16 @@ func toggle_pause() -> void:
 	paused = not paused
 	get_tree().paused = paused
 	pause_btn.text = ">" if paused else "II"
+	menu_row.visible = paused
+	if paused:
+		for c in menu_row.get_children():
+			c.visible = (c == set_btn or c == speed_btn)
+		hud_msg.text = "PAUSED"
+	else:
+		for c in menu_row.get_children():
+			c.visible = true
+		hud_msg.text = ""
+		settings_panel.visible = false
 
 
 func pick_zone(z: int) -> void:
@@ -518,14 +829,12 @@ func pick_zone(z: int) -> void:
 
 func show_ready() -> void:
 	state = 0
-	for b in zone_btns:
-		b.visible = true
+	menu_row.visible = true
 	hud_msg.text = "SLIDE RUNNER\nDrag left/right to steer, swipe up or tap to hop\nTap to start\nBest: %dm" % best
 
 
 func start_game() -> void:
-	for b in zone_btns:
-		b.visible = false
+	menu_row.visible = false
 	reset_game()
 	state = 1
 	hud_msg.text = ""
@@ -537,8 +846,7 @@ func game_over(why: String) -> void:
 	state = 2
 	over_t = 0.0
 	shake = 1.0
-	for b in zone_btns:
-		b.visible = true
+	menu_row.visible = true
 	play_sfx("crash")
 	var sc := int(dist)
 	if sc > best:
@@ -563,7 +871,7 @@ func do_hop() -> void:
 
 
 # ---------------------------------------------------------------- input
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			touching = true
@@ -638,13 +946,13 @@ func update_play(delta: float) -> void:
 		hud_banner.text = NAMES[zone]
 		petals.emitting = (zone == 0)
 	boost_t = maxf(0.0, boost_t - delta)
-	var base := 24.0 + minf(dist * 0.004, 16.0)
+	var base: float = (24.0 + minf(dist * 0.004, 16.0)) * PM[preset]
 	var slope := (hgt(pz - 1.0) - hgt(pz + 1.0)) / 2.0   # >0 means going down
 	speed += slope * GRAVITY * 0.9 * delta
 	speed += (base - speed) * 0.35 * delta
 	if boost_t > 0.0:
-		speed += 40.0 * delta
-	speed = clampf(speed, 12.0, 75.0)
+		speed += 40.0 * PM[preset] * delta
+	speed = clampf(speed, 12.0, MAXS[preset])
 	player.position.z -= speed * delta
 	dist += speed * delta
 	var lim := 5.8 if is_tunnel(idx) else (7.5 if zone == 0 else 9.0)
@@ -677,6 +985,22 @@ func update_play(delta: float) -> void:
 	hud_dist.text = "%d m" % int(dist)
 	hud_coin.text = "Coins %d" % coins
 	hud_speed.text = "%d km/h" % int(speed * 3.6)
+	speed_bar.max_value = MAXS[preset]
+	speed_bar.value = speed
+	boost_fx.emitting = boost_t > 0.0
+	var wet := zone == 0 or is_tunnel(idx)
+	if wet and was_air and py <= 0.0:
+		burst(Color(0.75, 0.95, 1.0))
+	if not was_air and py > 0.05 and wet:
+		burst(Color(0.75, 0.95, 1.0))
+
+
+func burst(c: Color) -> void:
+	var m := splash_fx.material_override as StandardMaterial3D
+	m.albedo_color = c
+	m.emission = c
+	splash_fx.restart()
+	splash_fx.emitting = true
 
 
 func update_player_xform(delta: float) -> void:
@@ -718,6 +1042,13 @@ func animate(delta: float) -> void:
 		n.rotate_z(d["w"].z * delta)
 		keep.append(d)
 	debris = keep
+	for sw in swayers:
+		if is_instance_valid(sw["n"]):
+			sw["n"].rotation.z = sin(run_time * 1.1 + sw["ph"]) * 0.04
+			sw["n"].rotation.x = sin(run_time * 0.9 + sw["ph"] * 1.7) * 0.03
+	for dr in drifters:
+		if is_instance_valid(dr["n"]):
+			dr["n"].position.x = dr["x"] + sin(run_time * 0.15 + dr["ph"]) * 10.0
 	banner_t = maxf(0.0, banner_t - delta)
 	hud_banner.modulate.a = clampf(banner_t, 0.0, 1.0)
 	shake = maxf(0.0, shake - delta * 1.8)
@@ -735,7 +1066,7 @@ func update_camera(delta: float) -> void:
 	var want := Vector3(curve(bz) + u * 0.75, hgt(bz) + 4.6 + py * 0.5, bz)
 	cam.position = cam.position.lerp(want, k)
 	if shake > 0.0:
-		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35
+		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
 	var az := pz - 14.0
 	cam.look_at(Vector3(curve(az) + u * 0.6, hgt(az) + 1.4 + py * 0.3, az))
 	var turn := dcurve(az) - dcurve(pz)
@@ -744,7 +1075,7 @@ func update_camera(delta: float) -> void:
 	cam.rotate_object_local(Vector3(0, 0, 1), cam_roll)
 	var tf := 75.0
 	if boost_t > 0.0:
-		tf = 95.0
+		tf = FOVB[preset]
 	elif py > 0.5:
 		tf = 84.0
 	cam.fov = lerpf(cam.fov, tf, minf(1.0, delta * 4.0))
@@ -856,7 +1187,28 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
 	mi.material_override = m
+	if zn == 0 and not tun:
+		mi.add_child(build_water(z0, z1))
 	return mi
+
+
+func build_water(z0: float, z1: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 10
+	for r in range(rows):
+		var za := lerpf(z0, z1, float(r) / float(rows))
+		var zb := lerpf(z0, z1, float(r + 1) / float(rows))
+		var q: Array = [[-6.6, za, 0.0], [6.6, za, 1.0], [6.6, zb, 1.0], [-6.6, zb, 0.0]]
+		for t in [0, 1, 2, 0, 2, 3]:
+			var v: Array = q[t]
+			st.set_uv(Vector2(float(v[2]), 0.0))
+			st.add_vertex(Vector3(curve(float(v[1])) + float(v[0]), hgt(float(v[1])) - 0.12, float(v[1])))
+	st.generate_normals()
+	var wm := MeshInstance3D.new()
+	wm.mesh = st.commit()
+	wm.material_override = water_mat()
+	return wm
 
 
 func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
@@ -903,10 +1255,13 @@ func decorate(ch: Node3D, idx: int, zn: int, z0: float, _z1: float) -> void:
 			make_sakura(ch, wpos(side * rng.randf_range(11.0, 17.0), z, 0.3))
 			if i == 1:
 				make_vending(ch, wpos(-side * 9.5, z - 3.0, 0.3))
+			if i == 0 or i == 2:
+				make_lantern(ch, wpos(side * 9.0, z - 2.0, 0.3))
 		if idx % 3 == 0:
 			make_bridge(ch, z0 - 20.0)
 		if idx % 4 == 1:
 			make_train(ch, z0 - 20.0)
+			make_platform(ch, z0 - 20.0)
 		if idx % 4 == 3:
 			var st := add_box(ch, Vector3(10, 6, 14), wpos(-24.0, z0 - 20.0, 3.3), Color(0.95, 0.92, 0.85))
 			add_box(ch, Vector3(11, 1, 15), wpos(-24.0, z0 - 20.0, 6.5), Color(0.75, 0.25, 0.2))
@@ -915,12 +1270,14 @@ func decorate(ch: Node3D, idx: int, zn: int, z0: float, _z1: float) -> void:
 			var cz := z0 - rng.randf_range(0.0, 40.0)
 			var c := add_sphere(ch, 5.0, Vector3(curve(cz) + rng.randf_range(-60, 60), 45.0 + rng.randf_range(0, 25), cz), Color(1, 1, 1), Vector3(2.0, 0.7, 1.0))
 			c.material_override = mat(Color(1, 1, 1), 0.4)
+			drifters.append({"n": c, "x": c.position.x, "ph": rng.randf() * 6.0})
 	else:
 		build_wheat(ch, idx, z0)
 		if idx % 5 == 2:
 			var wz := z0 - 20.0
 			var wp := wpos(0.0, wz, 0.02)
-			add_box(ch, Vector3(26, 0.08, 7.0), wp, Color(0.2, 0.6, 1.0), 0.3)
+			var wcross := add_box(ch, Vector3(26, 0.08, 7.0), wp, Color(0.2, 0.6, 1.0), 0.3)
+			wcross.material_override = water_mat()
 			for i in range(10):
 				add_box(ch, Vector3(rng.randf_range(0.8, 2.0), 0.1, 0.18), wpos(rng.randf_range(-10, 10), wz + rng.randf_range(-3, 3), 0.08), Color(1, 1, 1), 0.6)
 			splashed[idx] = false
@@ -935,14 +1292,35 @@ func decorate(ch: Node3D, idx: int, zn: int, z0: float, _z1: float) -> void:
 			var cz := z0 - rng.randf_range(0.0, 40.0)
 			var c := add_sphere(ch, 5.0, Vector3(curve(cz) + rng.randf_range(-60, 60), 45.0 + rng.randf_range(0, 25), cz), Color(1.0, 0.9, 0.8), Vector3(2.0, 0.7, 1.0))
 			c.material_override = mat(Color(1.0, 0.9, 0.8), 0.4)
+			drifters.append({"n": c, "x": c.position.x, "ph": rng.randf() * 6.0})
 
 
 func make_sakura(ch: Node3D, p: Vector3) -> void:
-	var tr := add_cyl(ch, 0.35, 0.25, 3.2, p + Vector3(0, 1.6, 0), Color(0.4, 0.27, 0.2))
-	tr.rotation = Vector3.ZERO
-	add_sphere(ch, 2.3, p + Vector3(0, 4.2, 0), Color(1.0, 0.7, 0.82), Vector3(1.2, 0.9, 1.2))
-	add_sphere(ch, 1.6, p + Vector3(1.4, 3.5, 0.6), Color(1.0, 0.62, 0.78))
-	add_sphere(ch, 1.5, p + Vector3(-1.3, 3.7, -0.5), Color(1.0, 0.78, 0.88))
+	add_cyl(ch, 0.35, 0.25, 3.2, p + Vector3(0, 1.6, 0), Color(0.4, 0.27, 0.2))
+	var can := Node3D.new()
+	can.position = p + Vector3(0, 3.2, 0)
+	ch.add_child(can)
+	add_sphere(can, 2.3, Vector3(0, 1.0, 0), Color(1.0, 0.7, 0.82), Vector3(1.2, 0.9, 1.2))
+	add_sphere(can, 1.6, Vector3(1.4, 0.3, 0.6), Color(1.0, 0.62, 0.78))
+	add_sphere(can, 1.5, Vector3(-1.3, 0.5, -0.5), Color(1.0, 0.78, 0.88))
+	add_sphere(can, 1.2, Vector3(0.2, 1.9, 0.8), Color(1.0, 0.82, 0.9))
+	swayers.append({"n": can, "ph": rng.randf() * 6.0})
+
+
+func make_lantern(ch: Node3D, p: Vector3) -> void:
+	add_box(ch, Vector3(0.14, 2.6, 0.14), p + Vector3(0, 1.3, 0), Color(0.25, 0.18, 0.15))
+	add_sphere(ch, 0.38, p + Vector3(0, 2.8, 0), Color(1.0, 0.55, 0.2), Vector3(0.8, 1.1, 0.8)).material_override = mat(Color(1.0, 0.55, 0.2), 1.6)
+
+
+func make_platform(ch: Node3D, z: float) -> void:
+	var base := wpos(17.2, z, 0.0)
+	add_box(ch, Vector3(4.0, 0.7, 34.0), base + Vector3(0, 0.35, 0), Color(0.82, 0.8, 0.75))
+	add_box(ch, Vector3(0.3, 0.1, 34.0), base + Vector3(1.6, 0.72, 0), Color(0.95, 0.8, 0.1))
+	add_box(ch, Vector3(5.0, 0.3, 30.0), base + Vector3(0, 5.0, 0), Color(0.7, 0.22, 0.2))
+	for i in range(4):
+		var pz := -13.0 + float(i) * 8.7
+		add_box(ch, Vector3(0.3, 4.4, 0.3), base + Vector3(-1.8, 2.9, pz), Color(0.9, 0.9, 0.88))
+		add_sphere(ch, 0.3, base + Vector3(0, 4.4, pz), Color(1.0, 0.5, 0.2)).material_override = mat(Color(1.0, 0.5, 0.2), 1.8)
 
 
 func make_vending(ch: Node3D, p: Vector3) -> void:
@@ -1002,7 +1380,7 @@ func make_windmill(ch: Node3D, p: Vector3) -> void:
 
 
 func build_wheat(ch: Node3D, idx: int, z0: float) -> void:
-	var count := 520
+	var count: int = WHEAT_N[gfx]
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var bm := BoxMesh.new()
@@ -1018,7 +1396,9 @@ func build_wheat(ch: Node3D, idx: int, z0: float) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, wp))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	mi.material_override = mat(Color(0.95, 0.72, 0.2), 0.15)
+	var wmat := ShaderMaterial.new()
+	wmat.shader = wheat_shader
+	mi.material_override = wmat
 	ch.add_child(mi)
 	wheat[idx] = {"mm": mm, "pos": pos}
 
@@ -1158,6 +1538,7 @@ func check_hits() -> void:
 			speed *= 0.96
 			shake = maxf(shake, 0.5)
 			play_sfx("smash")
+			burst(Color(0.8, 0.6, 0.35))
 			Input.vibrate_handheld(30)
 		elif k == 1:
 			if py > 3.2:
@@ -1168,9 +1549,10 @@ func check_hits() -> void:
 			return
 		elif k == 2:
 			o["used"] = true
-			vy = 15.0
+			vy = LAUNCH[preset]
 			boost_t = 1.6
-			speed = minf(speed * 1.2, 70.0)
+			speed = minf(speed * 1.2, MAXS[preset] - 3.0)
+			burst(Color(1.0, 0.9, 0.4))
 			shake = maxf(shake, 0.3)
 			play_sfx("boost")
 			if sfx.has("woohoo"):
