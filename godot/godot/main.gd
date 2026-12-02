@@ -107,6 +107,12 @@ var online_mode := true
 var online_lbl: Label
 var ads_mock := true
 var over_count := 0
+var fb_cfg := {}
+var fb_token := ""
+var fb_uid := ""
+var fb_status := "off"
+var fb_msg := ""
+var fb_lbl: Label = null
 var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
@@ -498,6 +504,9 @@ func _ready() -> void:
 	load_best()
 	load_settings()
 	api.guest_login()
+	fb_init()
+	if online_mode:
+		call_deferred("fb_connect")
 	if pu_arg >= 0:
 		starter_pu = pu_arg
 		wallet = maxi(wallet, 100)
@@ -1608,6 +1617,12 @@ func build_login(layer: Node) -> void:
 	g.pressed.connect(func() -> void:
 		finish_login("google"))
 	vb.add_child(g)
+	fb_lbl = Label.new()
+	fb_lbl.text = "Cloud: " + fb_status
+	fb_lbl.add_theme_font_size_override("font_size", 16)
+	fb_lbl.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
+	fb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(fb_lbl)
 	var gst := Button.new()
 	gst.text = "Play as Guest"
 	gst.add_theme_font_size_override("font_size", 28)
@@ -1624,6 +1639,8 @@ func build_login(layer: Node) -> void:
 
 
 func finish_login(provider: String) -> void:
+	if online_mode:
+		call_deferred("fb_connect")
 	var np := login_name_in.text.strip_edges().left(14)
 	pname = np if np != "" else "You"
 	login_provider = provider
@@ -4609,6 +4626,91 @@ func play_sfx(name: String, vol := 0.0) -> void:
 	p.play()
 
 
+# ---------------------------------------------------------------- firebase cloud save
+func fb_init() -> void:
+	if not ResourceLoader.exists("res://assets/firebase/google-services.json"):
+		fb_status = "off"
+		fb_msg = "No Firebase config bundled."
+		return
+	var f := FileAccess.open("res://assets/firebase/google-services.json", FileAccess.READ)
+	if f == null:
+		return
+	var j = JSON.parse_string(f.get_as_text())
+	if j == null:
+		return
+	var pid := str(j.get("project_info", {}).get("project_id", ""))
+	var key := ""
+	var cl: Array = j.get("client", [])
+	if cl.size() > 0:
+		var ak: Array = cl[0].get("api_key", [])
+		if ak.size() > 0:
+			key = str(ak[0].get("current_key", ""))
+	if pid == "" or key == "":
+		return
+	fb_cfg = {"pid": pid, "key": key}
+	fb_status = "needs setup"
+	fb_msg = "Config loaded. Enable Anonymous sign-in + Firestore in Firebase console."
+
+
+func fb_request(url: String, payload: Dictionary, cb: Callable, method := HTTPClient.METHOD_POST) -> void:
+	var r := HTTPRequest.new()
+	add_child(r)
+	r.request_completed.connect(func(_res: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		r.queue_free()
+		cb.call(code, body.get_string_from_utf8()))
+	var headers := ["Content-Type: application/json"]
+	if fb_token != "":
+		headers.append("Authorization: Bearer " + fb_token)
+	var err := r.request(url, headers, method, JSON.stringify(payload))
+	if err != OK:
+		r.queue_free()
+
+
+func fb_connect() -> void:
+	if fb_cfg.is_empty() or fb_status == "on" or fb_status == "connecting":
+		return
+	fb_status = "connecting"
+	fb_refresh_lbl()
+	var url := "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + str(fb_cfg["key"])
+	fb_request(url, {"returnSecureToken": true}, func(code: int, body: String) -> void:
+		var j = JSON.parse_string(body)
+		if code == 200 and j != null and j.has("idToken"):
+			fb_token = str(j["idToken"])
+			fb_uid = str(j["localId"])
+			fb_status = "on"
+			fb_msg = "Cloud save ON (Firebase free plan)"
+			fb_save_profile()
+		else:
+			fb_status = "needs setup"
+			fb_msg = "Console: Authentication > Sign-in method > Anonymous enable karo (free)."
+		fb_refresh_lbl())
+
+
+func fb_save_profile() -> void:
+	if fb_status != "on" or fb_cfg.is_empty():
+		return
+	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/players/%s?key=%s" % [str(fb_cfg["pid"]), fb_uid, str(fb_cfg["key"])]
+	var doc := {"fields": {
+		"name": {"stringValue": pname},
+		"coins": {"integerValue": str(wallet)},
+		"diamonds": {"integerValue": str(dia)},
+		"best": {"integerValue": str(best)},
+		"total_dist": {"doubleValue": total_dist},
+		"updated": {"integerValue": str(int(Time.get_unix_time_from_system()))},
+	}}
+	fb_request(url, doc, func(code: int, _body: String) -> void:
+		if code != 200:
+			fb_status = "needs setup"
+			fb_msg = "Console: Firestore Database > Create database (test mode, free) enable karo."
+			fb_refresh_lbl()
+	, HTTPClient.METHOD_PATCH)
+
+
+func fb_refresh_lbl() -> void:
+	if is_instance_valid(fb_lbl):
+		fb_lbl.text = "Cloud: " + fb_status + (" - " + fb_msg if fb_msg != "" else "")
+
+
 # ---------------------------------------------------------------- game flow
 func reset_game() -> void:
 	revive_used = false
@@ -5058,6 +5160,7 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	over_count += 1
 	if ads_mock and over_count % 3 == 0:
 		call_deferred("start_ad", "interstitial")
+	fb_save_profile()
 	if ow != null:
 		ow_cleanup()
 	if mode_run == 5:
