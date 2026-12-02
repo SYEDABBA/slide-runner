@@ -39,7 +39,7 @@ jobs:
       - name: Android SDK pieces
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "build-tools;35.0.0" "platforms;android-34" "platforms;android-35" "platform-tools"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "build-tools;35.0.0" "build-tools;36.0.0" "platforms;android-34" "platforms;android-35" "platforms;android-36" "platform-tools"
       - name: Install AdMob plugin and Android gradle build template
         run: |
           curl -sL -o /tmp/admob.zip https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.0.0/poing-godot-admob-v5.0.0.zip
@@ -53,8 +53,9 @@ jobs:
           echo "4.3.stable" > godot/godot/android/.build_version
           touch godot/godot/android/build/.gdignore
           unzip -q ~/.local/share/godot/export_templates/${GV}.stable/android_source.zip -d godot/godot/android/build
-          sed -i -E "s/compileSdk\s*: 34/compileSdk         : 35/; s/buildTools\s*: '34\.0\.0'/buildTools         : '35.0.0'/" godot/godot/android/build/config.gradle
-          echo "android.suppressUnsupportedCompileSdk=35" >> godot/godot/android/build/gradle.properties
+          sed -i -E "s/compileSdk\s*: 34/compileSdk         : 36/; s/buildTools\s*: '34\.0\.0'/buildTools         : '36.0.0'/; s/androidGradlePlugin: '8\.2\.0'/androidGradlePlugin: '8.13.0'/" godot/godot/android/build/config.gradle
+          sed -i "s|gradle-8.2-bin.zip|gradle-8.13-bin.zip|" godot/godot/android/build/gradle/wrapper/gradle-wrapper.properties
+          grep -E "compileSdk|buildTools|androidGradlePlugin" godot/godot/android/build/config.gradle | head -4
           ls godot/godot/addons/admob godot/godot/android/build
       - name: Signing key and editor settings
         env:
