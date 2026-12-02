@@ -105,6 +105,8 @@ var equipped := 0
 var skin_var := []
 var online_mode := true
 var online_lbl: Label
+var ads_mock := true
+var over_count := 0
 var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
@@ -556,6 +558,7 @@ func load_settings() -> void:
 		equipped = int(cf.get_value("p", "equipped", 0))
 		skin_var = cf.get_value("p", "skin_var", [])
 		online_mode = bool(cf.get_value("p", "online", true))
+		ads_mock = bool(cf.get_value("a", "ads_mock", true))
 		best_map = cf.get_value("p", "best_map", [0, 0, 0, 0])
 		streak = int(cf.get_value("p", "streak", 0))
 		last_day = int(cf.get_value("p", "last_day", 0))
@@ -625,6 +628,7 @@ func save_settings() -> void:
 	cf.set_value("p", "equipped", equipped)
 	cf.set_value("p", "skin_var", skin_var)
 	cf.set_value("p", "online", online_mode)
+	cf.set_value("a", "ads_mock", ads_mock)
 	cf.set_value("p", "best_map", best_map)
 	cf.set_value("p", "streak", streak)
 	cf.set_value("p", "last_day", last_day)
@@ -1540,7 +1544,7 @@ func start_ad(kind: String) -> void:
 	ad_kind = kind
 	ad_t = 5.0
 	if ad_claim:
-		ad_claim.text = "Reward in 5s"
+		ad_claim.text = "Close ad in 5s" if kind == "interstitial" else "Reward in 5s"
 		ad_claim.disabled = true
 	open_modal(ad_panel)
 
@@ -1558,6 +1562,8 @@ func ad_claim_pressed() -> void:
 		shields += 1
 		revive_used = true
 		toast("+1 shield for next run (test ad)")
+	elif ad_kind == "interstitial":
+		toast("Test ad done (mock)")
 	save_settings()
 	play_sfx("coin")
 	close_modal()
@@ -1569,6 +1575,13 @@ func build_login(layer: Node) -> void:
 	var r := make_modal(layer, "SIGN IN", 620, 560)
 	login_panel = r[0]
 	var vb: VBoxContainer = r[1]
+	if ResourceLoader.exists("res://assets/brand/splash.png"):
+		var ban := TextureRect.new()
+		ban.texture = load("res://assets/brand/splash.png")
+		ban.custom_minimum_size = Vector2(0, 190)
+		ban.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ban.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		vb.add_child(ban)
 	var h := Label.new()
 	h.text = "Sign in to keep your name, coins, skins and progress safe on this device."
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3650,6 +3663,10 @@ func build_settings(layer: Node) -> void:
 	make_toggle_row(vb, "Vibration (haptics)", haptics_on, func(v: bool) -> void:
 		haptics_on = v
 		save_settings())
+	make_toggle_row(vb, "Test ads (mock)", ads_mock, func(v: bool) -> void:
+		ads_mock = v
+		save_settings()
+		toast("Mock test ads " + ("ON" if v else "OFF")))
 
 
 func set_control_feel(sv: float, nm: String) -> void:
@@ -5038,6 +5055,9 @@ func start_game() -> void:
 
 func game_over(why: String, bonus := 0, extra := "") -> void:
 	state = 2
+	over_count += 1
+	if ads_mock and over_count % 3 == 0:
+		call_deferred("start_ad", "interstitial")
 	if ow != null:
 		ow_cleanup()
 	if mode_run == 5:
