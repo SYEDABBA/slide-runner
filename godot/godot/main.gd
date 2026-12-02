@@ -197,6 +197,10 @@ var hud_call: Label
 var call_t := 0.0
 var land_t := 0.0
 var crash_t := 0.0
+var crash_slam := false
+var step_t := 0.0
+var dust_fx: CPUParticles3D = null
+var flash_rect: ColorRect = null
 var near_count := 0
 const TIPS := ["Grab glowing orbs for power-ups. Equip a starter in LOADOUT.", "Double Jump lets you flip again in mid-air.", "Sky Glide flies over meteors and void gaps.", "Skim past obstacles for CLOSE CALL bonus coins.", "Aegis Shield blocks one hit, keep it for meteors.", "Smash 5 crates in a row for a SMASH bonus."]
 var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0, "mega": 0.0}
@@ -1021,6 +1025,21 @@ func build_player() -> void:
 	splash_fx.emitting = false
 	player.add_child(splash_fx)
 	splash_fx.position = Vector3(0, 0.3, 0)
+	dust_fx = CPUParticles3D.new()
+	dust_fx.amount = 10
+	dust_fx.lifetime = 0.45
+	dust_fx.one_shot = true
+	dust_fx.explosiveness = 1.0
+	dust_fx.direction = Vector3(0, 1, 0)
+	dust_fx.spread = 55.0
+	dust_fx.initial_velocity_min = 1.5
+	dust_fx.initial_velocity_max = 4.0
+	dust_fx.gravity = Vector3(0, -5, 0)
+	dust_fx.mesh = fm
+	dust_fx.material_override = mat(Color(0.85, 0.78, 0.62), 0.0)
+	dust_fx.emitting = false
+	player.add_child(dust_fx)
+	dust_fx.position = Vector3(0, 0.1, -0.5)
 	apply_skin()
 
 
@@ -1054,6 +1073,9 @@ func play_emote(i: int) -> void:
 	emote_id = i
 	emote_dur = EMOTE_DUR[i]
 	emote_t = emote_dur
+	burst(Color(1.0, 0.6, 1.0))
+	dust()
+	shake = maxf(shake, 0.25)
 	if cur_modal == emote_panel:
 		close_modal()
 	play_sfx(EMOTE_SFX[i], -3.0)
@@ -2895,6 +2917,11 @@ func build_menu(layer: Node) -> void:
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(fade_rect)
+	flash_rect = ColorRect.new()
+	flash_rect.color = Color(1, 1, 1, 0)
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(flash_rect)
 	toast_lbl = Label.new()
 	toast_lbl.add_theme_font_size_override("font_size", 26)
 	toast_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -4765,6 +4792,8 @@ func reset_game() -> void:
 	flip_t = 0.0
 	land_t = 0.0
 	crash_t = 0.0
+	crash_slam = false
+	Engine.time_scale = 1.0
 	call_t = 0.0
 	near_count = 0
 	if hud_call:
@@ -5166,8 +5195,14 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	if mode_run == 5:
 		mode_score = ow_earned
 	over_t = 0.0
-	shake = 1.0
 	crash_t = 0.0 if mode_run == 5 else (1.0 if bonus == 0 else 0.0)
+	if mode_run != 5:
+		if bonus == 0:
+			crash_fx()
+		else:
+			win_fx()
+	else:
+		shake = 1.0
 	for pr in pu_bars:
 		pr[0].visible = false
 	play_sfx("crash" if bonus == 0 else "coin")
@@ -5192,6 +5227,10 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	mode_score = -1
 	hud_msg.text = "%s\n%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s%s" % [why, sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), best, extra, unl]
 	refresh_hud()
+	hud_msg.scale = Vector2(0.2, 0.2)
+	var twm := create_tween()
+	twm.tween_interval(0.35)
+	twm.tween_property(hud_msg, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func run_end_hooks(bonus: int) -> void:
@@ -5233,11 +5272,15 @@ func do_hop() -> void:
 		coyote = 0.0
 		play_sfx("land", -10.0)
 		buzz(25)
+		dust()
+		burst(Color(0.9, 0.95, 1.0))
 	elif pu["djump"] > 0.0 and djump_ready and pu["fly"] <= 0.0:
 		djump_ready = false
 		vy = 10.5
 		flip_t = 0.5
 		play_sfx("boost", -8.0)
+		burst(Color(0.4, 0.9, 1.0))
+		fx_label("DOUBLE JUMP!", Color(0.5, 0.95, 1.0))
 		burst(PU_COL[2])
 		call_out("DOUBLE JUMP!", 3, 2)
 	else:
@@ -5253,6 +5296,8 @@ func do_slam() -> void:
 	else:
 		slide_t = 0.5
 		speed = minf(speed + 2.0, MAXS[preset])
+		dust()
+		burst(Color(1.0, 0.7, 0.2))
 
 
 func do_dash() -> void:
@@ -5372,6 +5417,9 @@ func _process(delta: float) -> void:
 			cine_tint(clampi(int(which.substr(4)), 0, 7))
 		elif which == "backflip":
 			play_emote(3)
+		elif which == "die":
+			start_game()
+			game_over("SMASHED!")
 		elif which.begins_with("c"):
 			try_skin(clampi(int(which.substr(1)), 0, SKINS.size() - 1))
 		elif which.begins_with("prev"):
@@ -5629,6 +5677,63 @@ func burst(c: Color) -> void:
 	splash_fx.emitting = true
 
 
+func dust() -> void:
+	if dust_fx == null:
+		return
+	dust_fx.restart()
+	dust_fx.emitting = true
+
+
+func flash(c: Color, peak := 0.5, dur := 0.4) -> void:
+	if flash_rect == null:
+		return
+	flash_rect.color = Color(c.r, c.g, c.b, peak)
+	var tw := create_tween()
+	tw.tween_property(flash_rect, "color:a", 0.0, dur)
+
+
+func fx_label(txt: String, c: Color, big := false) -> void:
+	var l := Label3D.new()
+	l.text = txt
+	l.font_size = 110 if big else 70
+	l.modulate = c
+	l.outline_size = 18
+	l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(l)
+	l.position = player.position + Vector3(rng.randf_range(-0.4, 0.4), 1.7, 0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 2.0, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.2)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func crash_fx() -> void:
+	crash_slam = false
+	crash_t = 1.7
+	shake = 1.8
+	buzz(140)
+	flash(Color(1.0, 0.15, 0.1), 0.55, 0.55)
+	burst(Color(1.0, 0.4, 0.15))
+	for i in range(16):
+		var piece := add_box(self, Vector3(0.22, 0.22, 0.22), player.position + Vector3(0, 0.6, 0), Color(1.0, rng.randf_range(0.2, 0.55), 0.1), 2.5)
+		var v := Vector3(rng.randf_range(-9, 9), rng.randf_range(4, 13), rng.randf_range(-6, 10))
+		debris.append({"n": piece, "v": v, "w": Vector3(rng.randf_range(-10, 10), 0, rng.randf_range(-10, 10)), "life": 1.8})
+	fx_label("CRASH!", Color(1.0, 0.25, 0.15), true)
+	Engine.time_scale = 0.22
+	get_tree().create_timer(0.5, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+
+func win_fx() -> void:
+	shake = 1.0
+	flash(Color(0.3, 1.0, 0.5), 0.35, 0.5)
+	for i in range(22):
+		var piece := add_box(self, Vector3(0.16, 0.16, 0.05), player.position + Vector3(0, 1.2, 0), Color.from_hsv(rng.randf(), 0.9, 1.0), 1.5)
+		var v := Vector3(rng.randf_range(-6, 6), rng.randf_range(5, 12), rng.randf_range(-4, 8))
+		debris.append({"n": piece, "v": v, "w": Vector3(rng.randf_range(-12, 12), 0, rng.randf_range(-12, 12)), "life": 2.2})
+	fx_label("FINISH!", Color(0.4, 1.0, 0.6), true)
+
+
 func update_player_xform(delta: float) -> void:
 	var pz := player.position.z
 	var pos := wpos(u, pz, py)
@@ -5656,6 +5761,13 @@ func update_player_xform(delta: float) -> void:
 		tilt = asin(clampf(c / TR, -0.95, 0.95)) * 0.8
 	rig.rotation = Vector3(clampf(-vy * 0.02, -0.4, 0.4), 0, -lean + tilt)
 	rig.position.y = sin(run_time * 9.0) * 0.04 if py < 0.05 else 0.0
+	if state == 1 and py < 0.05 and freeze_t <= 0.0:
+		step_t -= delta
+		if step_t <= 0.0:
+			step_t = clampf(3.2 / maxf(speed, 5.0), 0.13, 0.45)
+			dust()
+	else:
+		step_t = 0.0
 	rig.scale = Vector3(1.0, 0.7 if slide_t > 0.0 else 1.0, 1.0)
 
 
@@ -5697,9 +5809,16 @@ func animate(delta: float) -> void:
 		animate_lobby(delta)
 	elif state == 2 and crash_t > 0.0:
 		crash_t -= delta
-		player.rotation.y += 14.0 * crash_t * delta
-		player.rotation.x += 5.0 * crash_t * delta
-		player.position.y += (crash_t - 0.45) * 7.0 * delta
+		player.rotation.y += 22.0 * crash_t * delta
+		player.rotation.x += 9.0 * crash_t * delta
+		player.position.y += (crash_t - 0.6) * 9.0 * delta
+		rig.scale = Vector3(1.0 + crash_t * 0.15, 1.0 - crash_t * 0.1, 1.0 + crash_t * 0.15)
+		if crash_t < 0.9 and not crash_slam:
+			crash_slam = true
+			shake = maxf(shake, 1.3)
+			flash(Color(1.0, 0.5, 0.2), 0.35, 0.3)
+			burst(Color(0.95, 0.95, 1.0))
+			play_sfx("land", -2.0)
 
 
 func update_camera(delta: float) -> void:
@@ -6464,7 +6583,10 @@ func check_hits() -> void:
 		else:
 			o["used"] = true
 			o["n"].visible = false
-			coins += add_combo(1) * (2 if (mode_run == 4 or mode_run == 8) else 1)
+			var cg := add_combo(1) * (2 if (mode_run == 4 or mode_run == 8) else 1)
+			coins += cg
+			burst(Color(1.0, 0.85, 0.2))
+			fx_label("+%d" % cg, Color(1.0, 0.87, 0.25))
 			play_sfx("coin", -6.0)
 
 
