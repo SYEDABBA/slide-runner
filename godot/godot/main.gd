@@ -1784,9 +1784,12 @@ func google_signin_ok(id_token: String, email: String, dname: String) -> void:
 			fb_save_profile()
 			fb_refresh_lbl()
 		else:
-			fb_msg = "Firebase link failed, try again."
+			var emsg := "HTTP " + str(code)
+			if j != null and j.has("error") and j["error"].has("message"):
+				emsg = str(j["error"]["message"])
+			fb_msg = "Firebase: " + emsg.left(90)
 			fb_refresh_lbl()
-			toast("Google sign-in failed at Firebase"))
+			toast("Sign-in failed: " + emsg.left(60)), HTTPClient.METHOD_POST, false)
 
 
 func google_signin_fail(err: String) -> void:
@@ -4820,14 +4823,14 @@ func fb_init() -> void:
 	fb_msg = "Config loaded. Enable Anonymous sign-in + Firestore in Firebase console."
 
 
-func fb_request(url: String, payload: Dictionary, cb: Callable, method := HTTPClient.METHOD_POST) -> void:
+func fb_request(url: String, payload: Dictionary, cb: Callable, method := HTTPClient.METHOD_POST, auth := true) -> void:
 	var r := HTTPRequest.new()
 	add_child(r)
 	r.request_completed.connect(func(_res: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 		r.queue_free()
 		cb.call(code, body.get_string_from_utf8()))
 	var headers := ["Content-Type: application/json"]
-	if fb_token != "":
+	if auth and fb_token != "":
 		headers.append("Authorization: Bearer " + fb_token)
 	var err := r.request(url, headers, method, JSON.stringify(payload))
 	if err != OK:
