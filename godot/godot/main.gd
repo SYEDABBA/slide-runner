@@ -103,6 +103,8 @@ var best_combo := 0
 var unlocked: Array = [0]
 var equipped := 0
 var skin_var := []
+var online_mode := true
+var online_lbl: Label
 var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
@@ -287,6 +289,7 @@ var ow_lb_box: VBoxContainer = null
 var ow_photo_done := false
 const RELAY := "wss://slide-runner-relay.onrender.com"
 const APK_URL := "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk"
+const GTEX := ["res://assets/tex/ground0.png", "res://assets/tex/ground1.png", "res://assets/tex/ground2.png", "res://assets/tex/ground3.png", "res://assets/tex/ground4.png", "res://assets/tex/ground5.png", "res://assets/tex/ground6.png", "res://assets/tex/ground7.png"]
 const PEER_POS := [Vector3(-3.2, 0.1, -1.8), Vector3(3.2, 0.1, -1.8), Vector3(-5.2, 0.1, -3.2), Vector3(5.2, 0.1, -3.2), Vector3(-2.0, 0.1, -3.8), Vector3(2.0, 0.1, -3.8), Vector3(0.0, 0.1, -4.6)]
 const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
 const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
@@ -552,6 +555,7 @@ func load_settings() -> void:
 		unlocked = cf.get_value("p", "unlocked", [0])
 		equipped = int(cf.get_value("p", "equipped", 0))
 		skin_var = cf.get_value("p", "skin_var", [])
+		online_mode = bool(cf.get_value("p", "online", true))
 		best_map = cf.get_value("p", "best_map", [0, 0, 0, 0])
 		streak = int(cf.get_value("p", "streak", 0))
 		last_day = int(cf.get_value("p", "last_day", 0))
@@ -620,6 +624,7 @@ func save_settings() -> void:
 	cf.set_value("p", "unlocked", unlocked)
 	cf.set_value("p", "equipped", equipped)
 	cf.set_value("p", "skin_var", skin_var)
+	cf.set_value("p", "online", online_mode)
 	cf.set_value("p", "best_map", best_map)
 	cf.set_value("p", "streak", streak)
 	cf.set_value("p", "last_day", last_day)
@@ -2101,6 +2106,12 @@ func build_lobby_ui(root: Control) -> void:
 		ql.size = Vector2(112, 26)
 		ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tap_area(qb, q[1])
+	var onb := glass_box(root, 1, 0, 375.0, 74.0, 112.0, 48.0, gold)
+	online_lbl = ulabel(onb, "ONLINE" if online_mode else "OFFLINE", 17, Vector2(0, 11), Color(1, 1, 1))
+	online_lbl.custom_minimum_size = Vector2(112, 0)
+	online_lbl.size = Vector2(112, 26)
+	online_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tap_area(onb, toggle_online)
 	# right nav
 	nav_card(root, 1, 0, 0.0, 138.0, 190.0, 100.0, orange, "STORE", "Gems & coins", open_store)
 	nav_card(root, 1, 0, 0.0, 250.0, 190.0, 100.0, purple, "VAULT", "Skins & bundles", open_skins)
@@ -2215,8 +2226,33 @@ func toggle_squad(i: int) -> void:
 		toast("Teammate left the room")
 
 
+func toggle_online() -> void:
+	play_sfx("ui")
+	online_mode = not online_mode
+	save_settings()
+	if is_instance_valid(online_lbl):
+		online_lbl.text = "ONLINE" if online_mode else "OFFLINE"
+	if not online_mode:
+		if net_state != 0:
+			ws.close()
+			net_state = 0
+			net_status = "Offline mode"
+		if cur_map != 0:
+			cur_map = 0
+			set_zone_look(cur_map, 1.0)
+			reset_game()
+			show_ready()
+		toast("OFFLINE mode: sirf Sakura Canal, rooms band.")
+	else:
+		toast("ONLINE mode: saare maps aur rooms, mobile data ya Wi-Fi se.")
+	refresh_hud()
+
+
 func room_pressed() -> void:
 	play_sfx("ui")
+	if not online_mode:
+		toast("Rooms ONLINE mode me chalte hain. Lobby me ONLINE dabao.")
+		return
 	refresh_room()
 	lan_start()
 	open_modal(room_panel)
@@ -2233,7 +2269,7 @@ func refresh_room() -> void:
 		return
 	clear_box(room_box)
 	var st := Label.new()
-	st.text = "Status: " + (net_status if net_status != "" else "Offline. Bot teammates work without internet.")
+	st.text = "Online via relay: mobile data ya Wi-Fi, dono se khel sakte ho.\nStatus: " + (net_status if net_status != "" else "Not connected. Bot teammates work without internet.")
 	st.add_theme_font_size_override("font_size", 22)
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(st)
@@ -3597,9 +3633,30 @@ func build_settings(layer: Node) -> void:
 	make_slider_row(vb, "Steer sensitivity", (steer_sens - 0.4) / 1.6, func(v: float) -> void:
 		steer_sens = 0.4 + v * 1.6
 		save_settings())
+	var cfl := Label.new()
+	cfl.text = "Control feel:"
+	cfl.add_theme_font_size_override("font_size", 20)
+	vb.add_child(cfl)
+	var cfrow := HBoxContainer.new()
+	cfrow.add_theme_constant_override("separation", 8)
+	for cpair in [["CHILL", 0.75], ["NORMAL", 1.0], ["PRO", 1.4]]:
+		var cb2 := Button.new()
+		cb2.text = String(cpair[0])
+		cb2.add_theme_font_size_override("font_size", 20)
+		cb2.custom_minimum_size = Vector2(160, 50)
+		cb2.pressed.connect(set_control_feel.bind(float(cpair[1]), String(cpair[0])))
+		cfrow.add_child(cb2)
+	vb.add_child(cfrow)
 	make_toggle_row(vb, "Vibration (haptics)", haptics_on, func(v: bool) -> void:
 		haptics_on = v
 		save_settings())
+
+
+func set_control_feel(sv: float, nm: String) -> void:
+	steer_sens = sv
+	save_settings()
+	play_sfx("ui")
+	toast("Control feel: " + nm)
 
 
 func set_preset(i: int) -> void:
@@ -3688,6 +3745,9 @@ func refresh_maps() -> void:
 		var pb := Button.new()
 		pb.text = "Selected" if i == cur_map else "Select"
 		pb.disabled = (i == cur_map)
+		if not online_mode and i != 0:
+			pb.text = "Online only"
+			pb.disabled = true
 		pb.add_theme_font_size_override("font_size", 28)
 		pb.custom_minimum_size = Vector2(0, 56)
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3704,6 +3764,9 @@ func refresh_maps() -> void:
 
 
 func select_map(i: int) -> void:
+	if not online_mode and i != 0:
+		toast("Ye map ONLINE mode me hai. Lobby me ONLINE dabao.")
+		return
 	cur_map = i
 	save_settings()
 	set_zone_look(cur_map, 1.0)
@@ -4488,7 +4551,7 @@ func build_audio() -> void:
 	music = AudioStreamPlayer.new()
 	music.volume_db = -12.0
 	add_child(music)
-	music.stream = make_music()
+	music.stream = load_music()
 	music.play()
 
 
@@ -4507,6 +4570,16 @@ func make_music() -> AudioStreamWAV:
 			s *= (1.0 - t) * 0.6 + 0.2
 			d.encode_s16((k * per + i) * 2, int(s * 9000.0))
 	return make_wav(d, rate, true)
+
+
+func load_music() -> AudioStream:
+	var p := "res://assets/music/track%d.ogg" % clampi(cur_map, 0, 7)
+	if ResourceLoader.exists(p):
+		var s: AudioStreamOggVorbis = load(p)
+		if s != null:
+			s.loop = true
+			return s
+	return make_music()
 
 
 func play_sfx(name: String, vol := 0.0) -> void:
@@ -5641,6 +5714,19 @@ func spawn_chunk(idx: int) -> void:
 			add_obstacle(ch, 0, uu, z)
 
 
+var gtex_cache := {}
+
+
+func ground_tex(zn: int) -> Texture2D:
+	if gtex_cache.has(zn):
+		return gtex_cache[zn]
+	var tx: Texture2D = null
+	if zn >= 0 and zn < GTEX.size() and ResourceLoader.exists(GTEX[zn]):
+		tx = load(GTEX[zn])
+	gtex_cache[zn] = tx
+	return tx
+
+
 func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -5678,8 +5764,9 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 					col = tun_cols()[(int(floor(zz / 2.0)) + int(floor(xx / 2.0))) % 2]
 				else:
 					col = cols[ci]
-				verts.append([Vector3(curve(zz) + xx, hgt(zz) + hh, zz), col])
+				verts.append([Vector3(curve(zz) + xx, hgt(zz) + hh, zz), col, Vector2(xx * 0.06, zz * 0.06)])
 			for t in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(verts[t][2])
 				st.set_color(verts[t][1])
 				st.add_vertex(verts[t][0])
 	st.generate_normals()
@@ -5689,6 +5776,9 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 	m.vertex_color_use_as_albedo = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
+	var gt := ground_tex(zn)
+	if gt != null:
+		m.albedo_texture = gt
 	mi.material_override = m
 	if zn != 1 and not tun:
 		mi.add_child(build_water(z0, z1))
