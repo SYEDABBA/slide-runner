@@ -231,6 +231,15 @@ var ad_panel: Panel = null
 var ad_claim: Button = null
 var ad_t := 0.0
 var ad_kind := ""
+# Real ads (AdMob via Poing plugin) with mock fallback.
+const AD_UNIT_INTER := "ca-app-pub-2179424147023024/5854515686"
+const AD_UNIT_REWARD := "ca-app-pub-2179424147023024/8633169371"
+var admob_on := false
+var admob_inter = null
+var admob_inter_loading := false
+var admob_rw = null
+var admob_rw_loading := false
+var ad_rw_kind := ""
 var revive_btn: Button = null
 var revive_used := false
 var lan_udp: PacketPeerUDP = null
@@ -525,6 +534,7 @@ func _ready() -> void:
 	build_ui()
 	build_audio()
 	apply_settings()
+	admob_init()
 	if not signed_in and ui_open == "" and not autotest:
 		open_login()
 	get_viewport().size_changed.connect(on_resize)
@@ -1559,7 +1569,7 @@ func build_ad(layer: Node) -> void:
 	art.add_child(at)
 	vb.add_child(art)
 	var note := Label.new()
-	note.text = "This is a placeholder ad slot for testing the flow. No real ad network, no data collected."
+	note.text = "No real ad loaded right now, so this is the built-in test slot. No ad network, no data collected."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
@@ -1573,8 +1583,70 @@ func build_ad(layer: Node) -> void:
 	vb.add_child(ad_claim)
 
 
+func admob_init() -> void:
+	if OS.get_name() != "Android":
+		return
+	if not Engine.has_singleton("PoingGodotAdMob"):
+		return
+	var icb := OnInitializationCompleteListener.new()
+	icb.on_initialization_complete = func(_status: InitializationStatus) -> void:
+		admob_preload_inter()
+		admob_preload_rewarded()
+	MobileAds.initialize(icb)
+	admob_on = true
+
+
+func admob_preload_inter() -> void:
+	if not admob_on or admob_inter_loading or admob_inter != null:
+		return
+	admob_inter_loading = true
+	var cb := InterstitialAdLoadCallback.new()
+	cb.on_ad_loaded = func(ad: InterstitialAd) -> void:
+		admob_inter_loading = false
+		admob_inter = ad
+		ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void:
+			admob_inter = null
+			admob_preload_inter()
+		ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void:
+			admob_inter = null
+			admob_preload_inter()
+	cb.on_ad_failed_to_load = func(_e: LoadAdError) -> void:
+		admob_inter_loading = false
+	InterstitialAdLoader.new().load(AD_UNIT_INTER, AdRequest.new(), cb)
+
+
+func admob_preload_rewarded() -> void:
+	if not admob_on or admob_rw_loading or admob_rw != null:
+		return
+	admob_rw_loading = true
+	var cb := RewardedAdLoadCallback.new()
+	cb.on_ad_loaded = func(ad: RewardedAd) -> void:
+		admob_rw_loading = false
+		admob_rw = ad
+		ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void:
+			admob_rw = null
+			admob_preload_rewarded()
+		ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void:
+			admob_rw = null
+			admob_preload_rewarded()
+	cb.on_ad_failed_to_load = func(_e: LoadAdError) -> void:
+		admob_rw_loading = false
+	RewardedAdLoader.new().load(AD_UNIT_REWARD, AdRequest.new(), cb)
+
+
 func start_ad(kind: String) -> void:
 	ad_kind = kind
+	if admob_on:
+		if kind == "interstitial" and admob_inter != null:
+			admob_inter.show()
+			return
+		if kind != "interstitial" and admob_rw != null:
+			ad_rw_kind = kind
+			var lis := OnUserEarnedRewardListener.new()
+			lis.on_user_earned_reward = func(_item: RewardedItem) -> void:
+				grant_ad_reward(ad_rw_kind, false)
+			admob_rw.show(lis)
+			return
 	ad_t = 5.0
 	if ad_claim:
 		ad_claim.text = "Close ad in 5s" if kind == "interstitial" else "Reward in 5s"
@@ -1582,26 +1654,33 @@ func start_ad(kind: String) -> void:
 	open_modal(ad_panel)
 
 
-func ad_claim_pressed() -> void:
-	if ad_t > 0.0:
-		return
-	if ad_kind == "gems":
+func grant_ad_reward(kind: String, mock: bool) -> void:
+	var tag := " (test ad)" if mock else ""
+	if kind == "gems":
 		dia += 25
-		toast("+25 diamonds (test ad)")
-	elif ad_kind == "coins":
+		toast("+25 diamonds" + tag)
+	elif kind == "coins":
 		wallet += 100
-		toast("+100 coins (test video ad)")
-	elif ad_kind == "shield":
+		toast("+100 coins" + tag)
+	elif kind == "shield":
 		shields += 1
 		revive_used = true
-		toast("+1 shield for next run (test ad)")
-	elif ad_kind == "interstitial":
+		toast("+1 shield for next run" + tag)
+	elif kind == "interstitial" and mock:
 		toast("Test ad done (mock)")
 	save_settings()
 	play_sfx("coin")
-	close_modal()
 	refresh_hud()
 	refresh_store()
+
+
+func ad_claim_pressed() -> void:
+	if ad_t > 0.0:
+		return
+	var k := ad_kind
+	ad_kind = ""
+	grant_ad_reward(k, true)
+	close_modal()
 
 
 func build_login(layer: Node) -> void:
@@ -2878,7 +2957,7 @@ func build_menu(layer: Node) -> void:
 	play_btn.offset_bottom = -ins_b
 	play_btn.pivot_offset = Vector2(195, 62)
 	menu_box.add_child(play_btn)
-	revive_btn = menu_button("REVIVE + SHIELD (test ad)", 320, func() -> void:
+	revive_btn = menu_button("REVIVE + SHIELD (watch ad)", 320, func() -> void:
 		start_ad("shield"))
 	revive_btn.add_theme_font_size_override("font_size", 24)
 	revive_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -3292,7 +3371,7 @@ func refresh_store() -> void:
 	adr.add_theme_constant_override("separation", 8)
 	adr.add_child(badge_icon(Color(1.0, 0.85, 0.2), "diamond", Color(1, 1, 1), 44.0))
 	var adb := Button.new()
-	adb.text = "FREE 25 DIAMONDS  -  watch a test ad (mock)"
+	adb.text = "FREE 25 DIAMONDS  -  watch an ad"
 	adb.add_theme_font_size_override("font_size", 20)
 	adb.custom_minimum_size = Vector2(0, 52)
 	adb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3304,7 +3383,7 @@ func refresh_store() -> void:
 	vdr.add_theme_constant_override("separation", 8)
 	vdr.add_child(badge_icon(Color(0.4, 1.0, 0.6), "coins", Color(1, 1, 1), 44.0))
 	var vdb := Button.new()
-	vdb.text = "FREE 100 COINS  -  watch a video ad (mock)"
+	vdb.text = "FREE 100 COINS  -  watch an ad"
 	vdb.add_theme_font_size_override("font_size", 20)
 	vdb.custom_minimum_size = Vector2(0, 52)
 	vdb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3709,10 +3788,10 @@ func build_settings(layer: Node) -> void:
 	make_toggle_row(vb, "Vibration (haptics)", haptics_on, func(v: bool) -> void:
 		haptics_on = v
 		save_settings())
-	make_toggle_row(vb, "Test ads (mock)", ads_mock, func(v: bool) -> void:
+	make_toggle_row(vb, "Ads (support the dev)", ads_mock, func(v: bool) -> void:
 		ads_mock = v
 		save_settings()
-		toast("Mock test ads " + ("ON" if v else "OFF")))
+		toast("Ads " + ("ON" if v else "OFF")))
 
 
 func set_control_feel(sv: float, nm: String) -> void:
@@ -7993,3 +8072,4 @@ func build_emote_wheel(layer: Node) -> void:
 func open_emote_wheel() -> void:
 	play_sfx("whoosh", -5.0)
 	open_modal(emote_wheel)
+ 
