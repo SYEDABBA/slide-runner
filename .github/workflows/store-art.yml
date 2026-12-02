@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'store-art-src/art.b64'
+      - '.github/workflows/store-art.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack art
         run: |
-          base64 -d store-art-src/art.b64 | tar xz
+          tr -d ' \r\n' < store-art-src/art.b64 | base64 -d | tar xz
           ls -la store-art
       - name: Commit art
         run: |
