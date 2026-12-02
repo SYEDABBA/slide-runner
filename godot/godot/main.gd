@@ -113,6 +113,9 @@ var fb_uid := ""
 var fb_status := "off"
 var fb_msg := ""
 var fb_lbl: Label = null
+var gsi = null
+var gsi_connected := false
+var gsi_busy := false
 var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
@@ -1717,8 +1720,7 @@ func build_login(layer: Node) -> void:
 	g.add_theme_color_override("font_hover_color", Color(0.1, 0.12, 0.2))
 	g.add_theme_color_override("font_pressed_color", Color(0.1, 0.12, 0.2))
 	g.add_theme_color_override("font_focus_color", Color(0.3, 0.6, 1.0))
-	g.pressed.connect(func() -> void:
-		finish_login("google"))
+	g.pressed.connect(google_signin_start)
 	vb.add_child(g)
 	fb_lbl = Label.new()
 	fb_lbl.text = "Cloud: " + fb_status
@@ -1734,11 +1736,64 @@ func build_login(layer: Node) -> void:
 		finish_login("guest"))
 	vb.add_child(gst)
 	var info := Label.new()
-	info.text = "This build signs you in on this device. Full Google account sync turns on after the free Google Cloud setup (steps sent in chat)."
+	info.text = "Google sign-in saves your name, coins, skins and progress to your Google account. Guest keeps progress on this device only."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 18)
 	info.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
 	vb.add_child(info)
+
+
+func google_signin_start() -> void:
+	if OS.get_name() == "Android" and Engine.has_singleton("GodotGoogleSignIn") and str(fb_cfg.get("webcid", "")) != "":
+		if gsi_busy:
+			return
+		gsi_busy = true
+		gsi = Engine.get_singleton("GodotGoogleSignIn")
+		if not gsi_connected:
+			gsi.sign_in_success.connect(google_signin_ok)
+			gsi.sign_in_failed.connect(google_signin_fail)
+			gsi_connected = true
+		gsi.initialize(str(fb_cfg["webcid"]))
+		fb_msg = "Opening Google sign-in..."
+		fb_refresh_lbl()
+		gsi.signInWithGoogleButton()
+	else:
+		finish_login("google")
+
+
+func google_signin_ok(id_token: String, email: String, dname: String) -> void:
+	var url := "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" + str(fb_cfg["key"])
+	var payload := {"postBody": "id_token=" + id_token + "&providerId=google.com", "requestUri": "http://localhost", "returnSecureToken": true}
+	fb_request(url, payload, func(code: int, body: String) -> void:
+		gsi_busy = false
+		var j = JSON.parse_string(body)
+		if code == 200 and j != null and j.has("idToken"):
+			fb_token = str(j["idToken"])
+			fb_uid = str(j["localId"])
+			fb_status = "on"
+			fb_msg = "Google: " + email
+			if dname != "":
+				pname = dname.left(14)
+			login_provider = "google"
+			signed_in = true
+			save_settings()
+			play_sfx("coin", -6.0)
+			toast("Signed in as " + email)
+			close_modal()
+			refresh_hud()
+			fb_save_profile()
+			fb_refresh_lbl()
+		else:
+			fb_msg = "Firebase link failed, try again."
+			fb_refresh_lbl()
+			toast("Google sign-in failed at Firebase"))
+
+
+func google_signin_fail(err: String) -> void:
+	gsi_busy = false
+	fb_msg = "Google sign-in: " + err.left(80)
+	fb_refresh_lbl()
+	toast("Google sign-in failed")
 
 
 func finish_login(provider: String) -> void:
@@ -4755,7 +4810,12 @@ func fb_init() -> void:
 			key = str(ak[0].get("current_key", ""))
 	if pid == "" or key == "":
 		return
-	fb_cfg = {"pid": pid, "key": key}
+	var webcid := ""
+	if cl.size() > 0:
+		for oc in cl[0].get("oauth_client", []):
+			if int(oc.get("client_type", 0)) == 3:
+				webcid = str(oc.get("client_id", ""))
+	fb_cfg = {"pid": pid, "key": key, "webcid": webcid}
 	fb_status = "needs setup"
 	fb_msg = "Config loaded. Enable Anonymous sign-in + Firestore in Firebase console."
 
