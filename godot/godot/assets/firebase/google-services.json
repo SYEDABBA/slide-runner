@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "566236305139-b5rvdle0tjvbkhikeo322q054mnlbi2t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.syedabba.sliderunner",
+            "certificate_hash": "74ca141eef2f2155ff024b4e80ae2cb95b1f42bb"
+          }
+        },
+        {
           "client_id": "566236305139-isj6unef5vu3tng5e1ec9qjcgtb6arcm.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
