@@ -49,6 +49,14 @@ jobs:
           cp -r /tmp/admobx/poing-godot-admob/addons/admob godot/godot/addons/
           mkdir -p godot/godot/addons/admob/android/bin
           unzip -q /tmp/admobtpl.zip "ads/*" package.gd -d godot/godot/addons/admob/android/bin
+          GB=https://raw.githubusercontent.com/NiqueWrld/GodotGoogleSignIn/main/addons/GodotGoogleSignIn
+          mkdir -p godot/godot/addons/GodotGoogleSignIn/bin/release
+          curl -sL -o godot/godot/addons/GodotGoogleSignIn/plugin.cfg $GB/plugin.cfg
+          curl -sL -o godot/godot/addons/GodotGoogleSignIn/export_plugin.gd $GB/export_plugin.gd
+          curl -sL -o godot/godot/addons/GodotGoogleSignIn/export_plugin.gd.uid $GB/export_plugin.gd.uid
+          curl -sL -o godot/godot/addons/GodotGoogleSignIn/bin/release/GodotGoogleSignIn-release.aar $GB/bin/release/GodotGoogleSignIn-release.aar
+          sed -i 's|_plugin_name + "/bin/release/" + _plugin_name + "-release.aar"|"res://addons/GodotGoogleSignIn/bin/release/GodotGoogleSignIn-release.aar"|g' godot/godot/addons/GodotGoogleSignIn/export_plugin.gd
+          grep -n "res://" godot/godot/addons/GodotGoogleSignIn/export_plugin.gd
           mkdir -p godot/godot/android/build
           echo "4.3.stable" > godot/godot/android/.build_version
           touch godot/godot/android/build/.gdignore
