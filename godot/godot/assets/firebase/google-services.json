@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "566236305139",
+    "project_id": "slide-runner",
+    "storage_bucket": "slide-runner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:566236305139:android:77a4ff700a99ffd1290986",
+        "android_client_info": {
+          "package_name": "com.syedabba.sliderunner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9BnMDLL45AHmKu0-95rj4PX6ELS0SN2o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
