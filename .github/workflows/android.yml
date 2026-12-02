@@ -19,6 +19,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Generate game assets (textures + music)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pip > /dev/null 2>&1 || true
+          pip3 install --quiet pillow numpy
+          python3 godot/godot/tools/gen_assets.py
+          ls -la godot/godot/assets/tex godot/godot/assets/music
       - name: Install Godot and export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_linux.x86_64.zip
