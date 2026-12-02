@@ -39,7 +39,23 @@ jobs:
       - name: Android SDK pieces
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" "platform-tools"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "build-tools;35.0.0" "platforms;android-34" "platforms;android-35" "platform-tools"
+      - name: Install AdMob plugin and Android gradle build template
+        run: |
+          curl -sL -o /tmp/admob.zip https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.0.0/poing-godot-admob-v5.0.0.zip
+          curl -sL -o /tmp/admobtpl.zip https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.0.0/android-template-v4.3.0.zip
+          mkdir -p /tmp/admobx godot/godot/addons
+          unzip -q /tmp/admob.zip "poing-godot-admob/addons/admob/gdscript/*" "poing-godot-admob/addons/admob/internal/*" "poing-godot-admob/addons/admob/assets/*" "poing-godot-admob/addons/admob/admob.gd" "poing-godot-admob/addons/admob/admob.gd.uid" "poing-godot-admob/addons/admob/plugin.cfg" "poing-godot-admob/addons/admob/LICENSE" -d /tmp/admobx
+          cp -r /tmp/admobx/poing-godot-admob/addons/admob godot/godot/addons/
+          mkdir -p godot/godot/addons/admob/android/bin
+          unzip -q /tmp/admobtpl.zip "ads/*" package.gd -d godot/godot/addons/admob/android/bin
+          mkdir -p godot/godot/android/build
+          echo "4.3.stable" > godot/godot/android/.build_version
+          touch godot/godot/android/build/.gdignore
+          unzip -q ~/.local/share/godot/export_templates/${GV}.stable/android_source.zip -d godot/godot/android/build
+          sed -i -E "s/compileSdk\s*: 34/compileSdk         : 35/; s/buildTools\s*: '34\.0\.0'/buildTools         : '35.0.0'/" godot/godot/android/build/app/config.gradle
+          echo "android.suppressUnsupportedCompileSdk=35" >> godot/godot/android/build/gradle.properties
+          ls godot/godot/addons/admob godot/godot/android/build
       - name: Signing key and editor settings
         env:
           KS_B64: ${{ secrets.SLIDE_KEYSTORE_B64 }}
