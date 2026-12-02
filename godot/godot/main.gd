@@ -1754,9 +1754,9 @@ func google_signin_start() -> void:
 			gsi.sign_in_failed.connect(google_signin_fail)
 			gsi_connected = true
 		gsi.initialize(str(fb_cfg["webcid"]))
-		fb_msg = "Opening Google sign-in..."
+		fb_msg = "Choose your Google account..."
 		fb_refresh_lbl()
-		gsi.signInWithGoogleButton()
+		gsi.signInWithAccountChooser()
 	else:
 		finish_login("google")
 
