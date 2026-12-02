@@ -102,6 +102,7 @@ var total_dist := 0.0
 var best_combo := 0
 var unlocked: Array = [0]
 var equipped := 0
+var skin_var := []
 var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
@@ -166,6 +167,8 @@ var last_wave := 0
 var best_mode: Array = [0, 0, 0, 0, 0]
 var bots: Array = []
 var race_z0 := 0.0
+var race_slots := 3
+var custom_race := false
 var hud_mode: Label
 var mode_box: VBoxContainer
 var arena: Node3D = null
@@ -283,6 +286,7 @@ var ow_lb_panel: Panel = null
 var ow_lb_box: VBoxContainer = null
 var ow_photo_done := false
 const RELAY := "wss://slide-runner-relay.onrender.com"
+const APK_URL := "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk"
 const PEER_POS := [Vector3(-3.2, 0.1, -1.8), Vector3(3.2, 0.1, -1.8), Vector3(-5.2, 0.1, -3.2), Vector3(5.2, 0.1, -3.2), Vector3(-2.0, 0.1, -3.8), Vector3(2.0, 0.1, -3.8), Vector3(0.0, 0.1, -4.6)]
 const EMOTES := [["VICTORY POSE", "Leap up and strike a champion pose."], ["VIBE DANCE", "Groovy side-to-side steps."], ["WAVE / HYPE", "A big excited wave at the squad."], ["BACKFLIP", "Full mid-air backflip."], ["CELEBRATE", "Double-spin celebration."], ["LAUGH / FLEX", "Belly laugh into a flex."]]
 const EMOTE_DUR := [1.6, 2.4, 1.8, 1.4, 2.0, 2.0]
@@ -547,6 +551,7 @@ func load_settings() -> void:
 		best_combo = int(cf.get_value("p", "best_combo", 0))
 		unlocked = cf.get_value("p", "unlocked", [0])
 		equipped = int(cf.get_value("p", "equipped", 0))
+		skin_var = cf.get_value("p", "skin_var", [])
 		best_map = cf.get_value("p", "best_map", [0, 0, 0, 0])
 		streak = int(cf.get_value("p", "streak", 0))
 		last_day = int(cf.get_value("p", "last_day", 0))
@@ -614,6 +619,7 @@ func save_settings() -> void:
 	cf.set_value("p", "best_combo", best_combo)
 	cf.set_value("p", "unlocked", unlocked)
 	cf.set_value("p", "equipped", equipped)
+	cf.set_value("p", "skin_var", skin_var)
 	cf.set_value("p", "best_map", best_map)
 	cf.set_value("p", "streak", streak)
 	cf.set_value("p", "last_day", last_day)
@@ -1129,8 +1135,40 @@ func entry_start() -> void:
 			play_sfx("coin", -4.0)
 
 
+const SKIN_VAR_NAMES := ["Original", "Frost", "Sunset"]
+
+
+func skin_variant_col(c: Color, v: int) -> Color:
+	if v <= 0:
+		return c
+	var h: float = c.h
+	var s: float = c.s
+	var val: float = c.v
+	if v == 1:
+		h = fposmod(h + 0.52, 1.0)
+		s = clampf(s * 0.85, 0.0, 1.0)
+		val = clampf(val * 1.08, 0.05, 1.0)
+	else:
+		h = fposmod(h + 0.08, 1.0)
+		s = clampf(s * 1.1, 0.0, 1.0)
+	return Color.from_hsv(h, s, val)
+
+
+func skin_at(i: int) -> Dictionary:
+	var sk: Dictionary = SKINS[i].duplicate()
+	var v := 0
+	if i < skin_var.size():
+		v = int(skin_var[i]) % 3
+	if v > 0:
+		sk["body"] = skin_variant_col(sk["body"], v)
+		sk["belly"] = skin_variant_col(sk["belly"], v)
+		sk["ear"] = skin_variant_col(sk["ear"], v)
+		sk["n"] = str(sk["n"]) + " (" + SKIN_VAR_NAMES[v] + ")"
+	return sk
+
+
 func apply_skin() -> void:
-	var sk: Dictionary = SKINS[view_skin()]
+	var sk: Dictionary = skin_at(view_skin())
 	set_col(body_a, sk["body"])
 	set_col(head_a, sk["body"])
 	set_col(muzzle_a, sk["belly"])
@@ -2245,7 +2283,27 @@ func refresh_room() -> void:
 			toast("Voice chat not available yet: no free voice server. Mic is a local toggle only.")
 		refresh_room())
 	row2.add_child(mb)
+	var shb := Button.new()
+	shb.text = "SHARE CODE"
+	shb.add_theme_font_size_override("font_size", 20)
+	shb.custom_minimum_size = Vector2(190, 52)
+	shb.pressed.connect(share_room_code)
+	row2.add_child(shb)
 	room_box.add_child(row2)
+	var ct := Label.new()
+	ct.text = "CUSTOM MATCH (bots fill empty slots; friends join by code):"
+	ct.add_theme_font_size_override("font_size", 20)
+	room_box.add_child(ct)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 6)
+	for sz in [["SOLO", 0], ["1V1", 1], ["2V2", 3], ["4V4", 7]]:
+		var b2 := Button.new()
+		b2.text = String(sz[0])
+		b2.add_theme_font_size_override("font_size", 20)
+		b2.custom_minimum_size = Vector2(120, 52)
+		b2.pressed.connect(start_custom_race.bind(int(sz[1])))
+		crow.add_child(b2)
+	room_box.add_child(crow)
 	var who := Label.new()
 	var names: Array = []
 	for i in range(2):
@@ -2306,6 +2364,28 @@ func room_bot_pressed() -> void:
 	else:
 		toast("Room full (2 bot slots)")
 	refresh_room()
+
+
+func share_room_code() -> void:
+	if net_state != 2 or net_room == "":
+		toast("Pehle CREATE ROOM karo: uska code yahan se share hoga.")
+		return
+	var txt := "Slide Runner me mere room me aa! Room code: %s  |  Free APK: %s" % [net_room, APK_URL]
+	DisplayServer.clipboard_set(txt)
+	play_sfx("ui")
+	toast("Room code copied! Ab WhatsApp pe bhej do.")
+
+
+func start_custom_race(bots_n: int) -> void:
+	play_sfx("ui")
+	custom_race = true
+	race_slots = bots_n
+	cur_mode = 1
+	save_settings()
+	close_modal()
+	if net_state != 2:
+		net_connect("")
+	start_game()
 
 
 func net_connect(code: String) -> void:
@@ -2822,6 +2902,16 @@ func cine_tint_mode(i: int) -> void:
 	toast("Previewing " + str(MODES[i][0]))
 
 
+func preview_map(i: int) -> void:
+	cine_tint(i)
+	start_cine(MAP_SHORT[i] + "  -  GAMEPLAY PREVIEW", i, -1)
+
+
+func preview_mode(i: int) -> void:
+	cine_tint_mode(i)
+	start_cine(str(MODES[i][0]) + "  -  GAMEPLAY PREVIEW", -1, i)
+
+
 func open_mode() -> void:
 	refresh_mode()
 	open_modal(mode_panel)
@@ -2855,9 +2945,7 @@ func refresh_mode() -> void:
 		pv.text = "Preview"
 		pv.add_theme_font_size_override("font_size", 24)
 		pv.custom_minimum_size = Vector2(200, 54)
-		pv.pressed.connect(func() -> void:
-			cine_tint_mode(i)
-			start_cine(str(MODES[i][0]) + "  -  GAMEPLAY PREVIEW", -1, i))
+		pv.pressed.connect(preview_mode.bind(i))
 		hr.add_child(pv)
 		row.add_child(hr)
 		mode_box.add_child(row)
@@ -3609,9 +3697,7 @@ func refresh_maps() -> void:
 		pv2.text = "Preview"
 		pv2.add_theme_font_size_override("font_size", 24)
 		pv2.custom_minimum_size = Vector2(130, 56)
-		pv2.pressed.connect(func() -> void:
-			cine_tint(i)
-			start_cine(MAP_SHORT[i] + "  -  GAMEPLAY PREVIEW", i, -1))
+		pv2.pressed.connect(preview_map.bind(i))
 		hr2.add_child(pv2)
 		card.add_child(hr2)
 		grid.add_child(card)
@@ -3987,7 +4073,7 @@ func refresh_skins() -> void:
 	em.pressed.connect(emote_pressed)
 	skins_box.add_child(em)
 	for i in range(SKINS.size()):
-		var sk: Dictionary = SKINS[i]
+		var sk: Dictionary = skin_at(i)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		var rc := Color(0.9, 0.75, 0.2) if int(sk["cost"]) >= 600 or int(sk.get("dia", 0)) > 0 else (Color(0.3, 0.85, 1.0) if int(sk["cost"]) > 0 else Color(0.6, 0.65, 0.75))
@@ -4004,6 +4090,14 @@ func refresh_skins() -> void:
 		tb.custom_minimum_size = Vector2(60, 50)
 		tb.pressed.connect(try_skin.bind(i))
 		row.add_child(tb)
+		if unlocked.has(i):
+			var cvb := Button.new()
+			cvb.text = SKIN_VAR_NAMES[int(skin_var[i]) % 3] if i < skin_var.size() else SKIN_VAR_NAMES[0]
+			cvb.add_theme_font_size_override("font_size", 16)
+			cvb.custom_minimum_size = Vector2(110, 50)
+			cvb.tooltip_text = "Cycle color variant"
+			cvb.pressed.connect(cycle_skin_variant.bind(i))
+			row.add_child(cvb)
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 20)
 		b.custom_minimum_size = Vector2(104, 50)
@@ -4024,6 +4118,17 @@ func refresh_skins() -> void:
 			b.pressed.connect(buy_skin.bind(i))
 		row.add_child(b)
 		skins_box.add_child(row)
+
+
+func cycle_skin_variant(i: int) -> void:
+	while skin_var.size() < SKINS.size():
+		skin_var.append(0)
+	skin_var[i] = (int(skin_var[i]) + 1) % 3
+	play_sfx("ui")
+	if view_skin() == i:
+		apply_skin()
+	save_settings()
+	refresh_skins()
 
 
 func equip_skin(i: int) -> void:
@@ -4838,6 +4943,9 @@ func start_game() -> void:
 	mode_score = -1
 	reset_game()
 	if mode_run == 1:
+		if not custom_race:
+			race_slots = 3
+		custom_race = false
 		mode_room = "R-%04d" % rng.randi_range(1000, 9999)
 		setup_race()
 		freeze_t = 3.4
@@ -5070,6 +5178,10 @@ func _process(delta: float) -> void:
 			play_emote(3)
 		elif which.begins_with("c"):
 			try_skin(clampi(int(which.substr(1)), 0, SKINS.size() - 1))
+		elif which.begins_with("prev"):
+			preview_map(clampi(int(which.substr(4)), 0, 7))
+		elif which.begins_with("join"):
+			net_connect(which.substr(4).to_upper())
 		elif which == "modes":
 			refresh_mode()
 			open_modal(mode_panel)
@@ -5957,8 +6069,10 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 				w1.rotation.z = PI / 2.0
 				var w2 := add_cyl(n, 0.55, 0.55, 0.4, Vector3(wx, 0.55, -0.9), Color(0.1, 0.1, 0.1))
 				w2.rotation.z = PI / 2.0
-		o["w"] = 1.6
-		o["d"] = 1.6
+		var ksz := {2: Vector2(1.2, 1.1), 3: Vector2(0.8, 0.8), 4: Vector2(1.5, 0.4), 5: Vector2(1.5, 1.0), 6: Vector2(0.8, 0.8), 7: Vector2(1.1, 1.1), 0: Vector2(1.5, 0.7)}
+		var kv: Vector2 = ksz.get(cur_map, Vector2(0.9, 1.4))
+		o["w"] = kv.x
+		o["d"] = kv.y
 	elif kind == 2:
 		var ramp := add_box(n, Vector3(3.4, 0.3, 5.0), Vector3(0, 0.5, 0), Color(1.0, 0.8, 0.1), 0.5)
 		ramp.rotation.x = deg_to_rad(14.0)
@@ -6034,13 +6148,13 @@ func check_hits() -> void:
 			continue
 		if int(o["k"]) == 1 and not o.get("near", false) and absf(float(o["z"]) - pz) < float(o["d"]) and py < 3.2:
 			var ndu := absf(u - float(o["u"]))
-			if ndu > float(o["w"]) + 0.7 and ndu < float(o["w"]) + 1.7:
+			if ndu > float(o["w"]) + 0.4 and ndu < float(o["w"]) + 1.5:
 				o["near"] = true
 				near_count += 1
 				call_out("CLOSE CALL!", 5, 3)
-		if absf(float(o["z"]) - pz) > float(o["d"]) + 0.8:
+		if absf(float(o["z"]) - pz) > float(o["d"]) + 0.45:
 			continue
-		if absf(u - float(o["u"])) > float(o["w"]) + 0.7:
+		if absf(u - float(o["u"])) > float(o["w"]) + 0.4:
 			continue
 		var k: int = int(o["k"])
 		if k == 0:
@@ -6447,12 +6561,12 @@ func pick_name(used: Array) -> String:
 func setup_race() -> void:
 	race_z0 = player.position.z
 	var used: Array = []
-	var lanes := [-4.0, 4.0, -2.0]
-	for i in range(3):
+	var lanes := [-4.0, 4.0, -2.0, 2.0, 0.0, -5.2, 5.2]
+	for i in range(race_slots):
 		var n := bot_rig(rng.randi_range(0, 5))
 		add_child(n)
 		bots.append({"n": n, "name": pick_name(used), "lane": lanes[i], "u": lanes[i], "dist": 0.0, "sp": 20.0, "skill": 0.93 + rng.randf() * 0.07, "ph": rng.randf() * 6.0, "t": 0.0, "surge": 0.0, "ahead": false})
-	hud_mode.text = "Room %s (bots)" % mode_room
+	hud_mode.text = "Room %s (%d bot rivals)" % [mode_room, race_slots]
 
 
 func update_bots(delta: float) -> void:
@@ -6568,7 +6682,7 @@ func setup_arena() -> void:
 	update_arena_visuals(0.0)
 	update_camera(1.0)
 	hud_dist.text = "ARENA"
-	hud_mode.text = "Room %s (bots)" % mode_room
+	hud_mode.text = "Room %s (%d bot rivals)" % [mode_room, race_slots]
 
 
 func arena_dash() -> void:
