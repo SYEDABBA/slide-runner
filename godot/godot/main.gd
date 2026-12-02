@@ -163,7 +163,7 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
-const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."]]
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (bots)", "Race 3 AI racers to the 1200 m finish. Slipstream behind rivals, overtake for a boost, podium rewards."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."], ["Canal & Farm Rush", "One seamless hybrid run: sakura canal, railway bridges and blue waterslide tunnels flow into golden wheat fields with barns, windmills, sheep, hay bales and boost ramps."]]
 const RACE_LEN := 1200.0
 const ARENA := Vector3(-300, 60, 300)
 var cur_mode := 0
@@ -464,7 +464,9 @@ func is_tunnel(idx: int) -> bool:
 	return idx >= 3 and idx % 6 == 4
 
 
-func zone_of(_idx: int) -> int:
+func zone_of(idx: int) -> int:
+	if mode_run == 9:
+		return (idx / 5) % 2
 	return cur_map
 
 
@@ -517,7 +519,7 @@ func _ready() -> void:
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 7)
 	if mode_arg >= 0:
-		cur_mode = clampi(mode_arg, 0, 8)
+		cur_mode = clampi(mode_arg, 0, MODES.size() - 1)
 	build_world()
 	build_player()
 	build_ui()
@@ -562,7 +564,7 @@ func load_settings() -> void:
 		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
 		haptics_on = bool(cf.get_value("g", "haptics", true))
 		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
-		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, 8)
+		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, MODES.size() - 1)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
 		total_dist = float(cf.get_value("p", "total_dist", 0.0))
@@ -611,7 +613,7 @@ func load_settings() -> void:
 		unlocked.append(0)
 	while best_map.size() < 8:
 		best_map.append(0)
-	while best_mode.size() < 9:
+	while best_mode.size() < 10:
 		best_mode.append(0)
 	while pu_lvl.size() < 6:
 		pu_lvl.append(0)
@@ -6099,6 +6101,8 @@ func map_cols(zn: int) -> Array:
 
 
 func tun_cols() -> Array:
+	if mode_run == 9:
+		return [Color(0.2, 0.6, 1.0), Color(0.35, 0.75, 1.0)]
 	if cur_map == 4:
 		return [Color(0.9, 0.1, 0.8), Color(0.1, 0.9, 0.95)]
 	if cur_map == 5:
