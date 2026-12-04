@@ -847,6 +847,14 @@ func build_world() -> void:
 	env.ambient_light_energy = 0.75
 	env.fog_enabled = true
 	env.fog_density = 0.006
+	if preset >= 1:
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.glow_bloom = 0.08
+		env.glow_hdr_threshold = 0.9
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.07
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -6008,7 +6016,7 @@ func update_camera(delta: float) -> void:
 	var roll_t := clampf(-turn * 1.6 - (u_target - u) * 0.02, -0.18, 0.18)
 	cam_roll = lerpf(cam_roll, roll_t, minf(1.0, delta * 3.0))
 	cam.rotate_object_local(Vector3(0, 0, 1), cam_roll)
-	var tf := 75.0
+	var tf := 75.0 + clampf((speed - 24.0) * 0.22, 0.0, 8.0)
 	if boost_t > 0.0:
 		tf = FOVB[preset]
 	elif py > 0.5:
