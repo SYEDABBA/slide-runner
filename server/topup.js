@@ -169,6 +169,7 @@ module.exports = {
     let u;
     try { u = new URL(req.url, 'http://x'); } catch (e) { return false; }
     if (!u.pathname.startsWith('/topup/')) return false;
+    if (process.env.TOPUP_PROVIDER === 'manual') return require('./topup_manual').handle(req, res, u);
     route(req, res, u).catch(() => { try { send(res, 500, { ok: false }); } catch (e) {} });
     return true;
   },
