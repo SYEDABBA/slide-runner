@@ -16,7 +16,20 @@ const FILE = '/tmp/topup_claimed.json';
 let claimed = new Set();
 try { claimed = new Set(JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch (e) {}
 function saveClaimed() { try { fs.writeFileSync(FILE, JSON.stringify([...claimed])); } catch (e) {} }
-const live = () => ENABLED && APP && SECRET;
+const RZP = process.env.TOPUP_PROVIDER === 'razorpay';
+const RZP_ID = process.env.RAZORPAY_KEY_ID || '';
+const RZP_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+async function rz(path, method, body) {
+  const r = await fetch('https://api.razorpay.com/v1' + path, {
+    method,
+    headers: { Authorization: 'Basic ' + Buffer.from(RZP_ID + ':' + RZP_SECRET).toString('base64'), 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  return { code: r.status, j };
+}
+const live = () => ENABLED && (RZP ? RZP_ID && RZP_SECRET : APP && SECRET);
 
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -51,6 +64,10 @@ async function route(req, res, u) {
   if (p === '/topup/config') return send(res, 200, { enabled: !!live(), packs: Object.values(PACKS) });
   if (p === '/topup/done') return html(res, '<h2>Payment page closed</h2><p>Go back to Slide Runner and tap "I have paid - check my payment".</p>');
   if (!live()) return send(res, 503, { ok: false, error: 'topup_off' });
+  if (RZP && p === '/topup/pay') {
+    const oid = cleanId(u.searchParams.get('oid'), 60);
+    return html(res, '<p>Opening secure payment...</p><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>var o=new Razorpay({key:' + JSON.stringify(RZP_ID) + ',order_id:' + JSON.stringify(oid) + ',name:"Slide Runner",handler:function(){location.href="/topup/done";},modal:{ondismiss:function(){location.href="/topup/done";}}});o.open();</script>');
+  }
   if (p === '/topup/pay') {
     const sid = String(u.searchParams.get('sid') || '').replace(/[^A-Za-z0-9_-]/g, '');
     return html(res, '<p>Opening secure payment...</p><script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script><script>Cashfree({mode:"' + (PROD ? 'production' : 'sandbox') + '"}).checkout({paymentSessionId:"' + sid + '",redirectTarget:"_self"});</script>');
@@ -60,6 +77,11 @@ async function route(req, res, u) {
     const pk = PACKS[String(m.pack || '')];
     const uid = cleanId(m.uid, 40);
     if (!pk || uid.length < 4) return send(res, 400, { ok: false, error: 'bad_request' });
+    if (RZP) {
+      const rr = await rz('/orders', 'POST', { amount: pk.inr * 100, currency: 'INR', receipt: 'SR' + Date.now(), notes: { pack: pk.id, uid } });
+      if (rr.code >= 300 || !rr.j.id) return send(res, 502, { ok: false, error: 'gateway' });
+      return send(res, 200, { ok: true, order_id: rr.j.id, pay_url: SELF + '/topup/pay?oid=' + encodeURIComponent(rr.j.id) });
+    }
     const oid = 'SR_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
     const r = await cf('/orders', 'POST', {
       order_id: oid, order_amount: pk.inr, order_currency: 'INR', order_note: pk.id,
@@ -72,6 +94,16 @@ async function route(req, res, u) {
   if ((p === '/topup/status' || p === '/topup/claim')) {
     const oid = cleanId(u.searchParams.get('order_id'), 60);
     if (!oid) return send(res, 400, { ok: false });
+    if (RZP) {
+      const q = await rz('/orders/' + oid, 'GET');
+      if (q.code !== 200) return send(res, 404, { ok: false });
+      const kp = PACKS[String((q.j.notes || {}).pack || '')];
+      const pd = q.j.status === 'paid' && kp && Number(q.j.amount_paid) === kp.inr * 100;
+      if (!pd) return send(res, 200, { ok: true, paid: false, status: q.j.status || '' });
+      if (claimed.has(oid)) return send(res, 200, { ok: true, paid: true, dia: 0, already: true });
+      if (p === '/topup/claim') { claimed.add(oid); saveClaimed(); }
+      return send(res, 200, { ok: true, paid: true, dia: kp.dia, already: false });
+    }
     const r = await cf('/orders/' + oid, 'GET');
     if (r.code !== 200) return send(res, 404, { ok: false });
     const pk = PACKS[String(r.j.order_note || '')];
