@@ -1,0 +1,94 @@
+// Slide Runner top-up (Cashfree). OFF unless TOPUP_ENABLED=1 and keys are set in the host environment.
+const fs = require('fs');
+const ENABLED = process.env.TOPUP_ENABLED === '1';
+const APP = process.env.CASHFREE_APP_ID || '';
+const SECRET = process.env.CASHFREE_SECRET || '';
+const PROD = process.env.CASHFREE_ENV === 'production';
+const API = PROD ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
+const SELF = process.env.PUBLIC_URL || 'https://slide-runner-relay.onrender.com';
+// Server-side price list. The app can never set a price.
+const PACKS = {
+  mini: { id: 'mini', name: 'Mini', dia: 80, inr: 19 },
+  super: { id: 'super', name: 'Super', dia: 300, inr: 49 },
+  royal: { id: 'royal', name: 'Royal', dia: 980, inr: 149 },
+};
+const FILE = '/tmp/topup_claimed.json';
+let claimed = new Set();
+try { claimed = new Set(JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch (e) {}
+function saveClaimed() { try { fs.writeFileSync(FILE, JSON.stringify([...claimed])); } catch (e) {} }
+const live = () => ENABLED && APP && SECRET;
+
+function send(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+  res.end(JSON.stringify(obj));
+}
+function html(res, body) {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;text-align:center;padding:24px">' + body);
+}
+function readBody(req) {
+  return new Promise((ok) => {
+    let b = '';
+    req.on('data', (c) => { b += c; if (b.length > 4096) req.destroy(); });
+    req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } });
+    req.on('error', () => ok({}));
+  });
+}
+async function cf(path, method, body) {
+  const r = await fetch(API + path, {
+    method,
+    headers: { 'x-client-id': APP, 'x-client-secret': SECRET, 'x-api-version': '2023-08-01', 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  return { code: r.status, j };
+}
+function cleanId(s, n) { return String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, n); }
+
+async function route(req, res, u) {
+  const p = u.pathname;
+  if (p === '/topup/config') return send(res, 200, { enabled: !!live(), packs: Object.values(PACKS) });
+  if (p === '/topup/done') return html(res, '<h2>Payment page closed</h2><p>Go back to Slide Runner and tap "I have paid - check my payment".</p>');
+  if (!live()) return send(res, 503, { ok: false, error: 'topup_off' });
+  if (p === '/topup/pay') {
+    const sid = String(u.searchParams.get('sid') || '').replace(/[^A-Za-z0-9_-]/g, '');
+    return html(res, '<p>Opening secure payment...</p><script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script><script>Cashfree({mode:"' + (PROD ? 'production' : 'sandbox') + '"}).checkout({paymentSessionId:"' + sid + '",redirectTarget:"_self"});</script>');
+  }
+  if (p === '/topup/create' && req.method === 'POST') {
+    const m = await readBody(req);
+    const pk = PACKS[String(m.pack || '')];
+    const uid = cleanId(m.uid, 40);
+    if (!pk || uid.length < 4) return send(res, 400, { ok: false, error: 'bad_request' });
+    const oid = 'SR_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    const r = await cf('/orders', 'POST', {
+      order_id: oid, order_amount: pk.inr, order_currency: 'INR', order_note: pk.id,
+      customer_details: { customer_id: uid, customer_phone: '9999999999' },
+      order_meta: { return_url: SELF + '/topup/done?order_id={order_id}' },
+    });
+    if (r.code >= 300 || !r.j.payment_session_id) return send(res, 502, { ok: false, error: 'gateway' });
+    return send(res, 200, { ok: true, order_id: oid, pay_url: SELF + '/topup/pay?sid=' + encodeURIComponent(r.j.payment_session_id) });
+  }
+  if ((p === '/topup/status' || p === '/topup/claim')) {
+    const oid = cleanId(u.searchParams.get('order_id'), 60);
+    if (!oid) return send(res, 400, { ok: false });
+    const r = await cf('/orders/' + oid, 'GET');
+    if (r.code !== 200) return send(res, 404, { ok: false });
+    const pk = PACKS[String(r.j.order_note || '')];
+    const paid = r.j.order_status === 'PAID' && pk && Number(r.j.order_amount) === pk.inr;
+    if (!paid) return send(res, 200, { ok: true, paid: false, status: r.j.order_status || '' });
+    if (claimed.has(oid)) return send(res, 200, { ok: true, paid: true, dia: 0, already: true });
+    if (p === '/topup/claim') { claimed.add(oid); saveClaimed(); }
+    return send(res, 200, { ok: true, paid: true, dia: pk.dia, already: false });
+  }
+  return send(res, 404, { ok: false });
+}
+module.exports = {
+  handle(req, res) {
+    let u;
+    try { u = new URL(req.url, 'http://x'); } catch (e) { return false; }
+    if (!u.pathname.startsWith('/topup/')) return false;
+    route(req, res, u).catch(() => { try { send(res, 500, { ok: false }); } catch (e) {} });
+    return true;
+  },
+};
