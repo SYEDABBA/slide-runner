@@ -29,7 +29,37 @@ async function rz(path, method, body) {
   try { j = await r.json(); } catch (e) {}
   return { code: r.status, j };
 }
-const live = () => ENABLED && (RZP ? RZP_ID && RZP_SECRET : APP && SECRET);
+const IM = process.env.TOPUP_PROVIDER === 'instamojo';
+const IM_ID = process.env.INSTAMOJO_CLIENT_ID || '';
+const IM_SECRET = process.env.INSTAMOJO_CLIENT_SECRET || '';
+const IM_BASE = process.env.INSTAMOJO_ENV === 'production' ? 'https://api.instamojo.com' : 'https://test.instamojo.com';
+let imTok = { t: '', exp: 0 };
+async function imToken() {
+  if (imTok.t && Date.now() < imTok.exp) return imTok.t;
+  const r = await fetch(IM_BASE + '/oauth2/token/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: IM_ID, client_secret: IM_SECRET }).toString(),
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!j.access_token) return '';
+  imTok = { t: j.access_token, exp: Date.now() + Math.max(60, (Number(j.expires_in) || 600) - 60) * 1000 };
+  return imTok.t;
+}
+async function im(path, method, form) {
+  const tok = await imToken();
+  if (!tok) return { code: 401, j: {} };
+  const r = await fetch(IM_BASE + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form ? new URLSearchParams(form).toString() : undefined,
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  return { code: r.status, j };
+}
+const live = () => ENABLED && (IM ? IM_ID && IM_SECRET : RZP ? RZP_ID && RZP_SECRET : APP && SECRET);
 
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -77,6 +107,14 @@ async function route(req, res, u) {
     const pk = PACKS[String(m.pack || '')];
     const uid = cleanId(m.uid, 40);
     if (!pk || uid.length < 4) return send(res, 400, { ok: false, error: 'bad_request' });
+    if (IM) {
+      const rr = await im('/v2/payment_requests/', 'POST', {
+        amount: String(pk.inr), purpose: 'SR_' + pk.id + '_' + Math.random().toString(36).slice(2, 8),
+        redirect_url: SELF + '/topup/done', send_email: 'false', send_sms: 'false', allow_repeated_payments: 'false',
+      });
+      if (rr.code >= 300 || !rr.j.id || !rr.j.longurl) return send(res, 502, { ok: false, error: 'gateway' });
+      return send(res, 200, { ok: true, order_id: rr.j.id, pay_url: rr.j.longurl });
+    }
     if (RZP) {
       const rr = await rz('/orders', 'POST', { amount: pk.inr * 100, currency: 'INR', receipt: 'SR' + Date.now(), notes: { pack: pk.id, uid } });
       if (rr.code >= 300 || !rr.j.id) return send(res, 502, { ok: false, error: 'gateway' });
@@ -94,6 +132,17 @@ async function route(req, res, u) {
   if ((p === '/topup/status' || p === '/topup/claim')) {
     const oid = cleanId(u.searchParams.get('order_id'), 60);
     if (!oid) return send(res, 400, { ok: false });
+    if (IM) {
+      const q = await im('/v2/payment_requests/' + oid + '/', 'GET');
+      if (q.code !== 200) return send(res, 404, { ok: false });
+      const mp = /^SR_([a-z]+)_/.exec(String(q.j.purpose || ''));
+      const mk = mp && PACKS[mp[1]];
+      const credited = Array.isArray(q.j.payments) && q.j.payments.some((x) => String(x.status) === 'Credit' && Number(x.amount) === (mk ? mk.inr : -1));
+      if (!(mk && credited && Number(q.j.amount) === mk.inr)) return send(res, 200, { ok: true, paid: false, status: q.j.status || '' });
+      if (claimed.has(oid)) return send(res, 200, { ok: true, paid: true, dia: 0, already: true });
+      if (p === '/topup/claim') { claimed.add(oid); saveClaimed(); }
+      return send(res, 200, { ok: true, paid: true, dia: mk.dia, already: false });
+    }
     if (RZP) {
       const q = await rz('/orders/' + oid, 'GET');
       if (q.code !== 200) return send(res, 404, { ok: false });
