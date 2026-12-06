@@ -1,19 +1,16 @@
 // Manual UPI top-up: player pays the owner's own UPI ID, enters the UTR, owner approves. OFF unless configured.
-const fs = require('fs');
+const store = require('./store');
 const crypto = require('crypto');
 const UPI = process.env.UPI_ID || '';
 const NAME = process.env.UPI_NAME || 'Slide Runner';
 const ADMIN = process.env.ADMIN_KEY || '';
-const FILE = '/tmp/topup_manual.json';
 const PACKS = {
   mini: { id: 'mini', name: 'Mini', dia: 80, inr: 19 },
   super: { id: 'super', name: 'Super', dia: 300, inr: 49 },
   royal: { id: 'royal', name: 'Royal', dia: 980, inr: 149 },
 };
-let db = { orders: {}, utrs: {} };
-try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
-const save = () => { try { fs.writeFileSync(FILE, JSON.stringify(db)); } catch (e) {} };
-const live = () => process.env.TOPUP_ENABLED === '1' && UPI && ADMIN;
+// Orders/UTRs live in Firestore (durable). Never goes live without a configured store (no local-file fallback).
+const live = () => process.env.TOPUP_ENABLED === '1' && UPI && ADMIN && store.configured();
 const clean = (s, n) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, n);
 function send(res, code, o) { res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(o)); }
 function body(req) {
@@ -45,44 +42,54 @@ async function route(req, res, u) {
     const pk = PACKS[String(m.pack || '')];
     const uid = clean(m.uid, 40);
     if (!pk || uid.length < 4) return send(res, 400, { ok: false, error: 'bad_request' });
-    for (const o of Object.values(db.orders)) if (o.status === 'created' && now - o.created > 48 * 3600e3) delete db.orders[o.id];
-    const open = Object.values(db.orders).filter((o) => o.uid === uid && (o.status === 'created' || o.status === 'submitted'));
-    if (open.length >= 3 || Object.keys(db.orders).length > 2000) return send(res, 429, { ok: false, error: 'too_many' });
-    const id = 'M' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    db.orders[id] = { id, uid, pack: pk.id, inr: pk.inr, dia: pk.dia, status: 'created', utr: '', created: now, claimed: false };
-    save();
+    const all = await store.list('orders');
+    const open = all.filter((x) => x.data.uid === uid && (x.data.status === 'created' || x.data.status === 'submitted' && true) && now - x.data.created < 48 * 3600e3);
+    if (open.length >= 3 || all.length > 5000) return send(res, 429, { ok: false, error: 'too_many' });
+    const id = 'M' + crypto.randomBytes(5).toString('hex').toUpperCase();
+    const ok = await store.create('orders', id, { id, uid, pack: pk.id, inr: pk.inr, dia: pk.dia, status: 'created', utr: '', created: now, claimed: false });
+    if (!ok) return send(res, 500, { ok: false, error: 'retry' });
     const link = 'upi://pay?pa=' + encodeURIComponent(UPI) + '&pn=' + encodeURIComponent(NAME) + '&am=' + pk.inr + '.00&cu=INR&tn=' + id;
     return send(res, 200, { ok: true, manual: true, order_id: id, upi_id: UPI, amount: pk.inr, upi_link: link });
   }
   if (p === '/topup/submit' && req.method === 'POST') {
     const m = await body(req);
-    const o = db.orders[clean(m.order_id, 20)];
+    const r = await store.get('orders', clean(m.order_id, 20));
     const utr = String(m.utr || '').replace(/\s/g, '');
-    if (!o) return send(res, 404, { ok: false, error: 'no_order' });
+    if (!r) return send(res, 404, { ok: false, error: 'no_order' });
     if (!/^\d{12}$/.test(utr)) return send(res, 400, { ok: false, error: 'bad_utr' });
-    if (o.status !== 'created') return send(res, 409, { ok: false, error: 'already_submitted' });
-    if (db.utrs[utr]) return send(res, 409, { ok: false, error: 'utr_used' });
-    o.utr = utr; o.status = 'submitted'; db.utrs[utr] = o.id; save();
+    if (r.data.status !== 'created') return send(res, 409, { ok: false, error: 'already_submitted' });
+    if (!(await store.create('utrs', utr, { order: r.data.id }))) return send(res, 409, { ok: false, error: 'utr_used' });
+    const o = Object.assign({}, r.data, { utr, status: 'submitted' });
+    if (!(await store.update('orders', o.id, o, r.ver))) { await store.del('utrs', utr); return send(res, 409, { ok: false, error: 'already_submitted' }); }
     return send(res, 200, { ok: true });
   }
   if (p === '/topup/claim' || p === '/topup/status') {
-    const o = db.orders[clean(u.searchParams.get('order_id'), 20)];
-    if (!o) return send(res, 404, { ok: false });
+    const r = await store.get('orders', clean(u.searchParams.get('order_id'), 20));
+    if (!r) return send(res, 404, { ok: false });
+    const o = r.data;
     if (o.status !== 'approved') return send(res, 200, { ok: true, paid: false, status: o.status });
     if (o.claimed) return send(res, 200, { ok: true, paid: true, dia: 0, already: true });
-    if (p === '/topup/claim') { o.claimed = true; save(); }
+    if (p === '/topup/claim') {
+      // optimistic lock: only one concurrent claim wins, so credit happens once
+      if (!(await store.update('orders', o.id, Object.assign({}, o, { claimed: true }), r.ver))) return send(res, 200, { ok: true, paid: true, dia: 0, already: true });
+    }
     return send(res, 200, { ok: true, paid: true, dia: o.dia, already: false });
   }
   if (p.startsWith('/topup/admin/') && req.method === 'POST') {
     if (!isAdmin(req)) return send(res, 401, { ok: false });
-    if (p === '/topup/admin/list') return send(res, 200, { ok: true, orders: Object.values(db.orders).filter((o) => o.status === 'submitted').map((o) => ({ id: o.id, inr: o.inr, dia: o.dia, utr: o.utr, status: o.status })) });
+    if (p === '/topup/admin/list') {
+      const all = await store.list('orders');
+      return send(res, 200, { ok: true, orders: all.map((x) => x.data).filter((o) => o.status === 'submitted').map((o) => ({ id: o.id, inr: o.inr, dia: o.dia, utr: o.utr, status: o.status })) });
+    }
     const m = await body(req);
-    const o = db.orders[clean(m.order_id, 20)];
-    if (!o || o.status !== 'submitted') return send(res, 404, { ok: false });
+    const r = await store.get('orders', clean(m.order_id, 20));
+    if (!r || r.data.status !== 'submitted') return send(res, 404, { ok: false });
+    const o = Object.assign({}, r.data);
     if (p === '/topup/admin/approve') o.status = 'approved';
-    else if (p === '/topup/admin/reject') { o.status = 'rejected'; delete db.utrs[o.utr]; }
+    else if (p === '/topup/admin/reject') o.status = 'rejected';
     else return send(res, 404, { ok: false });
-    save();
+    if (!(await store.update('orders', o.id, o, r.ver))) return send(res, 409, { ok: false });
+    if (o.status === 'rejected') await store.del('utrs', r.data.utr);
     return send(res, 200, { ok: true });
   }
   return send(res, 404, { ok: false });
