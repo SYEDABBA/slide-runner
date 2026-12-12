@@ -269,7 +269,7 @@ var prof_box: VBoxContainer = null
 var prof_name_in: LineEdit = null
 var emote_wheel: Control = null
 var store_tab := 0
-var first_topup: Array = []
+var first_bonus: Array = []
 var weekly_till := 0
 var weekly_day := 0
 const TITLES := [["ROOKIE", 0], ["SLIDER", 500], ["SKY RIDER", 2000], ["LEGEND", 6000]]
@@ -623,7 +623,7 @@ func load_settings() -> void:
 		login_provider = str(cf.get_value("e", "login_provider", ""))
 		likes = int(cf.get_value("e", "likes", 0))
 		title_eq = int(cf.get_value("e", "title_eq", 0))
-		first_topup = cf.get_value("e", "first_topup", [])
+		first_bonus = cf.get_value("e", "first_bonus", [])
 		weekly_till = int(cf.get_value("e", "weekly_till", 0))
 		weekly_day = int(cf.get_value("e", "weekly_day", 0))
 		wins_total = int(cf.get_value("e", "wins_total", 0))
@@ -693,7 +693,7 @@ func save_settings() -> void:
 	cf.set_value("e", "login_provider", login_provider)
 	cf.set_value("e", "likes", likes)
 	cf.set_value("e", "title_eq", title_eq)
-	cf.set_value("e", "first_topup", first_topup)
+	cf.set_value("e", "first_bonus", first_bonus)
 	cf.set_value("e", "weekly_till", weekly_till)
 	cf.set_value("e", "weekly_day", weekly_day)
 	cf.set_value("e", "wins_total", wins_total)
@@ -3321,7 +3321,6 @@ func open_store() -> void:
 	store_msg = ""
 	refresh_store()
 	open_modal(store_panel)
-	topup_fetch_cfg()
 
 
 func pass_tier() -> int:
@@ -3577,7 +3576,7 @@ func refresh_store() -> void:
 		pr.custom_minimum_size = Vector2(0, 70)
 		pr.add_theme_stylebox_override("panel", glass_style(Color(1.0, 0.8, 0.2), Color(0.25, 0.16, 0.05, 0.95)))
 		var pl := Label.new()
-		pl.text = "FIRST TOP-UP BONUS: double diamonds, once per pack!"
+		pl.text = "WELCOME BONUS: double diamonds, once per pack!"
 		pl.add_theme_font_size_override("font_size", 22)
 		pl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3592,14 +3591,14 @@ func refresh_store() -> void:
 			hr2.add_theme_constant_override("separation", 8)
 			hr2.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 44.0 + i * 12.0))
 			var b2 := store_btn(lbl, func() -> void:
-				if not first_topup.has(i):
-					first_topup.append(i)
+				if not first_bonus.has(i):
+					first_bonus.append(i)
 					dia += int(fp[i][0]) * 2
 					store_msg = "Bonus pack claimed: +%d diamonds!" % (int(fp[i][0]) * 2)
 					play_sfx("coin")
 					save_settings()
 					refresh_store())
-			if first_topup.has(i):
+			if first_bonus.has(i):
 				b2.text = lbl + "  -  CLAIMED"
 				b2.disabled = true
 			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3607,47 +3606,10 @@ func refresh_store() -> void:
 			store_box.add_child(hr2)
 	elif store_tab == 1:
 		var t1 := Label.new()
-		t1.text = "DIAMOND PACKS (sandbox test packs, no real money)"
-		if topup_on:
-			t1.text = "BUY DIAMONDS (UPI / cards, secure checkout)"
+		t1.text = "DIAMOND PACKS (free while Season 1 is running)"
 		t1.add_theme_font_size_override("font_size", 22)
 		store_box.add_child(t1)
-		if topup_on:
-			for tp in topup_packs:
-				var thr := HBoxContainer.new()
-				thr.add_theme_constant_override("separation", 8)
-				thr.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 52.0))
-				var tpb := store_btn("%s: %d diamonds  -  Rs %d" % [str(tp["name"]), int(tp["dia"]), int(tp["inr"])], topup_buy.bind(str(tp["id"])))
-				tpb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				thr.add_child(tpb)
-				store_box.add_child(thr)
-			if not topup_man.is_empty():
-				var ml := Label.new()
-				ml.text = "Pay exactly Rs %d to UPI ID:\n%s\nOrder code: %s (put it in the UPI note)" % [int(topup_man.get("amount", 0)), str(topup_man.get("upi_id", "")), str(topup_man.get("order_id", ""))]
-				ml.add_theme_font_size_override("font_size", 20)
-				ml.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
-				store_box.add_child(ml)
-				var uob := store_btn("Open my UPI app", topup_open_upi)
-				uob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				store_box.add_child(uob)
-				var le := LineEdit.new()
-				le.placeholder_text = "12-digit UTR / reference no."
-				le.text = topup_utr
-				le.add_theme_font_size_override("font_size", 22)
-				le.text_changed.connect(func(t: String) -> void:
-					topup_utr = t)
-				store_box.add_child(le)
-				var sub := store_btn("Submit UTR for approval", topup_submit_utr)
-				sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				store_box.add_child(sub)
-			var chk := store_btn("I have paid - check my payment", topup_check)
-			chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			store_box.add_child(chk)
-			var tnote := Label.new()
-			tnote.text = "Diamonds are for in-game use only. No cash-out, no transfer."
-			tnote.add_theme_font_size_override("font_size", 16)
-			store_box.add_child(tnote)
-		for pk in ([] if topup_on else PACKS):
+		for pk in PACKS:
 			var hr3 := HBoxContainer.new()
 			hr3.add_theme_constant_override("separation", 8)
 			hr3.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 52.0))
@@ -3713,134 +3675,6 @@ func store_btn(text: String, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 62)
 	b.pressed.connect(cb)
 	return b
-
-
-# ---- real top-up (Cashfree via relay server). OFF unless the server says enabled.
-const TOPUP_BASE := "https://slide-runner-relay.onrender.com"
-var topup_on := false
-var topup_packs: Array = []
-var topup_pending := ""
-var topup_dev := ""
-var topup_man: Dictionary = {}
-var topup_utr := ""
-
-
-func topup_load() -> void:
-	var c := ConfigFile.new()
-	if c.load("user://topup.cfg") == OK:
-		topup_pending = str(c.get_value("t", "pending", ""))
-		topup_dev = str(c.get_value("t", "dev", ""))
-	if topup_dev == "":
-		topup_dev = "d%d%d" % [Time.get_ticks_usec(), randi() % 100000]
-		topup_save()
-
-
-func topup_save() -> void:
-	var c := ConfigFile.new()
-	c.set_value("t", "pending", topup_pending)
-	c.set_value("t", "dev", topup_dev)
-	c.save("user://topup.cfg")
-
-
-func topup_req(path: String, method: int, body: String, cb: Callable) -> void:
-	var h := HTTPRequest.new()
-	h.timeout = 25.0
-	add_child(h)
-	h.request_completed.connect(func(_r: int, code: int, _hd: PackedStringArray, data: PackedByteArray) -> void:
-		var j: Variant = JSON.parse_string(data.get_string_from_utf8())
-		h.queue_free()
-		cb.call(code, j if j is Dictionary else {}))
-	var hd2 := PackedStringArray(["Content-Type: application/json"])
-	if h.request(TOPUP_BASE + path, hd2, method, body) != OK:
-		h.queue_free()
-		cb.call(0, {})
-
-
-func topup_fetch_cfg() -> void:
-	topup_load()
-	topup_req("/topup/config", HTTPClient.METHOD_GET, "", func(code: int, j: Dictionary) -> void:
-		if code != 200:
-			return
-		var on := bool(j.get("enabled", false))
-		var pk: Variant = j.get("packs", [])
-		if on != topup_on and pk is Array:
-			topup_on = on
-			topup_packs = pk
-			if is_instance_valid(store_box) and store_tab == 1:
-				refresh_store())
-
-
-func topup_buy(pack: String) -> void:
-	store_msg = "Opening secure payment..."
-	refresh_store()
-	var uid := fb_uid if fb_uid != "" else topup_dev
-	topup_req("/topup/create", HTTPClient.METHOD_POST, JSON.stringify({"pack": pack, "uid": uid}), func(code: int, j: Dictionary) -> void:
-		if code == 200 and bool(j.get("ok", false)):
-			topup_pending = str(j.get("order_id", ""))
-			topup_save()
-			if bool(j.get("manual", false)):
-				topup_man = j
-				topup_utr = ""
-				store_msg = "Pay in your UPI app, then enter the UTR below."
-			else:
-				store_msg = "Finish payment in the browser, then come back and tap 'I have paid'."
-				OS.shell_open(str(j.get("pay_url", "")))
-		else:
-			store_msg = "Payment is not available right now. Try later."
-		if is_instance_valid(store_box):
-			refresh_store())
-
-
-func topup_open_upi() -> void:
-	var l := str(topup_man.get("upi_link", ""))
-	if l != "":
-		OS.shell_open(l)
-
-
-func topup_submit_utr() -> void:
-	var u := topup_utr.strip_edges().replace(" ", "")
-	if topup_pending == "" or u.length() != 12 or not u.is_valid_int():
-		store_msg = "Enter the 12-digit UTR from your UPI app."
-		refresh_store()
-		return
-	store_msg = "Sending..."
-	refresh_store()
-	topup_req("/topup/submit", HTTPClient.METHOD_POST, JSON.stringify({"order_id": topup_pending, "utr": u}), func(code: int, j: Dictionary) -> void:
-		if code == 200 and bool(j.get("ok", false)):
-			store_msg = "UTR received. Diamonds come after approval. Tap 'check my payment' later."
-		elif str(j.get("error", "")) == "utr_used":
-			store_msg = "That UTR was already used."
-		elif str(j.get("error", "")) == "already_submitted":
-			store_msg = "Already submitted. Waiting for approval."
-		else:
-			store_msg = "Could not send. Check the UTR and try again."
-		if is_instance_valid(store_box):
-			refresh_store())
-
-
-func topup_check() -> void:
-	if topup_pending == "":
-		store_msg = "No payment waiting."
-		refresh_store()
-		return
-	store_msg = "Checking payment..."
-	refresh_store()
-	topup_req("/topup/claim?order_id=" + topup_pending.uri_encode(), HTTPClient.METHOD_GET, "", func(code: int, j: Dictionary) -> void:
-		if code == 200 and bool(j.get("paid", false)):
-			var n := int(j.get("dia", 0))
-			if n > 0:
-				dia += n
-				save_settings()
-			store_msg = "Payment received: +%d diamonds." % n if n > 0 else "That payment was already added."
-			topup_pending = ""
-			topup_man = {}
-			topup_save()
-		elif code == 200:
-			store_msg = "Payment not completed yet (%s)." % str(j.get("status", ""))
-		else:
-			store_msg = "Could not check right now. Try again."
-		if is_instance_valid(store_box):
-			refresh_store())
 
 
 func buy_pack(n: int) -> void:
