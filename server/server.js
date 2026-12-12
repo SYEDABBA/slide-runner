@@ -7,7 +7,6 @@ const rooms = new Map(); // code -> Map(id -> {ws,name,skin})
 let nextId = 1;
 
 const server = http.createServer((req, res) => {
-  if (require('./topup').handle(req, res)) return;
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end('slide-runner relay ok\n');
 });
