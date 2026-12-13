@@ -3224,7 +3224,7 @@ func build_stub(layer: Node, title: String, lines: Array) -> Panel:
 
 
 func build_mode(layer: Node) -> void:
-	var r := make_modal(layer, "MODE SELECT", 820, 660)
+	var r := make_modal(layer, "MODE SELECT", 820, 660, true)
 	mode_panel = r[0]
 	mode_box = r[1]
 
