@@ -1131,7 +1131,7 @@ func entry_lock_label(i: int) -> String:
 
 
 func build_emotes(layer: Node) -> void:
-	var r := make_modal(layer, "EMOTES & ENTRY", 860, 660)
+	var r := make_modal(layer, "EMOTES & ENTRY", 860, 660, true)
 	emote_panel = r[0]
 	emote_box = r[1]
 	emote_panel.anchor_left = 1.0
@@ -2470,7 +2470,7 @@ func room_pressed() -> void:
 
 
 func build_room(layer: Node) -> void:
-	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680)
+	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680, true)
 	room_panel = r[0]
 	room_box = r[1]
 
@@ -2609,7 +2609,7 @@ func rt_send_queue() -> void:
 
 func rt_search() -> void:
 	if rt_panel == null:
-		var r := make_modal(room_panel.get_parent(), "FINDING REAL PLAYERS", 880, 520)
+		var r := make_modal(room_panel.get_parent(), "FINDING REAL PLAYERS", 880, 520, true)
 		rt_panel = r[0]
 		rt_lbl = Label.new()
 		rt_lbl.add_theme_font_size_override("font_size", 26)
@@ -3196,16 +3196,16 @@ func build_menu(layer: Node) -> void:
 	toast_lbl.modulate.a = 0.0
 	toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(toast_lbl)
-	var rsp := make_modal(layer, "EVENTS & DAILY SPIN", 700, 560)
+	var rsp := make_modal(layer, "EVENTS & DAILY SPIN", 700, 560, true)
 	spin_panel = rsp[0]
 	spin_box = rsp[1]
-	var rp := make_modal(layer, "SLIDE PASS", 900, 660)
+	var rp := make_modal(layer, "SLIDE PASS", 900, 660, true)
 	pass_panel = rp[0]
 	pass_box = rp[1]
-	var rs := make_modal(layer, "STORE (SANDBOX)", 800, 660)
+	var rs := make_modal(layer, "STORE", 800, 660)
 	store_panel = rs[0]
 	store_box = rs[1]
-	var rl := make_modal(layer, "LOADOUT & POWER-UPS", 820, 640)
+	var rl := make_modal(layer, "LOADOUT & POWER-UPS", 820, 640, true)
 	load_panel = rl[0]
 	load_box = rl[1]
 	build_pu_hud(layer)
@@ -3462,7 +3462,7 @@ func refresh_pass() -> void:
 		pbtn.text = "PREMIUM UNLOCKED"
 		pbtn.disabled = true
 	else:
-		pbtn.text = "Unlock Premium track: 500 diamonds (sandbox)"
+		pbtn.text = "Unlock Premium track: 500 diamonds"
 		pbtn.disabled = dia < 500
 		pbtn.pressed.connect(buy_pass)
 	pass_box.add_child(pbtn)
@@ -3526,7 +3526,7 @@ func refresh_store() -> void:
 		m.add_theme_font_size_override("font_size", 20)
 		m.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 		store_box.add_child(m)
-	var tabs := ["1ST TOP-UP", "TOP-UP", "WEEKLY", "GOLD & ITEMS"]
+	var tabs := ["BONUS", "DIAMONDS", "WEEKLY", "GOLD & ITEMS"]
 	var tb := HBoxContainer.new()
 	tb.add_theme_constant_override("separation", 8)
 	store_box.add_child(tb)
@@ -3586,7 +3586,7 @@ func refresh_store() -> void:
 		store_box.add_child(pr)
 		var fp := [[80, "Mini"], [300, "Super"], [980, "Royal"]]
 		for i in range(fp.size()):
-			var lbl := "%s pack: %d + %d BONUS diamonds (sandbox)" % [fp[i][1], int(fp[i][0]), int(fp[i][0])]
+			var lbl := "%s pack: %d + %d BONUS diamonds" % [fp[i][1], int(fp[i][0]), int(fp[i][0])]
 			var hr2 := HBoxContainer.new()
 			hr2.add_theme_constant_override("separation", 8)
 			hr2.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 44.0 + i * 12.0))
@@ -3619,7 +3619,7 @@ func refresh_store() -> void:
 			store_box.add_child(hr3)
 	elif store_tab == 2:
 		var t2 := Label.new()
-		t2.text = "WEEKLY PASS (sandbox)"
+		t2.text = "WEEKLY PASS"
 		t2.add_theme_font_size_override("font_size", 22)
 		store_box.add_child(t2)
 		var today := int(Time.get_unix_time_from_system() / 86400.0)
@@ -3750,7 +3750,7 @@ func recover_streak() -> void:
 	refresh_streak()
 
 
-func make_modal(layer: Node, title: String, w: float, h: float) -> Array:
+func make_modal(layer: Node, title: String, w: float, h: float, tall := false) -> Array:
 	var p := Panel.new()
 	p.custom_minimum_size = Vector2(w, h)
 	p.visible = false
@@ -3759,10 +3759,19 @@ func make_modal(layer: Node, title: String, w: float, h: float) -> Array:
 	p.anchor_right = 0.5
 	p.anchor_top = 0.5
 	p.anchor_bottom = 0.5
-	p.offset_left = -w / 2.0
-	p.offset_right = w / 2.0
-	p.offset_top = -h / 2.0
-	p.offset_bottom = h / 2.0
+	if tall:
+		# list-heavy panels take the height the screen gives them (portrait phones)
+		var fw: float = minf(w / 1280.0, 0.94)
+		var fh: float = minf(h / 720.0, 0.88)
+		p.anchor_left = 0.5 - fw * 0.5
+		p.anchor_right = 0.5 + fw * 0.5
+		p.anchor_top = 0.5 - fh * 0.5
+		p.anchor_bottom = 0.5 + fh * 0.5
+	else:
+		p.offset_left = -w / 2.0
+		p.offset_right = w / 2.0
+		p.offset_top = -h / 2.0
+		p.offset_bottom = h / 2.0
 	var psb := StyleBoxFlat.new()
 	psb.bg_color = Color(0.07, 0.09, 0.16, 0.96)
 	psb.set_corner_radius_all(22)
@@ -3896,7 +3905,7 @@ func make_slider_row(parent: Node, text: String, v: float, cb: Callable) -> void
 
 
 func build_settings(layer: Node) -> void:
-	var r := make_modal(layer, "SETTINGS", 700, 660)
+	var r := make_modal(layer, "SETTINGS", 700, 660, true)
 	settings_panel = r[0]
 	var vb: VBoxContainer = r[1]
 	make_toggle_row(vb, "Music", music_on, func(v: bool) -> void:
@@ -3995,7 +4004,7 @@ func open_settings() -> void:
 
 # ---- maps
 func build_maps(layer: Node) -> void:
-	var r := make_modal(layer, "SELECT MAP", 860, 660)
+	var r := make_modal(layer, "SELECT MAP", 860, 660, true)
 	maps_panel = r[0]
 	maps_box = r[1]
 
@@ -4111,14 +4120,30 @@ func build_skins_side(r: Array) -> void:
 
 
 func build_skins(layer: Node) -> void:
-	var r := make_modal(layer, "SKINS & BUNDLES", 860, 640)
+	var r := make_modal(layer, "SKINS & BUNDLES", 860, 640, true)
 	skins_panel = r[0]
 	build_skins_side(r)
 	skins_box = r[1]
 
 
+func fit_skins_drawer() -> void:
+	# the skins screen is a side drawer on a wide screen; on a portrait phone it takes the full width
+	var vs := get_viewport().get_visible_rect().size
+	if vs.y > vs.x:
+		skins_panel.anchor_left = 0.0
+		skins_panel.anchor_right = 1.0
+		skins_panel.offset_left = 0.0
+		skins_panel.offset_right = 0.0
+	else:
+		skins_panel.anchor_left = 1.0
+		skins_panel.anchor_right = 1.0
+		skins_panel.offset_right = -ins_r
+		skins_panel.offset_left = -ins_r - 520.0
+
+
 func open_skins() -> void:
 	refresh_skins()
+	fit_skins_drawer()
 	open_modal(skins_panel)
 
 
@@ -4548,7 +4573,7 @@ func buy_skin(i: int) -> void:
 
 # ---- streak
 func build_streak(layer: Node) -> void:
-	var r := make_modal(layer, "STREAK & MISSIONS", 820, 680)
+	var r := make_modal(layer, "STREAK & MISSIONS", 820, 680, true)
 	streak_panel = r[0]
 	streak_box = r[1]
 
@@ -4721,7 +4746,7 @@ func lb_countries(map_i: int) -> Array:
 
 
 func build_board(layer: Node) -> void:
-	var r := make_modal(layer, "RANKING (sample data)", 860, 640)
+	var r := make_modal(layer, "RANKING (sample data)", 860, 640, true)
 	board_panel = r[0]
 	board_box = r[1]
 
@@ -8023,7 +8048,7 @@ func build_ow_ui(layer: Node) -> void:
 	place(rk, 0, 1, 30, 90, 190, 64)
 	rk.pressed.connect(open_ow_lb)
 	ow_ui.add_child(rk)
-	var r := make_modal(layer, "ISLAND RANKS", 760, 560)
+	var r := make_modal(layer, "ISLAND RANKS", 760, 560, true)
 	ow_lb_panel = r[0]
 	ow_lb_box = r[1]
 
