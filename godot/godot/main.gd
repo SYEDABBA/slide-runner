@@ -6149,8 +6149,19 @@ func update_camera(delta: float) -> void:
 		return
 	var pz := player.position.z
 	var k := minf(1.0, delta * 7.0)
-	var bz := pz + 9.5
-	var want := Vector3(curve(bz) + u * 0.75, hgt(bz) + 4.6 + py * 0.5, bz)
+	# in a waterslide tube the chase camera has to stay inside the shell, otherwise
+	# the tube's own wall is drawn between the camera and the player
+	var in_tun := is_tunnel(idx_of(pz)) or is_tunnel(idx_of(pz + 6.5))
+	var back := 6.5 if in_tun else 9.5
+	var bz := pz + back
+	var lat := u * 0.75
+	var wy := hgt(bz) + 4.6 + py * 0.5
+	if in_tun:
+		lat = clampf(lat, -TR * 0.5, TR * 0.5)
+		var fy := hgt(bz) + prof(lat, bz) + 1.0
+		var cy := hgt(bz) + TR + sqrt(maxf(0.0, 1.0 - pow(lat / (TR * 1.02), 2.0))) * TR * 1.02 - 1.6
+		wy = clampf(wy, fy, cy)
+	var want := Vector3(curve(bz) + lat, wy, bz)
 	cam.position = cam.position.lerp(want, k)
 	if shake > 0.0:
 		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
