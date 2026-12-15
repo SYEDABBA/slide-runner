@@ -7362,6 +7362,16 @@ func build_arena() -> void:
 	dz.material_override = mat(Color(0.9, 0.15, 0.1), 1.2)
 	arena_safe = add_cyl(arena, 14.0, 14.0, 0.06, Vector3(0, 0.07, 0), Color(0.2, 0.75, 1.0))
 	arena_safe.material_override = mat(Color(0.2, 0.75, 1.0), 0.8)
+	var safe_edge := MeshInstance3D.new()
+	var setr := TorusMesh.new()
+	setr.inner_radius = 13.8
+	setr.outer_radius = 14.3
+	setr.rings = 48
+	setr.ring_segments = 6
+	safe_edge.mesh = setr
+	safe_edge.material_override = mat(Color(0.75, 1.0, 1.0), 2.4)
+	safe_edge.position = Vector3(0, 0.09, 0)
+	arena_safe.add_child(safe_edge)
 	var rm := MeshInstance3D.new()
 	var tr := TorusMesh.new()
 	tr.inner_radius = 14.0
