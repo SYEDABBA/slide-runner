@@ -7577,9 +7577,15 @@ func update_arena(delta: float) -> void:
 				arena_end = 1.0
 				shake = 0.8
 				play_sfx("crash")
-	if pe["alive"] and float(pe["out_t"]) > 0.0:
+	var pr_now: float = (pe["p"] as Vector2).length()
+	if pe["alive"] and pr_now > arena_r:
 		hud_banner.text = "OUTSIDE ZONE!"
-		banner_t = 0.3
+		hud_banner.add_theme_font_size_override("font_size", 40)
+		banner_t = 1.0
+	elif pe["alive"] and float(pe["out_t"]) > 0.0:
+		hud_banner.text = "OUTSIDE ZONE"
+		hud_banner.add_theme_font_size_override("font_size", 24)
+		banner_t = 0.34
 	hud_dist.text = "ARENA"
 	hud_mode.text = "Alive %d/6   Zone %dm" % [alive, int(arena_r)]
 	update_arena_visuals(delta)
