@@ -6154,6 +6154,9 @@ func update_camera(delta: float) -> void:
 	var in_tun := is_tunnel(idx_of(pz)) or is_tunnel(idx_of(pz + 6.5))
 	var back := 6.5 if in_tun else 9.5
 	var bz := pz + back
+	if in_tun:
+		# pull the camera past the tunnel mouth so it never sits outside the shell
+		bz = minf(bz, -float(idx_of(pz)) * CHUNK_LEN - 2.5)
 	var lat := u * 0.75
 	var wy := hgt(bz) + 4.6 + py * 0.5
 	if in_tun:
@@ -6382,7 +6385,9 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# normals face inward, so the tube is drawn from inside and never from behind
+	# the camera when it is outside the mouth
+	m.cull_mode = BaseMaterial3D.CULL_BACK
 	m.emission_enabled = true
 	m.emission = Color(0.1, 0.3, 0.6)
 	mi.material_override = m
@@ -6511,13 +6516,17 @@ func make_vending(ch: Node3D, p: Vector3) -> void:
 
 func make_bridge(ch: Node3D, z: float) -> void:
 	var c := curve(z)
-	var y := hgt(z) + 8.0
+	var y := hgt(z) + 9.2
 	add_box(ch, Vector3(22, 0.6, 5.0), Vector3(c, y, z), Color(0.55, 0.35, 0.2))
+	# plank detail under the deck: it used to read as one flat brown wall filling the
+	# top of the frame as the chase camera passed beneath it
+	for pi in range(7):
+		add_box(ch, Vector3(22, 0.16, 0.42), Vector3(c, y - 0.38, z - 2.0 + float(pi) * 0.66), Color(0.42, 0.26, 0.15))
 	add_box(ch, Vector3(22, 0.2, 0.3), Vector3(c, y + 1.0, z - 2.3), Color(0.7, 0.2, 0.15))
 	add_box(ch, Vector3(22, 0.2, 0.3), Vector3(c, y + 1.0, z + 2.3), Color(0.7, 0.2, 0.15))
 	for sx in [-10.0, 10.0]:
-		add_box(ch, Vector3(1.0, 8.0, 1.0), Vector3(c + sx, y - 4.0, z - 2.0), Color(0.6, 0.2, 0.15))
-		add_box(ch, Vector3(1.0, 8.0, 1.0), Vector3(c + sx, y - 4.0, z + 2.0), Color(0.6, 0.2, 0.15))
+		add_box(ch, Vector3(1.0, 9.2, 1.0), Vector3(c + sx, y - 4.6, z - 2.0), Color(0.6, 0.2, 0.15))
+		add_box(ch, Vector3(1.0, 9.2, 1.0), Vector3(c + sx, y - 4.6, z + 2.0), Color(0.6, 0.2, 0.15))
 
 
 func make_train(ch: Node3D, z: float) -> void:
@@ -6644,8 +6653,11 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["c"] = Color(0.7, 0.5, 0.3)
 		elif variety == 7:
 			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1)][cur_map - 4]
-			add_box(n, Vector3(1.5, 1.5, 1.5), Vector3(0, 0.75, 0), Color(0.15, 0.15, 0.25))
-			add_box(n, Vector3(1.1, 1.1, 1.6), Vector3(0, 0.75, 0), bc, 1.8)
+			# body takes the map's own rock/ice tone instead of a hard near-black navy,
+			# so these blocks sit in the level instead of reading as placeholders
+			var rockc := bc.darkened(0.45)
+			add_box(n, Vector3(1.5, 1.5, 1.5), Vector3(0, 0.75, 0), rockc)
+			add_box(n, Vector3(1.1, 1.1, 1.6), Vector3(0, 0.75, 0), bc, 1.2)
 			o["w"] = 0.9
 			o["c"] = bc
 		elif variety == 5:
