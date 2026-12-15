@@ -40,6 +40,7 @@ var banner_t := 0.0
 var next_idx := -1
 var chunks: Dictionary = {}   # idx -> Node3D
 var obstacles: Array = []
+var near_skip: Array = []   # wide flat track pieces hidden once they are right under the camera
 var debris: Array = []
 var spinners: Array = []
 var movers: Array = []
@@ -3138,6 +3139,8 @@ func build_menu(layer: Node) -> void:
 	play_btn.pivot_offset = Vector2(195, 62)
 	menu_box.add_child(play_btn)
 	revive_btn = menu_button("REVIVE + SHIELD (watch ad)", 320, func() -> void:
+		if not admob_on or admob_rw == null:
+			return
 		start_ad("shield"))
 	revive_btn.add_theme_font_size_override("font_size", 24)
 	revive_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -3870,7 +3873,7 @@ func refresh_hud() -> void:
 	if play_btn:
 		play_btn.text = "RETRY" if state == 2 else "PLAY"
 		if revive_btn:
-			revive_btn.visible = (state == 2 and not revive_used)
+			revive_btn.visible = (state == 2 and not revive_used and admob_on and admob_rw != null)
 
 
 func clear_box(box: Control) -> void:
@@ -5783,6 +5786,7 @@ func _process(delta: float) -> void:
 		over_t += delta
 	animate(delta)
 	update_camera(delta)
+	update_near_skip()
 	if shot_path != "" and not shot_taken and run_time > shot_at:
 		shot_taken = true
 		var img := get_viewport().get_texture().get_image()
@@ -6737,6 +6741,7 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			b.rotation.y = -0.6
 		o["w"] = 1.7
 		o["d"] = 2.0
+		near_skip.append(n)
 	elif kind == 4:
 		add_box(n, Vector3(24.0, 0.2, 7.0), Vector3(0, 0.6, 0), Color(0.02, 0.0, 0.0))
 		glow_box(n, Vector3(24.0, 0.3, 0.3), Vector3(0, 0.75, 3.4), Color(1.0, 0.2, 0.05))
@@ -6792,6 +6797,24 @@ func smash(o: Dictionary) -> void:
 		var v := Vector3(rng.randf_range(-5, 5), rng.randf_range(4, 9), -speed * 0.5 + rng.randf_range(-3, 3))
 		debris.append({"n": piece, "v": v, "w": Vector3(rng.randf_range(-8, 8), 0, rng.randf_range(-8, 8)), "life": 1.6})
 	n.visible = false
+
+
+func update_near_skip() -> void:
+	if cam == null or near_skip.is_empty():
+		return
+	var cp: Vector3 = cam.global_position
+	var bad := 0
+	for m in near_skip:
+		if not is_instance_valid(m):
+			bad += 1
+			continue
+		(m as Node3D).visible = (m as Node3D).global_position.distance_to(cp) > 8.0
+	if bad > 40:
+		var live: Array = []
+		for m in near_skip:
+			if is_instance_valid(m):
+				live.append(m)
+		near_skip = live
 
 
 func check_hits() -> void:
@@ -7367,12 +7390,12 @@ func setup_arena() -> void:
 	arena_place = 0
 	var used: Array = []
 	a_ent.clear()
-	a_ent.append({"p": Vector2(0, 7.0), "v": Vector2.ZERO, "alive": true, "n": player, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": 0.0, "name": "You", "you": true})
+	a_ent.append({"p": Vector2(0, 7.0), "v": Vector2.ZERO, "alive": true, "n": player, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": 0.0, "stun": 0.0, "mass": 1.6, "name": "You", "you": true})
 	for i in range(5):
 		var ang := TAU * float(i + 1) / 6.0
 		var n := bot_rig(rng.randi_range(0, 5))
 		arena.add_child(n)
-		a_ent.append({"p": Vector2(sin(ang), cos(ang)) * 7.0, "v": Vector2.ZERO, "alive": true, "n": n, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": rng.randf_range(0.5, 3.0), "name": pick_name(used), "you": false})
+		a_ent.append({"p": Vector2(sin(ang), cos(ang)) * 7.0, "v": Vector2.ZERO, "alive": true, "n": n, "out_t": 0.0, "fall": 0.0, "dash_t": 0.0, "cd": rng.randf_range(0.5, 3.0), "stun": 0.0, "mass": 1.0, "name": pick_name(used), "you": false})
 	rig.rotation = Vector3.ZERO
 	rig.position = Vector3.ZERO
 	rig.scale = Vector3.ONE
@@ -7461,6 +7484,8 @@ func update_arena(delta: float) -> void:
 	for e in a_ent:
 		if e["you"] or not e["alive"]:
 			continue
+		if float(e["stun"]) > 0.0:
+			continue
 		var tgt: Dictionary = {}
 		var bd := 9999.0
 		for o in a_ent:
@@ -7486,14 +7511,18 @@ func update_arena(delta: float) -> void:
 	for e in a_ent:
 		e["cd"] = float(e["cd"]) - delta
 		e["dash_t"] = float(e["dash_t"]) - delta
+		e["stun"] = maxf(0.0, float(e["stun"]) - delta)
 		if not e["alive"]:
 			e["fall"] = float(e["fall"]) + delta
 			continue
 		alive += 1
 		var v: Vector2 = e["v"]
-		v *= maxf(0.0, 1.0 - 1.8 * delta)
-		if float(e["dash_t"]) <= 0.0:
-			v = v.limit_length(9.0)
+		if float(e["stun"]) > 0.0:
+			v = v.limit_length(10.0 / float(e["mass"]))
+		else:
+			v *= maxf(0.0, 1.0 - 1.8 * delta)
+			if float(e["dash_t"]) <= 0.0:
+				v = v.limit_length(9.0)
 		e["v"] = v
 		e["p"] = (e["p"] as Vector2) + v * delta
 	for i in range(a_ent.size()):
@@ -7511,10 +7540,14 @@ func update_arena(delta: float) -> void:
 				var ov := 1.7 - dl
 				a["p"] = (a["p"] as Vector2) - nrm * ov * 0.5
 				b["p"] = (b["p"] as Vector2) + nrm * ov * 0.5
-				var pb := 6.0 + (12.0 if float(a["dash_t"]) > 0.0 else 0.0)
-				var pa := 6.0 + (12.0 if float(b["dash_t"]) > 0.0 else 0.0)
+				var pb := (6.0 + (16.0 if float(a["dash_t"]) > 0.0 else 0.0)) / float(b["mass"])
+				var pa := (6.0 + (16.0 if float(b["dash_t"]) > 0.0 else 0.0)) / float(a["mass"])
 				b["v"] = (b["v"] as Vector2) + nrm * pb
 				a["v"] = (a["v"] as Vector2) - nrm * pa
+				if float(a["dash_t"]) > 0.0:
+					b["stun"] = maxf(float(b["stun"]), 0.5)
+				if float(b["dash_t"]) > 0.0:
+					a["stun"] = maxf(float(a["stun"]), 0.5)
 				if hit_cd <= 0.0 and (a["you"] or b["you"]):
 					hit_cd = 0.2
 					shake = maxf(shake, 0.45)
