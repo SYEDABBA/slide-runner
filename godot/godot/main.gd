@@ -6360,6 +6360,116 @@ func build_water(z0: float, z1: float) -> MeshInstance3D:
 	return wm
 
 
+# NOTE (0.8.7): the tunnel tube is deliberately a canopy, not a closed pipe. Its arch
+# springs about 9.6 m above the road and the sides stay open; that is the intended
+# covered-lane look and the chase camera is tuned against it. build_tunnel_portal gives
+# each mouth a real entrance frame so the tunnel no longer reads as a shell floating in
+# the sky from outside. Do not "fix" the open sides by dropping the arch to the ground.
+# Cosmetic items noted in 0.8.7 and left alone: the tunnel ground is a trough that starts
+# as a hard-edged sheet at the mouth, and the dark throat wall fills part of the frame for
+# about one frame at the crossing.
+func put_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	st.set_color(ca)
+	st.add_vertex(a)
+	st.set_color(cb)
+	st.add_vertex(b)
+	st.set_color(cc)
+	st.add_vertex(c)
+
+
+func put_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+	put_tri(st, a, b, c, ca, cb, cc)
+	put_tri(st, a, c, d, ca, cc, cd)
+
+
+func tunnel_prof(rad: float) -> Array:
+	# outline of a tunnel mouth: two legs standing on the road, an arch over them,
+	# following the same arc the tube shell uses so the frame meets it exactly
+	var pts: Array = []
+	var a0 := PI * 0.12
+	var sx := cos(a0) * rad
+	var sy := TR + sin(a0) * rad
+	pts.append(Vector2(-sx, -1.6))
+	pts.append(Vector2(-sx, sy))
+	var segs := 14
+	for s in range(segs - 1, 0, -1):
+		var th := PI * (0.12 + 0.76 * float(s) / float(segs))
+		pts.append(Vector2(cos(th) * rad, TR + sin(th) * rad))
+	pts.append(Vector2(sx, sy))
+	pts.append(Vector2(sx, -1.6))
+	return pts
+
+
+func build_tunnel_portal(zm: float, inward: float) -> MeshInstance3D:
+	# Frame around a tunnel mouth: legs on the road, an arch band in the tube's own
+	# colours, a short collar standing out of the mouth, and a throat that fades from
+	# dark to the tube colour so the entrance reads as a dark opening with depth from
+	# outside. Drawn double sided so it is visible from outside; the tube shell itself
+	# stays cull-front so the inside and the chase camera keep working.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ri := TR * 1.02 - 0.06
+	var rm := ri + 0.34
+	var ro := ri + 1.15
+	var pin := tunnel_prof(ri)
+	var pmd := tunnel_prof(rm)
+	var pout := tunnel_prof(ro)
+	var cx := curve(zm)
+	var cy := hgt(zm)
+	var cols: Array = tun_cols()
+	var reveal := Color(0.03, 0.05, 0.09)
+	var casing: Color = (cols[0] as Color).lerp(Color(0.3, 0.34, 0.42), 0.6)
+	var dark := Color(0.02, 0.03, 0.05)
+	var th := 1.5
+	var td := 9.0
+	var rows := 6
+	var zf := zm - inward * th
+	for i in range(pin.size() - 1):
+		var a: Vector2 = pin[i]
+		var b: Vector2 = pin[i + 1]
+		var m: Vector2 = pmd[i]
+		var m2: Vector2 = pmd[i + 1]
+		var c: Vector2 = pout[i + 1]
+		var d: Vector2 = pout[i]
+		var fc: Color = cols[i % 2]
+		var f0 := Vector3(cx + a.x, cy + a.y, zf)
+		var f1 := Vector3(cx + b.x, cy + b.y, zf)
+		var f2 := Vector3(cx + m2.x, cy + m2.y, zf)
+		var f3 := Vector3(cx + m.x, cy + m.y, zf)
+		put_quad(st, f0, f1, f2, f3, reveal, reveal, reveal, reveal)
+		var g0 := Vector3(cx + m.x, cy + m.y, zf)
+		var g1 := Vector3(cx + m2.x, cy + m2.y, zf)
+		var g2 := Vector3(cx + c.x, cy + c.y, zf)
+		var g3 := Vector3(cx + d.x, cy + d.y, zf)
+		put_quad(st, g0, g1, g2, g3, fc, fc, fc, fc)
+		var n0 := Vector3(cx + d.x, cy + d.y, zm)
+		var n1 := Vector3(cx + c.x, cy + c.y, zm)
+		put_quad(st, g3, g2, n1, n0, casing, casing, casing, casing)
+	for r in range(rows):
+		var t0 := float(r) / float(rows)
+		var t1 := float(r + 1) / float(rows)
+		var za := zf + inward * td * t0
+		var zb := zf + inward * td * t1
+		var c0: Color = dark.lerp(cols[r % 2], t0 * t0)
+		var c1: Color = dark.lerp(cols[(r + 1) % 2], t1 * t1)
+		for i in range(pin.size() - 1):
+			var a: Vector2 = pin[i]
+			var b: Vector2 = pin[i + 1]
+			put_quad(st, Vector3(cx + a.x, cy + a.y, za), Vector3(cx + b.x, cy + b.y, za),
+				Vector3(cx + b.x, cy + b.y, zb), Vector3(cx + a.x, cy + a.y, zb), c0, c0, c1, c1)
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.emission_enabled = true
+	m.emission = Color(0.08, 0.22, 0.45)
+	m.emission_energy_multiplier = 0.3
+	mi.material_override = m
+	return mi
+
+
 func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
