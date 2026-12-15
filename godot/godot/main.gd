@@ -6385,9 +6385,9 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	# normals face inward, so the tube is drawn from inside and never from behind
-	# the camera when it is outside the mouth
-	m.cull_mode = BaseMaterial3D.CULL_BACK
+	# the tube's faces are only wanted from inside, so draw the back faces: the shell
+	# shows as a tunnel around the camera and never as a wall between camera and player
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
 	m.emission_enabled = true
 	m.emission = Color(0.1, 0.3, 0.6)
 	mi.material_override = m
