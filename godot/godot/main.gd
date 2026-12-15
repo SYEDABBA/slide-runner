@@ -6644,7 +6644,11 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			variety = 7
 		if variety == 0:
 			add_box(n, Vector3(1.6, 1.6, 1.6), Vector3(0, 0.8, 0), Color(0.62, 0.42, 0.22))
-			add_box(n, Vector3(1.7, 0.2, 1.7), Vector3(0, 0.8, 0), Color(0.45, 0.3, 0.15))
+			add_box(n, Vector3(1.74, 0.18, 1.74), Vector3(0, 1.5, 0), Color(0.88, 0.7, 0.44), 0.5)
+			add_box(n, Vector3(1.68, 0.22, 1.68), Vector3(0, 0.78, 0), Color(0.36, 0.23, 0.11))
+			for cx in [-1.0, 1.0]:
+				for cz2 in [-1.0, 1.0]:
+					add_box(n, Vector3(0.13, 1.64, 0.13), Vector3(cx * 0.78, 0.8, cz2 * 0.78), Color(0.88, 0.7, 0.44))
 			o["w"] = 0.9
 			o["c"] = Color(0.62, 0.42, 0.22)
 		elif variety == 1:
@@ -6731,13 +6735,21 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 		o["w"] = kv.x
 		o["d"] = kv.y
 	elif kind == 2:
-		var ramp := add_box(n, Vector3(3.4, 0.3, 5.0), Vector3(0, 0.5, 0), Color(1.0, 0.8, 0.1), 0.5)
+		var deck := Color(1.0, 0.82, 0.16)
+		var under := add_box(n, Vector3(3.6, 0.26, 5.12), Vector3(0, 0.36, 0), Color(0.4, 0.25, 0.08))
+		under.rotation.x = deg_to_rad(14.0)
+		var ramp := add_box(n, Vector3(3.4, 0.24, 5.0), Vector3(0, 0.52, 0), deck, 0.35)
 		ramp.rotation.x = deg_to_rad(14.0)
+		var lip := add_box(n, Vector3(3.44, 0.1, 0.4), Vector3(0, 0.66, 2.3), Color(1.0, 0.98, 0.78), 1.9)
+		lip.rotation.x = deg_to_rad(14.0)
+		for sx in [-1.0, 1.0]:
+			var rail := add_box(n, Vector3(0.15, 0.13, 5.0), Vector3(sx * 1.7, 0.62, 0), Color(0.96, 0.96, 1.0), 1.0)
+			rail.rotation.x = deg_to_rad(14.0)
 		for i in range(3):
 			var cz := 1.2 - float(i) * 1.5
-			var a := add_box(n, Vector3(1.3, 0.06, 0.3), Vector3(-0.55, 0.5 + (1.2 - cz) * 0.1 + 0.18, cz), Color(0.2, 0.15, 0.05))
+			var a := add_box(n, Vector3(1.25, 0.09, 0.3), Vector3(-0.55, 0.5 + (1.2 - cz) * 0.1 + 0.2, cz), Color(0.16, 0.12, 0.04))
 			a.rotation.y = 0.6
-			var b := add_box(n, Vector3(1.3, 0.06, 0.3), Vector3(0.55, 0.5 + (1.2 - cz) * 0.1 + 0.18, cz), Color(0.2, 0.15, 0.05))
+			var b := add_box(n, Vector3(1.25, 0.09, 0.3), Vector3(0.55, 0.5 + (1.2 - cz) * 0.1 + 0.2, cz), Color(0.16, 0.12, 0.04))
 			b.rotation.y = -0.6
 		o["w"] = 1.7
 		o["d"] = 2.0
