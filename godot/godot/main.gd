@@ -552,7 +552,10 @@ func _ready() -> void:
 	apply_settings()
 	admob_init()
 	if not signed_in and ui_open == "" and not autotest:
-		open_login()
+		if OS.has_feature("web"):
+			finish_login("guest")
+		else:
+			open_login()
 	get_viewport().size_changed.connect(on_resize)
 	on_resize()
 	build_lobby()
@@ -1608,75 +1611,19 @@ func build_ad(layer: Node) -> void:
 
 
 func admob_init() -> void:
-	if OS.get_name() != "Android":
-		return
-	if not Engine.has_singleton("PoingGodotAdMob"):
-		return
-	var icb := OnInitializationCompleteListener.new()
-	icb.on_initialization_complete = func(_status: InitializationStatus) -> void:
-		admob_preload_inter()
-		admob_preload_rewarded()
-	MobileAds.initialize(icb)
-	admob_on = true
+	admob_on = false
 
 
 func admob_preload_inter() -> void:
-	if not admob_on or admob_inter_loading or admob_inter != null:
-		return
-	admob_inter_loading = true
-	var cb := InterstitialAdLoadCallback.new()
-	cb.on_ad_loaded = func(ad: InterstitialAd) -> void:
-		admob_inter_loading = false
-		admob_inter = ad
-		ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void:
-			admob_inter = null
-			admob_preload_inter()
-		ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void:
-			admob_inter = null
-			admob_preload_inter()
-	cb.on_ad_failed_to_load = func(_e: LoadAdError) -> void:
-		admob_inter_loading = false
-	InterstitialAdLoader.new().load(AD_UNIT_INTER, AdRequest.new(), cb)
+	pass
 
 
 func admob_preload_rewarded() -> void:
-	if not admob_on or admob_rw_loading or admob_rw != null:
-		return
-	admob_rw_loading = true
-	var cb := RewardedAdLoadCallback.new()
-	cb.on_ad_loaded = func(ad: RewardedAd) -> void:
-		admob_rw_loading = false
-		admob_rw = ad
-		ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = func() -> void:
-			admob_rw = null
-			admob_preload_rewarded()
-		ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void:
-			admob_rw = null
-			admob_preload_rewarded()
-	cb.on_ad_failed_to_load = func(_e: LoadAdError) -> void:
-		admob_rw_loading = false
-	RewardedAdLoader.new().load(AD_UNIT_REWARD, AdRequest.new(), cb)
+	pass
 
 
 func start_ad(kind: String) -> void:
-	ad_kind = kind
-	if admob_on:
-		if kind == "interstitial" and admob_inter != null:
-			admob_inter.show()
-			return
-		if kind != "interstitial" and admob_rw != null:
-			ad_rw_kind = kind
-			var lis := OnUserEarnedRewardListener.new()
-			lis.on_user_earned_reward = func(_item: RewardedItem) -> void:
-				grant_ad_reward(ad_rw_kind, false)
-			admob_rw.show(lis)
-			return
-	ad_t = 5.0
-	if ad_claim:
-		ad_claim.text = "Close ad in 5s" if kind == "interstitial" else "Reward in 5s"
-		ad_claim.disabled = true
-	open_modal(ad_panel)
-
+	return
 
 func grant_ad_reward(kind: String, mock: bool) -> void:
 	var tag := " (test ad)" if mock else ""
