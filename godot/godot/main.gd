@@ -55,6 +55,7 @@ var hud_dist: Label
 var hud_coin: Label
 var hud_speed: Label
 var hud_msg: Label
+var over_title: Label
 var hud_banner: Label
 
 var sfx: Dictionary = {}
@@ -1420,6 +1421,16 @@ func build_ui() -> void:
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_msg.offset_bottom = -170.0
+	# the result headline gets its own label: at 46 px the reason line was the smallest
+	# text on the crash card, which is the one screen every player sees every run
+	over_title = make_label(layer, 96, Control.PRESET_FULL_RECT)
+	over_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	over_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	over_title.offset_bottom = -520.0
+	over_title.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.12))
+	over_title.add_theme_constant_override("outline_size", 24)
+	over_title.visible = false
 	build_menu(layer)
 	build_settings(layer)
 	build_maps(layer)
@@ -1708,13 +1719,15 @@ func ad_claim_pressed() -> void:
 
 
 func build_login(layer: Node) -> void:
-	var r := make_modal(layer, "SIGN IN", 620, 560)
+	# tall enough that Play as Guest is visible without scrolling: on a phone the only
+	# visible options were Google and Close
+	var r := make_modal(layer, "SIGN IN", 620, 900)
 	login_panel = r[0]
 	var vb: VBoxContainer = r[1]
 	if ResourceLoader.exists("res://assets/brand/splash.png"):
 		var ban := TextureRect.new()
 		ban.texture = load("res://assets/brand/splash.png")
-		ban.custom_minimum_size = Vector2(0, 190)
+		ban.custom_minimum_size = Vector2(0, 130)
 		ban.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ban.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		vb.add_child(ban)
@@ -1744,8 +1757,10 @@ func build_login(layer: Node) -> void:
 	g.pressed.connect(google_signin_start)
 	vb.add_child(g)
 	fb_lbl = Label.new()
-	fb_lbl.text = "Cloud: " + fb_status
-	fb_lbl.add_theme_font_size_override("font_size", 16)
+	# nothing: this line showed the player "Cloud save ON (Firebase free plan)", which is
+	# infrastructure status and means nothing to them on a store build
+	fb_lbl.text = ""
+	fb_lbl.add_theme_font_size_override("font_size", 0)
 	fb_lbl.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
 	fb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(fb_lbl)
@@ -1753,6 +1768,15 @@ func build_login(layer: Node) -> void:
 	gst.text = "Play as Guest"
 	gst.add_theme_font_size_override("font_size", 28)
 	gst.custom_minimum_size = Vector2(0, 64)
+	# without a frame this read as plain text next to the white Google button, so the
+	# only path that needs no account looked like a caption
+	var gsb2 := StyleBoxFlat.new()
+	gsb2.bg_color = Color(0.1, 0.16, 0.3, 0.9)
+	gsb2.set_corner_radius_all(14)
+	gsb2.border_color = Color(0.4, 0.7, 1.0)
+	gsb2.set_border_width_all(2)
+	gst.add_theme_stylebox_override("normal", gsb2)
+	gst.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
 	gst.pressed.connect(func() -> void:
 		finish_login("guest"))
 	vb.add_child(gst)
@@ -3186,6 +3210,9 @@ func build_menu(layer: Node) -> void:
 	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash_rect)
+	# keep the full-screen flash under the HUD text: on the crash card the tint was drawn
+	# over the result text and made it unreadable
+	layer.move_child(flash_rect, 0)
 	toast_lbl = Label.new()
 	toast_lbl.add_theme_font_size_override("font_size", 26)
 	toast_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
@@ -5110,6 +5137,8 @@ func toggle_pause() -> void:
 	get_tree().paused = paused
 	pause_btn.text = ">" if paused else "II"
 	hud_msg.text = "PAUSED" if paused else ""
+	if over_title != null:
+		over_title.visible = false
 	refresh_hud()
 
 
@@ -5120,6 +5149,8 @@ func show_ready() -> void:
 	reset_game()
 	set_zone_look(cur_map, 1.0)
 	hud_msg.text = ""
+	if over_title != null:
+		over_title.visible = false
 	player.position = LOBBY + Vector3(0, 0.15, 0)
 	player.rotation = Vector3.ZERO
 	rig.rotation = Vector3.ZERO
@@ -5475,6 +5506,8 @@ func start_game() -> void:
 	elif mode_run == 5:
 		setup_ow()
 	hud_msg.text = ""
+	if over_title != null:
+		over_title.visible = false
 	run_time = 0.0
 	if starter_pu >= 0 and mode_run != 2 and mode_run != 5:
 		activate_pu(starter_pu)
@@ -5523,7 +5556,9 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	run_end_hooks(bonus)
 	save_settings()
 	mode_score = -1
-	hud_msg.text = "%s\n%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s%s" % [why, sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), best, extra, unl]
+	over_title.text = why
+	over_title.visible = true
+	hud_msg.text = "%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s%s" % [sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), best, extra, unl]
 	refresh_hud()
 	hud_msg.scale = Vector2(0.2, 0.2)
 	var twm := create_tween()
