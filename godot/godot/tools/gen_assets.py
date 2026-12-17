@@ -26,9 +26,44 @@ def fine_grain(seed, strength=0.10):
     r = np.random.default_rng(seed)
     return (r.random((S, S)).astype(np.float32) - 0.5) * strength
 
+IMPORT_TMPL = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/tex/%s.png"
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
+"""
+
 def save(rgb, name):
     arr = (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(arr).save(os.path.join(TEX, "%s.png" % name))
+    # VRAM-compressed ground textures: lossless storage was 35 MB of the APK for
+    # surfaces that are procedural noise seen at speed. Godot fills in the uid and the
+    # per-platform paths on first import; only the params matter here.
+    with open(os.path.join(TEX, "%s.png.import" % name), "w") as f:
+        f.write(IMPORT_TMPL % name)
     print(name, "ok", flush=True)
 
 # 0 Sakura meadow + petals
@@ -173,7 +208,7 @@ for i in range(8):
     wav = os.path.join(MUS, "track%d.wav" % i)
     synth_track(i, wav)
     ogg = os.path.join(MUS, "track%d.ogg" % i)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "5", ogg], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "2", ogg], check=True)
     os.remove(wav)
     print("track%d ok" % i, flush=True)
 print("ALL ASSETS DONE")
