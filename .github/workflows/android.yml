@@ -59,15 +59,17 @@ jobs:
           echo "4.3.stable" > godot/godot/android/.build_version
           touch godot/godot/android/build/.gdignore
           unzip -q ~/.local/share/godot/export_templates/${GV}.stable/android_source.zip -d godot/godot/android/build
-          # store the native libs compressed in the APK: 65 MB of libgodot_android.so was
-          # going into the download uncompressed, and it deflates to about 20 MB
-          sed -i -E '0,/^[[:space:]]*android[[:space:]]*\{/s//&\n    packagingOptions { jniLibs { useLegacyPackaging = true } }/' godot/godot/android/build/build.gradle
-          if ! grep -q useLegacyPackaging godot/godot/android/build/build.gradle; then
-            echo "gradle packaging patch did not apply; first lines of the app module gradle:"
-            head -40 godot/godot/android/build/build.gradle
+          # Store the native libs compressed in the APK. libgodot_android.so alone is 65 MB
+          # stored uncompressed and deflates to about 20 MB. Godot's template decides this with
+          # shouldUseLegacyPackaging(), and a packagingOptions block added earlier in the file is
+          # overridden by that call, so override the call itself.
+          sed -i 's/useLegacyPackaging shouldUseLegacyPackaging()/useLegacyPackaging true/' godot/godot/android/build/build.gradle
+          if ! grep -q 'useLegacyPackaging true' godot/godot/android/build/build.gradle; then
+            echo "native lib packaging patch did not apply; packagingOptions region:"
+            grep -n -A8 'packagingOptions' godot/godot/android/build/build.gradle | head -30
             exit 1
           fi
-          grep -n useLegacyPackaging godot/godot/android/build/build.gradle
+          grep -n 'useLegacyPackaging' godot/godot/android/build/build.gradle
           sed -i -E "s/compileSdk\s*: 34/compileSdk         : 36/; s/buildTools\s*: '34\.0\.0'/buildTools         : '36.0.0'/; s/androidGradlePlugin: '8\.2\.0'/androidGradlePlugin: '8.13.0'/" godot/godot/android/build/config.gradle
           sed -i "s|gradle-8.2-bin.zip|gradle-8.13-bin.zip|" godot/godot/android/build/gradle/wrapper/gradle-wrapper.properties
           grep -E "compileSdk|buildTools|androidGradlePlugin" godot/godot/android/build/config.gradle | head -4
@@ -109,6 +111,9 @@ jobs:
           mkdir -p build
           godot --headless --path godot/godot --export-debug "Android" "$GITHUB_WORKSPACE/build/slide.apk"
           ls -la build
+      - name: Check the APK really has compressed native libs
+        run: |
+          python3 -c "import zipfile,sys; z=zipfile.ZipFile('build/slide.apk'); so=[i for i in z.infolist() if i.filename.endswith('.so')]; print('native libs:', [(i.filename.split('/')[-1], i.file_size, i.compress_size, i.compress_type) for i in so]); bad=[i.filename for i in so if i.compress_type==0]; sys.exit(('native libs still stored uncompressed: %s' % bad) if bad else 0)"
       - uses: actions/upload-artifact@v4
         with:
           name: slide-apk
