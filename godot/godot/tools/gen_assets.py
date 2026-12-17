@@ -9,7 +9,7 @@ TEX = os.path.join(HERE, "..", "assets", "tex")
 MUS = os.path.join(HERE, "..", "assets", "music")
 os.makedirs(TEX, exist_ok=True)
 os.makedirs(MUS, exist_ok=True)
-S = 2048
+S = 1024
 
 def fractal(base_size, octaves=5, seed=0):
     r = np.random.default_rng(seed)
