@@ -17,6 +17,10 @@ Why it works this way: the workflow used to delete and recreate the release on e
 
 Do not put the publish step back on push. If a release must be cut from an existing commit, tag that commit.
 
+## Version numbers
+
+Patch numbers are for fixes. Bump the minor only when the game itself changes, never for a size or build change. On 2026-12-17 the version went 0.8.9 to 0.9.1 in one afternoon and 0.9.0 was a build that did not do what it claimed, which left the version number telling the owner nothing about how much had changed.
+
 ## Verifying what the link actually serves
 
 The release page and the served file can disagree, so check the file:
@@ -27,6 +31,8 @@ sha256sum /tmp/slide.apk
 ```
 
 Compare that hash with the asset digest from the releases API (`assets[].digest`), and read `versionName` out of the APK's `AndroidManifest.xml` rather than trusting the page. Checked this way on 2026-12-17: 0.8.9, 118,220,596 bytes, sha256 `c642fa80dbdac91992b783315a47edd11d88c164b7978470ebeafa24ecf2be4f`, matching the asset digest exactly.
+
+Latest check, 2026-12-17: 0.9.1, 57,382,048 bytes, sha256 `ea82051c221d1fcdff16ac15364460629935c932cc7ef3d543c916003376459e`, matching the asset digest, `versionName` 0.9.1 in the manifest. The build now also fails if any `.so` in the produced APK is stored uncompressed, so the lib compression cannot silently regress.
 
 ## What the build does not do
 
