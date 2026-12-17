@@ -61,6 +61,10 @@ jobs:
           echo "4.3.stable" > godot/godot/android/.build_version
           touch godot/godot/android/build/.gdignore
           unzip -q ~/.local/share/godot/export_templates/${GV}.stable/android_source.zip -d godot/godot/android/build
+          # store the native libs compressed in the APK: 65 MB of libgodot_android.so was
+          # going into the download uncompressed, worth 15-20 MB
+          sed -i '0,/^android {/s//android {\n    packagingOptions { jniLibs { useLegacyPackaging = true } }/' godot/godot/android/build/build.gradle
+          grep -n "useLegacyPackaging" godot/godot/android/build/build.gradle
           sed -i -E "s/compileSdk\s*: 34/compileSdk         : 36/; s/buildTools\s*: '34\.0\.0'/buildTools         : '36.0.0'/; s/androidGradlePlugin: '8\.2\.0'/androidGradlePlugin: '8.13.0'/" godot/godot/android/build/config.gradle
           sed -i "s|gradle-8.2-bin.zip|gradle-8.13-bin.zip|" godot/godot/android/build/gradle/wrapper/gradle-wrapper.properties
           grep -E "compileSdk|buildTools|androidGradlePlugin" godot/godot/android/build/config.gradle | head -4
