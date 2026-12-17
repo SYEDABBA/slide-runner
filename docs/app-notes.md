@@ -25,6 +25,10 @@ For a thirty second runner on a cheap phone over a metered connection this is th
 
 A realistic first pass, items 1 to 3, should land in the 70 to 90 MB range. Nothing here has been changed: export settings are untouched until the owner says what the quality cost is acceptable at.
 
+Done on 2026-12-17, shipped as 0.9.1: **118,220,596 bytes down to 57,382,048**. Two changes did it, and both are now in the build: the native libs are stored deflated instead of uncompressed (48.4 MB off the download) and the eight ground textures are generated at 1024 instead of 2048 (12.4 MB off the download, 16.8 MB of image data less, indistinguishable at phone size in a side-by-side render).
+
+**The install-size trade, in one line: the download halves and the phone stores about 12 MB more, because the libs are extracted at install instead of mapped out of the APK, roughly 118 MB installed before and 130 MB after. That is a deliberate trade, not a free win.** Keeping the libs compressed is the right side of it: the download is what stops someone, the storage is what annoys them afterwards.
+
 ## 2. The interstitial lands on the result card
 
 On every third run the ad fires the instant the run ends, so it covers the result card before the player has read their score. In a capture it is the mock test-ad panel; in a shipped build it is a real ad at the same moment.
