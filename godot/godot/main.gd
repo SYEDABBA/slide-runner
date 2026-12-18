@@ -2314,7 +2314,7 @@ func build_lobby_ui(root: Control) -> void:
 	chip.size = Vector2(64, 30)
 	pf_cc = ulabel(chip, "IN", 20, Vector2(14, 0), cyan)
 	pf_rank_ic = diamond_icon(pf, Vector2(336, 52), 22.0, Color(0.8, 0.5, 0.25))
-	pf_rank = ulabel(pf, "BRONZE", 14, Vector2(314, 76), Color(1, 1, 1))
+	pf_rank = ulabel(pf, "BRONZE", 20, Vector2(310, 68), Color(1, 1, 1))
 	tap_area(pf, open_profile)
 	# currency bar
 	var cb := glass_box(root, 1, 0, 0, 0, 380, 64, cyan)
@@ -2363,7 +2363,7 @@ func build_lobby_ui(root: Control) -> void:
 	pass_bar2.max_value = 100.0
 	pass_bar2.show_percentage = false
 	pc.add_child(pass_bar2)
-	ulabel(pc, "TAP TO CLAIM REWARDS", 13, Vector2(14, 124), Color(0.7, 0.8, 1.0))
+	ulabel(pc, "TAP TO CLAIM REWARDS", 20, Vector2(14, 118), Color(0.7, 0.8, 1.0))
 	tap_area(pc, open_pass)
 	var sc := nav_card(root, 0, 0, 0, 276, 310, 78, orange, "STREAK / MISSIONS", "Daily + weekly rewards", open_streak)
 	dot_streak = icon_dot(sc, Vector2(284, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
@@ -2406,7 +2406,7 @@ func build_lobby_ui(root: Control) -> void:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mc.add_child(badge)
 	card_mode = ulabel(badge, "Solo Run", 20, Vector2(12, 2))
-	ulabel(mc, "TAP TO CHANGE", 13, Vector2(150, 90), Color(0.7, 0.8, 1.0))
+	ulabel(mc, "TAP TO CHANGE", 20, Vector2(150, 84), Color(0.7, 0.8, 1.0))
 	tap_area(mc, open_mode)
 	var mp := Button.new()
 	mp.text = "MAPS"
@@ -3232,7 +3232,7 @@ func build_menu(layer: Node) -> void:
 	var rp := make_modal(layer, "SLIDE PASS", 900, 660, true)
 	pass_panel = rp[0]
 	pass_box = rp[1]
-	var rs := make_modal(layer, "STORE", 800, 660)
+	var rs := make_modal(layer, "STORE", 800, 830)
 	store_panel = rs[0]
 	store_box = rs[1]
 	var rl := make_modal(layer, "LOADOUT & POWER-UPS", 820, 640, true)
@@ -3557,13 +3557,19 @@ func refresh_store() -> void:
 		m.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 		store_box.add_child(m)
 	var tabs := ["BONUS", "DIAMONDS", "WEEKLY", "GOLD & ITEMS"]
+	var freeline := Label.new()
+	freeline.text = "Diamond packs are free while Season 1 is running - no payment."
+	freeline.add_theme_font_size_override("font_size", 20)
+	freeline.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
+	store_box.add_child(freeline)
 	var tb := HBoxContainer.new()
 	tb.add_theme_constant_override("separation", 8)
 	store_box.add_child(tb)
 	for i in range(tabs.size()):
 		var b := Button.new()
 		b.text = tabs[i]
-		b.add_theme_font_size_override("font_size", 20)
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 18)
 		b.custom_minimum_size = Vector2(0, 52)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if i == store_tab:
@@ -3585,6 +3591,7 @@ func refresh_store() -> void:
 	adb.add_theme_font_size_override("font_size", 20)
 	adb.custom_minimum_size = Vector2(0, 52)
 	adb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	adb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	adb.pressed.connect(func() -> void:
 		start_ad("gems"))
 	adr.add_child(adb)
@@ -3597,6 +3604,7 @@ func refresh_store() -> void:
 	vdb.add_theme_font_size_override("font_size", 20)
 	vdb.custom_minimum_size = Vector2(0, 52)
 	vdb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vdb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vdb.pressed.connect(func() -> void:
 		start_ad("coins"))
 	vdr.add_child(vdb)
@@ -3619,7 +3627,7 @@ func refresh_store() -> void:
 			var lbl := "%s pack: %d + %d BONUS diamonds" % [fp[i][1], int(fp[i][0]), int(fp[i][0])]
 			var hr2 := HBoxContainer.new()
 			hr2.add_theme_constant_override("separation", 8)
-			hr2.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 44.0 + i * 12.0))
+			hr2.add_child(badge_icon(Color(0.4, 0.8, 1.0), "diamond", Color(1, 1, 1), 44.0))
 			var b2 := store_btn(lbl, func() -> void:
 				if not first_bonus.has(i):
 					first_bonus.append(i)
@@ -3828,6 +3836,9 @@ func make_modal(layer: Node, title: String, w: float, h: float, tall := false) -
 	cl.text = "Close"
 	cl.add_theme_font_size_override("font_size", 32)
 	cl.custom_minimum_size = Vector2(0, 64)
+	cl.add_theme_stylebox_override("normal", glass_style(Color(0.4, 0.7, 1.0), Color(0.10, 0.16, 0.30, 0.95)))
+	cl.add_theme_stylebox_override("hover", glass_style(Color(1.0, 0.8, 0.2), Color(0.16, 0.22, 0.36, 1.0)))
+	cl.add_theme_stylebox_override("pressed", glass_style(Color(1.0, 0.8, 0.2), Color(0.20, 0.26, 0.40, 1.0)))
 	cl.pressed.connect(close_modal)
 	vb.add_child(cl)
 	modals.append(p)
@@ -4034,7 +4045,7 @@ func open_settings() -> void:
 
 # ---- maps
 func build_maps(layer: Node) -> void:
-	var r := make_modal(layer, "SELECT MAP", 860, 660, true)
+	var r := make_modal(layer, "SELECT MAP", 860, 1420, false)
 	maps_panel = r[0]
 	maps_box = r[1]
 
@@ -4095,7 +4106,7 @@ func refresh_maps() -> void:
 		tr.custom_minimum_size = Vector2(380, 90)
 		card.add_child(tr)
 		var nm := Label.new()
-		nm.text = NAMES[i] if i < 2 else MAP_SHORT[i]
+		nm.text = MAP_SHORT[i]
 		nm.add_theme_font_size_override("font_size", 24)
 		card.add_child(nm)
 		var ds := Label.new()
@@ -4106,9 +4117,6 @@ func refresh_maps() -> void:
 		var pb := Button.new()
 		pb.text = "Selected" if i == cur_map else "Select"
 		pb.disabled = (i == cur_map)
-		if not online_mode and i != 0:
-			pb.text = "Online only"
-			pb.disabled = true
 		pb.add_theme_font_size_override("font_size", 28)
 		pb.custom_minimum_size = Vector2(0, 56)
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
