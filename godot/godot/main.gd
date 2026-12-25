@@ -7,6 +7,12 @@ const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
 const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM"]
 const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE"]
+
+
+# Update check: reads a small file from the web once per launch. Silent on failure.
+const APP_CODE := 22
+const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
+var upd_shown := false
 const STEER := [14.0, 18.0, 22.0]
 const RESP := [8.0, 10.0, 13.0]
 const DRAGK := [0.032, 0.035, 0.04]
@@ -514,6 +520,12 @@ func _ready() -> void:
 	rng.randomize()
 	var args := OS.get_cmdline_user_args()
 	autotest = args.has("--autotest")
+	var upd_t := Timer.new()
+	upd_t.wait_time = 3.0
+	upd_t.one_shot = true
+	upd_t.timeout.connect(check_update)
+	add_child(upd_t)
+	upd_t.start()
 	for a in args:
 		if a.begins_with("--shot="):
 			shot_path = a.substr(7)
@@ -6984,6 +6996,46 @@ func update_near_skip() -> void:
 			if is_instance_valid(m):
 				live.append(m)
 		near_skip = live
+
+
+func check_update() -> void:
+	if autotest:
+		return
+	fb_request(VERSION_URL, {}, _on_version, HTTPClient.METHOD_GET, false)
+
+
+func _on_version(code: int, body: String) -> void:
+	if upd_shown or code != 200:
+		return
+	var d = JSON.parse_string(body)
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var c := int(d.get("code", 0))
+	if c <= APP_CODE:
+		return
+	upd_shown = true
+	show_update_popup(str(d.get("version", "")), str(d.get("url", "")))
+
+
+func show_update_popup(ver: String, url: String) -> void:
+	var r := make_modal(ui_layer, "NEW VERSION", 820, 440)
+	var box: Node = r[1]
+	var l := Label.new()
+	l.text = "Version %s is out.\nUpdate to get the new maps." % ver
+	l.add_theme_font_size_override("font_size", 32)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(l)
+	if url != "":
+		var b := Button.new()
+		b.text = "Get the update"
+		b.custom_minimum_size = Vector2(0, 84)
+		b.add_theme_font_size_override("font_size", 34)
+		b.add_theme_stylebox_override("normal", glass_style(Color(1.0, 0.8, 0.2), Color(0.9, 0.5, 0.1, 0.95)))
+		b.pressed.connect(func() -> void:
+			OS.shell_open(url))
+		box.add_child(b)
+	open_modal(r[0])
 
 
 func check_hits() -> void:
