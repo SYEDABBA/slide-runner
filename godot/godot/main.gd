@@ -10,9 +10,10 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 22
+const APP_CODE := 23
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
+var ui_layer: CanvasLayer
 const STEER := [14.0, 18.0, 22.0]
 const RESP := [8.0, 10.0, 13.0]
 const DRAGK := [0.032, 0.035, 0.04]
@@ -1338,6 +1339,7 @@ func build_ui() -> void:
 	var layer := CanvasLayer.new()
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
+	ui_layer = layer
 	hud_dist = make_label(layer, 40, Control.PRESET_TOP_LEFT)
 	hud_dist.position = Vector2(24, 14)
 	hud_coin = make_label(layer, 40, Control.PRESET_TOP_RIGHT)
