@@ -19,6 +19,20 @@ Do not put the publish step back on push. If a release must be cut from an exist
 
 ## Version numbers
 
+Three places must move together in the same commit, or the in-app update check misbehaves:
+
+1. `godot/godot/export_presets.cfg` - `version/name` and `version/code`.
+2. `godot/godot/main.gd` - `const APP_CODE`, which must equal `version/code`.
+3. `version.json` at the repo root - `version` and `code`, which is what installed builds read.
+
+If `version.json` is ahead of the build, the popup appears on the current build. If `APP_CODE` is
+behind the build, the popup appears every launch. If `version.json` is behind, nobody is ever told
+about an update. The update check fetches `version.json` from
+`https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json`, which raw caches for
+about five minutes, so a release note may take a few minutes to reach phones.
+
+
+
 Patch numbers are for fixes. Bump the minor only when the game itself changes, never for a size or build change. On 2026-12-17 the version went 0.8.9 to 0.9.1 in one afternoon and 0.9.0 was a build that did not do what it claimed, which left the version number telling the owner nothing about how much had changed.
 
 ## Verifying what the link actually serves
