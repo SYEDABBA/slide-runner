@@ -1417,6 +1417,8 @@ func build_ui() -> void:
 		if pad_dir == 1:
 			pad_dir = 0)
 	hud_msg = make_label(layer, 46, Control.PRESET_FULL_RECT)
+	hud_msg.add_theme_constant_override("line_spacing", 24)
+	hud_msg.offset_top = 820.0
 	hud_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_msg.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -5566,7 +5568,7 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	mode_score = -1
 	over_title.text = why
 	over_title.visible = true
-	hud_msg.text = "%d m%s\nCoins +%d (total %d)   Smashed %d   Best combo x%d\nBest on this map %d m   Overall %d m\n%s%s" % [sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), best, extra, unl]
+	hud_msg.text = "%d m%s\nCoins +%d (total %d)\nSmashed %d  ·  Best combo x%d\nBest on this map %d m\n%s%s" % [sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), extra, unl]
 	refresh_hud()
 	hud_msg.scale = Vector2(0.2, 0.2)
 	var twm := create_tween()
