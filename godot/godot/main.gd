@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 39
+const APP_CODE := 40
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -304,6 +304,8 @@ var net_status := ""
 var net_peers: Dictionary = {}
 var net_send_t := 0.0
 var room_panel: Panel
+var friends_panel: Panel
+var friends_box: VBoxContainer
 var room_box: VBoxContainer
 var chat_log: Array = []
 var mic_on := false
@@ -1582,6 +1584,7 @@ func build_ui() -> void:
 	build_board(layer)
 	build_emotes(layer)
 	build_room(layer)
+	build_friends(layer)
 	build_ow_ui(layer)
 	build_profile(layer)
 	build_emote_wheel(layer)
@@ -2649,6 +2652,88 @@ func toggle_online() -> void:
 	refresh_hud()
 
 
+func build_friends(layer: Node) -> void:
+	var r := make_modal(layer, "FRIENDS / STATUS", 880, 760, true)
+	friends_panel = r[0]
+	friends_panel.anchor_top = 0.05
+	friends_panel.anchor_bottom = 0.38
+	friends_box = r[1]
+
+
+func open_friends() -> void:
+	refresh_friends()
+	open_modal(friends_panel)
+
+
+func friends_section(box: VBoxContainer, title: String, lines: Array) -> void:
+	var h := Label.new()
+	h.text = title
+	h.add_theme_font_size_override("font_size", 15)
+	h.add_theme_color_override("font_color", UK_MUTED)
+	box.add_child(h)
+	var card := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.25)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(18)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	card.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	for line in lines:
+		var l := Label.new()
+		l.text = String(line)
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_color_override("font_color", UK_TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(l)
+	card.add_child(v)
+	box.add_child(card)
+
+
+func refresh_friends() -> void:
+	if friends_box == null:
+		return
+	clear_box(friends_box)
+	var li := level_info()
+	var rt := rank_tier()
+	friends_section(friends_box, "YOU", [
+		pname,
+		"Level %d    Rank: %s" % [int(li[0]), str(rt[0])],
+		"Mode: %s" % ("online" if online_mode else "offline")])
+	var room_lines: Array = []
+	if net_peers.size() == 0:
+		room_lines.append("Nobody else in a room right now.")
+	else:
+		for pid in net_peers:
+			room_lines.append(String(net_peers[pid]["name"]))
+	if net_room != "":
+		room_lines.append("Room code: " + net_room)
+	friends_section(friends_box, "IN YOUR ROOM (%d)" % net_peers.size(), room_lines)
+	var now := Time.get_unix_time_from_system()
+	var near: Array = []
+	for ip in net_lan.keys():
+		var e: Dictionary = net_lan[ip]
+		var age := int(now - float(e["t"]))
+		if age <= 12:
+			near.append("%s - seen %ds ago" % [String(e["name"]), age])
+	var near_n := near.size()
+	if near_n == 0:
+		near.append("Nobody found on this Wi-Fi yet.")
+		near.append("Both phones need this game open on the same Wi-Fi.")
+	friends_section(friends_box, "ON YOUR WI-FI (%d)" % near_n, near)
+	var note := Label.new()
+	note.text = "An account-based friends list is not connected yet. This screen only shows who is in your room or on your Wi-Fi right now, so nothing here is a placeholder."
+	note.add_theme_font_size_override("font_size", 15)
+	note.add_theme_color_override("font_color", UK_MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	friends_box.add_child(note)
+
+
 func room_pressed() -> void:
 	play_sfx("ui")
 	if not online_mode:
@@ -2808,11 +2893,31 @@ func refresh_room() -> void:
 	wcard.add_child(who)
 	room_box.add_child(wcard)
 	room_box.add_child(HSeparator.new())
+	var lrow := HBoxContainer.new()
 	var lt := Label.new()
 	lt.text = "NEARBY PLAYERS - same Wi-Fi"
 	lt.add_theme_font_size_override("font_size", 15)
 	lt.add_theme_color_override("font_color", UK_MUTED)
-	room_box.add_child(lt)
+	lt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lrow.add_child(lt)
+	var fbtn := Button.new()
+	fbtn.text = "FRIENDS / STATUS"
+	fbtn.add_theme_font_size_override("font_size", 13)
+	fbtn.custom_minimum_size = Vector2(170, 40)
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color(1, 1, 1, 0.06)
+	fsb.border_color = Color(1, 1, 1, 0.14)
+	fsb.set_border_width_all(1)
+	fsb.set_corner_radius_all(999)
+	fbtn.add_theme_stylebox_override("normal", fsb)
+	fbtn.add_theme_stylebox_override("hover", fsb)
+	fbtn.add_theme_color_override("font_color", UK_TEXT)
+	fbtn.pressed.connect(func() -> void:
+		play_sfx("ui")
+		open_friends())
+	lrow.add_child(fbtn)
+	room_box.add_child(lrow)
 	lan_status = Label.new()
 	lan_status.text = "Tap SCAN to find friends on your Wi-Fi."
 	lan_status.add_theme_font_size_override("font_size", 15)
