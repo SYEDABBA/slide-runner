@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 28
+const APP_CODE := 29
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -357,6 +357,10 @@ var ins_t := 14.0
 var ins_b := 16.0
 var hero_yaw := 0.0
 var hero_vel := 0.0
+var blink_t := 2.2
+var blink_phase := 0.0
+var eye_whites: Array = []
+var eye_pupils: Array = []
 var pf_name: Label
 var pf_lvl: Label
 var pf_bar: ProgressBar
@@ -1046,15 +1050,30 @@ func build_player() -> void:
 	stripe.position = Vector3(0, 0.3, 0)
 	stripe.scale = Vector3(1, 0.5, 1)
 	rig.add_child(stripe)
-	var brown := Color(0.22, 0.15, 0.12)
+	var brown := Color(0.31, 0.22, 0.17)
 	body_a = add_sphere(rig, 0.55, Vector3(0, 0.62, 0.05), brown, Vector3(1.0, 0.9, 1.0))
 	head_a = add_sphere(rig, 0.4, Vector3(0, 1.2, -0.1), brown)
 	muzzle_a = add_sphere(rig, 0.2, Vector3(0, 1.1, -0.36), Color(0.95, 0.7, 0.6), Vector3(1.0, 0.8, 0.9))
+	for mm in [body_a, head_a]:
+		if mm.material_override is StandardMaterial3D:
+			var fsm := mm.material_override as StandardMaterial3D
+			fsm.roughness = 0.46
+			fsm.metallic_specular = 0.72
+			fsm.rim = 0.42
+			fsm.rim_tint = 0.62
+	if muzzle_a.material_override is StandardMaterial3D:
+		var mzm := muzzle_a.material_override as StandardMaterial3D
+		mzm.roughness = 0.62
+		mzm.metallic_specular = 0.34
 	nose_a = add_sphere(rig, 0.1, Vector3(0, 1.15, -0.54), Color(1.0, 0.55, 0.65))
-	add_sphere(rig, 0.07, Vector3(-0.15, 1.35, -0.34), Color(1, 1, 1))
-	add_sphere(rig, 0.07, Vector3(0.15, 1.35, -0.34), Color(1, 1, 1))
-	add_sphere(rig, 0.035, Vector3(-0.15, 1.35, -0.4), Color(0, 0, 0))
-	add_sphere(rig, 0.035, Vector3(0.15, 1.35, -0.4), Color(0, 0, 0))
+	eye_whites = [
+		add_sphere(rig, 0.07, Vector3(-0.15, 1.35, -0.34), Color(1, 1, 1)),
+		add_sphere(rig, 0.07, Vector3(0.15, 1.35, -0.34), Color(1, 1, 1)),
+	]
+	eye_pupils = [
+		add_sphere(rig, 0.035, Vector3(-0.15, 1.35, -0.4), Color(0, 0, 0)),
+		add_sphere(rig, 0.035, Vector3(0.15, 1.35, -0.4), Color(0, 0, 0)),
+	]
 	paws.append(add_sphere(rig, 0.13, Vector3(-0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
 	paws.append(add_sphere(rig, 0.13, Vector3(0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
 
@@ -5432,6 +5451,21 @@ func animate_lobby(delta: float) -> void:
 	hero_vel *= 0.92
 	if emote_t <= 0.0:
 		hero_yaw += 0.22 * delta
+	blink_t -= delta
+	if blink_t <= 0.0:
+		blink_t = 2.4 + fmod(run_time * 7.13, 2.9)
+		blink_phase = 0.17
+	var eye_s := 1.0
+	if blink_phase > 0.0:
+		blink_phase -= delta
+		var bk := clampf(blink_phase / 0.17, 0.0, 1.0)
+		eye_s = 0.10 + absf(bk * 2.0 - 1.0) * 0.90
+	for eb in eye_whites:
+		if is_instance_valid(eb):
+			eb.scale = Vector3(1.0, eye_s, 1.0)
+	for eb in eye_pupils:
+		if is_instance_valid(eb):
+			eb.scale = Vector3(1.0, maxf(eye_s, 0.14), 1.0)
 	var bob := sin(run_time * 2.0) * 0.06
 	var hop := 0.0
 	var spin := 0.0
@@ -5549,10 +5583,10 @@ func lobby_camera(delta: float) -> void:
 		cam.look_at(LOBBY + Vector3(0, 1.0 + sin(run_time * 0.5) * 0.3, 0))
 		cam.fov = lerpf(cam.fov, 46.0 + sin(run_time * 0.18) * 8.0, minf(1.0, delta * 2.0))
 		return
-	var want := LOBBY + Vector3(sin(run_time * 0.3) * 0.25 + cam_off, 1.7, 5.2)
-	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
-	cam.look_at(LOBBY + Vector3(cam_off, 1.0, 0))
-	cam.fov = lerpf(cam.fov, 50.0, minf(1.0, delta * 4.0))
+	var want := LOBBY + Vector3(sin(run_time * 0.19) * 0.46 + cam_off, 1.58 + sin(run_time * 0.23) * 0.08, 4.35 + cos(run_time * 0.16) * 0.22)
+	cam.position = cam.position.lerp(want, minf(1.0, delta * 3.0))
+	cam.look_at(LOBBY + Vector3(cam_off + sin(run_time * 0.12) * 0.16, 1.08 + sin(run_time * 0.5) * 0.05, 0))
+	cam.fov = lerpf(cam.fov, 50.0 + sin(run_time * 0.14) * 1.6, minf(1.0, delta * 4.0))
 
 
 func start_game() -> void:
