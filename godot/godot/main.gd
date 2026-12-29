@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 33
+const APP_CODE := 34
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -1206,51 +1206,121 @@ func build_emotes(layer: Node) -> void:
 	emote_panel.offset_right = -ins_r
 	emote_panel.offset_left = -ins_r - 640.0
 	emote_panel.custom_minimum_size = Vector2(640, 640)
+	emote_panel.anchor_top = 0.045
+	emote_panel.anchor_bottom = 0.655
 
 
 func refresh_emotes() -> void:
 	clear_box(emote_box)
 	var h := Label.new()
 	h.text = "Pick an emote. It plays live on your character."
-	h.add_theme_font_size_override("font_size", 20)
+	h.add_theme_font_size_override("font_size", 15)
+	h.add_theme_color_override("font_color", UK_MUTED)
 	emote_box.add_child(h)
 	for i in range(EMOTES.size()):
+		var card := PanelContainer.new()
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color(1, 1, 1, 0.05)
+		csb.border_color = Color(EMOTE_COL[i].r, EMOTE_COL[i].g, EMOTE_COL[i].b, 0.35)
+		csb.set_border_width_all(1)
+		csb.set_corner_radius_all(18)
+		csb.content_margin_left = 12
+		csb.content_margin_right = 12
+		csb.content_margin_top = 10
+		csb.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel", csb)
+		emote_box.add_child(card)
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		card.add_child(row)
 		row.add_child(badge_icon(EMOTE_COL[i], EMOTE_ICON[i]))
 		var l := Label.new()
 		l.text = "%s\n%s" % [EMOTES[i][0], EMOTES[i][1]]
-		l.add_theme_font_size_override("font_size", 20)
+		l.add_theme_font_size_override("font_size", 18)
+		l.add_theme_color_override("font_color", UK_TEXT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(l)
 		var b := Button.new()
-		b.text = "Play"
-		b.add_theme_font_size_override("font_size", 22)
-		b.custom_minimum_size = Vector2(140, 56)
+		b.text = "PLAY"
+		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(120, 44)
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color(EMOTE_COL[i].r, EMOTE_COL[i].g, EMOTE_COL[i].b, 0.18)
+		bsb.border_color = Color(EMOTE_COL[i].r, EMOTE_COL[i].g, EMOTE_COL[i].b, 0.55)
+		bsb.set_border_width_all(1)
+		bsb.set_corner_radius_all(999)
+		b.add_theme_stylebox_override("normal", bsb)
+		b.add_theme_stylebox_override("hover", bsb)
+		b.add_theme_color_override("font_color", UK_TEXT)
 		b.pressed.connect(play_emote.bind(i))
 		row.add_child(b)
-		emote_box.add_child(row)
 	var h2 := Label.new()
-	h2.text = "SQUAD ENTRY ANIMATION (plays when you or a teammate joins the room):"
-	h2.add_theme_font_size_override("font_size", 20)
+	h2.text = "SQUAD ENTRY ANIMATION - plays when you or a teammate joins the room"
+	h2.add_theme_font_size_override("font_size", 15)
+	h2.add_theme_color_override("font_color", UK_MUTED)
 	emote_box.add_child(h2)
 	for i in range(ENTRY_A.size()):
+		var card2 := PanelContainer.new()
+		var csb2 := StyleBoxFlat.new()
+		var unl2 := entries_unl.has(i)
+		csb2.bg_color = Color(1, 1, 1, 0.05) if unl2 else Color(1, 1, 1, 0.03)
+		csb2.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.45) if entry_eq == i else Color(1, 1, 1, 0.10)
+		csb2.set_border_width_all(1)
+		csb2.set_corner_radius_all(18)
+		csb2.content_margin_left = 12
+		csb2.content_margin_right = 12
+		csb2.content_margin_top = 10
+		csb2.content_margin_bottom = 10
+		card2.add_theme_stylebox_override("panel", csb2)
+		if not unl2:
+			card2.modulate = Color(1, 1, 1, 0.62)
+		emote_box.add_child(card2)
 		var row2 := HBoxContainer.new()
+		row2.add_theme_constant_override("separation", 10)
+		card2.add_child(row2)
 		var l2 := Label.new()
 		var lock := ""
-		if not entries_unl.has(i):
+		if not unl2:
 			lock = "  [locked: " + entry_lock_label(i) + "]"
 		l2.text = "%s\n%s%s" % [ENTRY_A[i][0], ENTRY_A[i][1], lock]
-		l2.add_theme_font_size_override("font_size", 20)
+		l2.add_theme_font_size_override("font_size", 18)
+		l2.add_theme_color_override("font_color", UK_TEXT)
 		l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row2.add_child(l2)
 		var b2 := Button.new()
-		b2.add_theme_font_size_override("font_size", 20)
-		b2.custom_minimum_size = Vector2(150, 56)
+		b2.add_theme_font_size_override("font_size", 15)
+		b2.custom_minimum_size = Vector2(120, 44)
+		var b2s := StyleBoxFlat.new()
+		b2s.bg_color = Color(1, 1, 1, 0.06)
+		b2s.border_color = Color(1, 1, 1, 0.10)
+		b2s.set_border_width_all(1)
+		b2s.set_corner_radius_all(999)
+		b2.add_theme_stylebox_override("normal", b2s)
+		b2.add_theme_stylebox_override("hover", b2s)
+		b2.add_theme_stylebox_override("disabled", b2s)
+		b2.add_theme_color_override("font_disabled_color", UK_MUTED)
 		if entry_eq == i:
 			b2.text = "ACTIVE"
 			b2.disabled = true
-		elif entries_unl.has(i):
-			b2.text = "Select"
+			var b2a := StyleBoxFlat.new()
+			b2a.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.22)
+			b2a.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
+			b2a.set_border_width_all(1)
+			b2a.set_corner_radius_all(999)
+			b2.add_theme_stylebox_override("disabled", b2a)
+			b2.add_theme_color_override("font_disabled_color", UK_CYAN)
+		elif unl2:
+			b2.text = "SELECT"
+			var b2g := StyleBoxFlat.new()
+			b2g.bg_color = UK_GOLD
+			b2g.set_corner_radius_all(999)
+			b2g.shadow_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.45)
+			b2g.shadow_size = 6
+			b2.add_theme_stylebox_override("normal", b2g)
+			b2.add_theme_stylebox_override("hover", b2g)
+			b2.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
 			b2.pressed.connect(func() -> void:
 				entry_eq = i
 				save_settings()
@@ -1260,7 +1330,6 @@ func refresh_emotes() -> void:
 			b2.text = "Locked"
 			b2.disabled = true
 		row2.add_child(b2)
-		emote_box.add_child(row2)
 
 
 func entry_start() -> void:
