@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 29
+const APP_CODE := 30
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -3473,7 +3473,7 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 		var reached := i <= t
 		var r := pass_reward(i, prem)
 		var card := Panel.new()
-		card.custom_minimum_size = Vector2(180, 200)
+		card.custom_minimum_size = Vector2(180, 210)
 		var sb := StyleBoxFlat.new()
 		if prem:
 			sb.bg_color = Color(0.3, 0.22, 0.05, 0.95) if pass_prem else Color(0.1, 0.09, 0.06, 0.95)
@@ -3481,9 +3481,13 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 		else:
 			sb.bg_color = Color(0.08, 0.12, 0.2, 0.95) if reached else Color(0.06, 0.07, 0.1, 0.95)
 			sb.border_color = Color(0.4, 0.6, 1.0) if reached else Color(0.3, 0.33, 0.4)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(10)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(18)
+		sb.shadow_color = Color(0, 0, 0, 0.3)
+		sb.shadow_size = 8
 		card.add_theme_stylebox_override("panel", sb)
+		if not reached:
+			card.modulate = Color(1, 1, 1, 0.55)
 		var vb := VBoxContainer.new()
 		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
 		vb.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3523,23 +3527,76 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 func refresh_pass() -> void:
 	clear_box(pass_box)
 	var t := pass_tier()
-	var hd := Label.new()
-	hd.text = "Tier %d / 30     XP %d     Coins %d   Diamonds %d" % [t, pass_xp, wallet, dia]
-	hd.add_theme_font_size_override("font_size", 26)
-	pass_box.add_child(hd)
+	var hcard := Panel.new()
+	var hsb := StyleBoxFlat.new()
+	hsb.bg_color = Color(UK_PANEL.r, UK_PANEL.g, UK_PANEL.b, 0.72)
+	hsb.border_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.35)
+	hsb.set_border_width_all(1)
+	hsb.set_corner_radius_all(22)
+	hsb.shadow_color = Color(0, 0, 0, 0.35)
+	hsb.shadow_size = 12
+	hsb.content_margin_left = 18
+	hsb.content_margin_right = 18
+	hsb.content_margin_top = 14
+	hsb.content_margin_bottom = 14
+	hcard.add_theme_stylebox_override("panel", hsb)
+	hcard.custom_minimum_size = Vector2(0, 172)
+	pass_box.add_child(hcard)
+	var hb := VBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	hcard.add_child(hb)
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 10)
+	hb.add_child(trow)
+	var kick := Label.new()
+	kick.text = "SLIDE PASS"
+	kick.add_theme_font_size_override("font_size", 15)
+	kick.add_theme_color_override("font_color", UK_MUTED)
+	trow.add_child(kick)
+	var spc := Control.new()
+	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trow.add_child(spc)
+	var chipl := Label.new()
+	chipl.text = "XP %d   COINS %d   DIAMONDS %d" % [pass_xp, wallet, dia]
+	chipl.add_theme_font_size_override("font_size", 15)
+	chipl.add_theme_color_override("font_color", UK_MUTED)
+	trow.add_child(chipl)
+	var tl2 := Label.new()
+	tl2.text = "TIER %d / 30" % t
+	tl2.add_theme_font_size_override("font_size", 34)
+	tl2.add_theme_color_override("font_color", UK_TEXT)
+	hb.add_child(tl2)
 	var pb := ProgressBar.new()
-	pb.custom_minimum_size = Vector2(0, 30)
+	pb.custom_minimum_size = Vector2(0, 22)
 	pb.max_value = 100.0
 	pb.value = 100.0 if t >= 30 else float(pass_xp % 100)
 	pb.show_percentage = false
-	pass_box.add_child(pb)
+	pb.add_theme_stylebox_override("background", uk_bar_bg())
+	pb.add_theme_stylebox_override("fill", uk_bar_fill(UK_ORANGE))
+	hb.add_child(pb)
 	var nx := Label.new()
-	nx.text = "MAX TIER" if t >= 30 else "%d XP to tier %d. Earn XP from every run, mission and streak milestone." % [100 - pass_xp % 100, t + 1]
-	nx.add_theme_font_size_override("font_size", 20)
-	pass_box.add_child(nx)
+	nx.text = "MAX TIER" if t >= 30 else "%d XP to tier %d - every run, mission and streak adds XP" % [100 - pass_xp % 100, t + 1]
+	nx.add_theme_font_size_override("font_size", 15)
+	nx.add_theme_color_override("font_color", UK_MUTED)
+	hb.add_child(nx)
 	var pbtn := Button.new()
-	pbtn.add_theme_font_size_override("font_size", 24)
-	pbtn.custom_minimum_size = Vector2(0, 54)
+	pbtn.add_theme_font_size_override("font_size", 20)
+	pbtn.custom_minimum_size = Vector2(0, 56)
+	var pst := StyleBoxFlat.new()
+	pst.bg_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.16)
+	pst.border_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.55)
+	pst.set_border_width_all(1)
+	pst.set_corner_radius_all(18)
+	pbtn.add_theme_stylebox_override("normal", pst)
+	var pst_h := pst.duplicate() as StyleBoxFlat
+	pst_h.bg_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.28)
+	pbtn.add_theme_stylebox_override("hover", pst_h)
+	var pst_d := pst.duplicate() as StyleBoxFlat
+	pst_d.bg_color = Color(0.1, 0.12, 0.18, 0.8)
+	pst_d.border_color = Color(1, 1, 1, 0.10)
+	pbtn.add_theme_stylebox_override("disabled", pst_d)
+	pbtn.add_theme_color_override("font_color", UK_TEXT)
+	pbtn.add_theme_color_override("font_disabled_color", UK_MUTED)
 	if pass_prem:
 		pbtn.text = "PREMIUM UNLOCKED"
 		pbtn.disabled = true
@@ -3549,27 +3606,57 @@ func refresh_pass() -> void:
 		pbtn.pressed.connect(buy_pass)
 	pass_box.add_child(pbtn)
 	var fl := Label.new()
-	fl.text = "FREE TRACK - slide the row to see all 30 tiers"
-	fl.add_theme_font_size_override("font_size", 24)
-	fl.add_theme_color_override("font_color", Color(0.7, 0.85, 1.0))
+	fl.text = "FREE TRACK - slide the row"
+	fl.add_theme_font_size_override("font_size", 15)
+	fl.add_theme_color_override("font_color", UK_CYAN)
 	pass_box.add_child(fl)
 	pass_box.add_child(pass_track(false, t))
 	var pl2 := Label.new()
-	pl2.text = "PREMIUM TRACK - slide the row" if pass_prem else "PREMIUM TRACK (locked - unlock above) - slide the row"
-	pl2.add_theme_font_size_override("font_size", 24)
-	pl2.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	pl2.text = "PREMIUM TRACK - slide the row" if pass_prem else "PREMIUM TRACK - locked, unlock above"
+	pl2.add_theme_font_size_override("font_size", 15)
+	pl2.add_theme_color_override("font_color", UK_GOLD)
 	pass_box.add_child(pl2)
 	pass_box.add_child(pass_track(true, t))
+	var fcard := Panel.new()
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color(1, 1, 1, 0.05)
+	fsb.border_color = Color(1, 1, 1, 0.10)
+	fsb.set_border_width_all(1)
+	fsb.set_corner_radius_all(18)
+	fsb.content_margin_left = 16
+	fsb.content_margin_right = 16
+	fsb.content_margin_top = 12
+	fsb.content_margin_bottom = 12
+	fcard.add_theme_stylebox_override("panel", fsb)
+	fcard.custom_minimum_size = Vector2(0, 58)
+	pass_box.add_child(fcard)
+	var frow := HBoxContainer.new()
+	fcard.add_child(frow)
+	var f1 := Label.new()
+	f1.text = "CLAIMED  FREE %d / 30    PREMIUM %d / 30" % [pass_cf.size(), pass_cp.size()]
+	f1.add_theme_font_size_override("font_size", 15)
+	f1.add_theme_color_override("font_color", UK_MUTED)
+	frow.add_child(f1)
 	var note := Label.new()
 	note.text = "Sandbox build: premium unlock uses mock diamonds, no real payment."
-	note.add_theme_font_size_override("font_size", 18)
+	note.add_theme_font_size_override("font_size", 15)
+	note.add_theme_color_override("font_color", UK_MUTED)
 	pass_box.add_child(note)
 
 
 func pass_claim_btn(i: int, prem: bool) -> Button:
 	var b := Button.new()
-	b.add_theme_font_size_override("font_size", 20)
-	b.custom_minimum_size = Vector2(110, 44)
+	b.add_theme_font_size_override("font_size", 15)
+	b.custom_minimum_size = Vector2(120, 40)
+	var bst := StyleBoxFlat.new()
+	bst.bg_color = Color(1, 1, 1, 0.06)
+	bst.border_color = Color(1, 1, 1, 0.10)
+	bst.set_border_width_all(1)
+	bst.set_corner_radius_all(999)
+	b.add_theme_stylebox_override("normal", bst)
+	b.add_theme_stylebox_override("hover", bst)
+	b.add_theme_stylebox_override("disabled", bst)
+	b.add_theme_color_override("font_disabled_color", UK_MUTED)
 	var lst: Array = pass_cp if prem else pass_cf
 	if lst.has(i):
 		b.text = "Claimed"
@@ -3583,9 +3670,12 @@ func pass_claim_btn(i: int, prem: bool) -> Button:
 	else:
 		b.text = "CLAIM!"
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.85, 0.65, 0.1)
-		sb.set_corner_radius_all(10)
+		sb.bg_color = UK_GOLD
+		sb.set_corner_radius_all(999)
+		sb.shadow_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.45)
+		sb.shadow_size = 6
 		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
 		b.pressed.connect(claim_pass.bind(i, prem))
 	return b
