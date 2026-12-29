@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 34
+const APP_CODE := 35
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -2627,6 +2627,8 @@ func room_pressed() -> void:
 func build_room(layer: Node) -> void:
 	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680, true)
 	room_panel = r[0]
+	room_panel.anchor_top = 0.045
+	room_panel.anchor_bottom = 0.56
 	room_box = r[1]
 
 
@@ -2636,7 +2638,8 @@ func refresh_room() -> void:
 	clear_box(room_box)
 	var st := Label.new()
 	st.text = "Online via relay: mobile data ya Wi-Fi, dono se khel sakte ho.\nStatus: " + (net_status if net_status != "" else "Not connected. Bot teammates work without internet.")
-	st.add_theme_font_size_override("font_size", 22)
+	st.add_theme_font_size_override("font_size", 15)
+	st.add_theme_color_override("font_color", UK_MUTED)
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(st)
 	var row := HBoxContainer.new()
@@ -2644,12 +2647,29 @@ func refresh_room() -> void:
 	edit.placeholder_text = "ROOM CODE"
 	edit.max_length = 6
 	edit.custom_minimum_size = Vector2(200, 56)
-	edit.add_theme_font_size_override("font_size", 24)
+	edit.add_theme_font_size_override("font_size", 18)
+	var esb := StyleBoxFlat.new()
+	esb.bg_color = Color(0, 0, 0, 0.45)
+	esb.border_color = Color(1, 1, 1, 0.12)
+	esb.set_border_width_all(1)
+	esb.set_corner_radius_all(18)
+	esb.content_margin_left = 14
+	esb.content_margin_right = 14
+	edit.add_theme_stylebox_override("normal", esb)
+	edit.add_theme_color_override("font_color", UK_TEXT)
 	row.add_child(edit)
 	var jb := Button.new()
 	jb.text = "JOIN"
-	jb.add_theme_font_size_override("font_size", 24)
+	jb.add_theme_font_size_override("font_size", 15)
 	jb.custom_minimum_size = Vector2(130, 56)
+	var jsb := StyleBoxFlat.new()
+	jsb.bg_color = UK_GOLD
+	jsb.set_corner_radius_all(999)
+	jsb.shadow_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.4)
+	jsb.shadow_size = 6
+	jb.add_theme_stylebox_override("normal", jsb)
+	jb.add_theme_stylebox_override("hover", jsb)
+	jb.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
 	jb.pressed.connect(func() -> void:
 		var code := edit.text.strip_edges().to_upper()
 		if code.length() < 3:
@@ -2660,8 +2680,16 @@ func refresh_room() -> void:
 	row.add_child(jb)
 	var cb := Button.new()
 	cb.text = "CREATE ROOM"
-	cb.add_theme_font_size_override("font_size", 24)
+	cb.add_theme_font_size_override("font_size", 15)
 	cb.custom_minimum_size = Vector2(230, 56)
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = UK_ORANGE
+	csb.set_corner_radius_all(999)
+	csb.shadow_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.4)
+	csb.shadow_size = 6
+	cb.add_theme_stylebox_override("normal", csb)
+	cb.add_theme_stylebox_override("hover", csb)
+	cb.add_theme_color_override("font_color", Color(0.08, 0.05, 0.0))
 	cb.pressed.connect(func() -> void:
 		play_sfx("ui")
 		net_connect(""))
@@ -2670,14 +2698,30 @@ func refresh_room() -> void:
 	var row2 := HBoxContainer.new()
 	var bb := Button.new()
 	bb.text = "RACE WITH ROOM"
-	bb.add_theme_font_size_override("font_size", 20)
+	bb.add_theme_font_size_override("font_size", 15)
 	bb.custom_minimum_size = Vector2(270, 52)
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.16)
+	bsb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
+	bsb.set_border_width_all(1)
+	bsb.set_corner_radius_all(999)
+	bb.add_theme_stylebox_override("normal", bsb)
+	bb.add_theme_stylebox_override("hover", bsb)
+	bb.add_theme_color_override("font_color", UK_TEXT)
 	bb.pressed.connect(room_race_pressed)
 	row2.add_child(bb)
 	var mb := Button.new()
 	mb.text = "MIC: ON (local only)" if mic_on else "MIC: OFF"
-	mb.add_theme_font_size_override("font_size", 20)
+	mb.add_theme_font_size_override("font_size", 15)
 	mb.custom_minimum_size = Vector2(250, 52)
+	var msb2 := StyleBoxFlat.new()
+	msb2.bg_color = Color(1, 1, 1, 0.06)
+	msb2.border_color = Color(1, 1, 1, 0.12)
+	msb2.set_border_width_all(1)
+	msb2.set_corner_radius_all(999)
+	mb.add_theme_stylebox_override("normal", msb2)
+	mb.add_theme_stylebox_override("hover", msb2)
+	mb.add_theme_color_override("font_color", UK_MUTED)
 	mb.pressed.connect(func() -> void:
 		mic_on = not mic_on
 		play_sfx("ui")
@@ -2687,14 +2731,23 @@ func refresh_room() -> void:
 	row2.add_child(mb)
 	var shb := Button.new()
 	shb.text = "SHARE CODE"
-	shb.add_theme_font_size_override("font_size", 20)
+	shb.add_theme_font_size_override("font_size", 15)
 	shb.custom_minimum_size = Vector2(190, 52)
+	var shs := StyleBoxFlat.new()
+	shs.bg_color = Color(1, 1, 1, 0.06)
+	shs.border_color = Color(1, 1, 1, 0.12)
+	shs.set_border_width_all(1)
+	shs.set_corner_radius_all(999)
+	shb.add_theme_stylebox_override("normal", shs)
+	shb.add_theme_stylebox_override("hover", shs)
+	shb.add_theme_color_override("font_color", UK_TEXT)
 	shb.pressed.connect(share_room_code)
 	row2.add_child(shb)
 	room_box.add_child(row2)
 	var ct := Label.new()
 	ct.text = "ROOM RACE: every friend taps RACE WITH ROOM (needs 2+ people in the room)."
-	ct.add_theme_font_size_override("font_size", 20)
+	ct.add_theme_font_size_override("font_size", 15)
+	ct.add_theme_color_override("font_color", UK_MUTED)
 	room_box.add_child(ct)
 	var who := Label.new()
 	var names: Array = []
@@ -2703,37 +2756,69 @@ func refresh_room() -> void:
 			names.append(squad_nm[i] + " (bot)")
 	for pid in net_peers:
 		names.append(String(net_peers[pid]["name"]))
-	who.text = "In room: " + (", ".join(names) if names.size() > 0 else "just you")
-	who.add_theme_font_size_override("font_size", 20)
-	room_box.add_child(who)
+	who.text = "IN ROOM:  " + (", ".join(names) if names.size() > 0 else "just you")
+	who.add_theme_font_size_override("font_size", 15)
+	who.add_theme_color_override("font_color", UK_TEXT)
+	var wcard := PanelContainer.new()
+	var wsb := StyleBoxFlat.new()
+	wsb.bg_color = Color(1, 1, 1, 0.05)
+	wsb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.30)
+	wsb.set_border_width_all(1)
+	wsb.set_corner_radius_all(18)
+	wsb.content_margin_left = 14
+	wsb.content_margin_right = 14
+	wsb.content_margin_top = 10
+	wsb.content_margin_bottom = 10
+	wcard.add_theme_stylebox_override("panel", wsb)
+	wcard.add_child(who)
+	room_box.add_child(wcard)
 	room_box.add_child(HSeparator.new())
 	var lt := Label.new()
-	lt.text = "NEARBY PLAYERS (same Wi-Fi):"
-	lt.add_theme_font_size_override("font_size", 22)
+	lt.text = "NEARBY PLAYERS - same Wi-Fi"
+	lt.add_theme_font_size_override("font_size", 15)
+	lt.add_theme_color_override("font_color", UK_MUTED)
 	room_box.add_child(lt)
 	lan_status = Label.new()
 	lan_status.text = "Tap SCAN to find friends on your Wi-Fi."
-	lan_status.add_theme_font_size_override("font_size", 18)
-	lan_status.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
+	lan_status.add_theme_font_size_override("font_size", 15)
+	lan_status.add_theme_color_override("font_color", UK_CYAN)
 	room_box.add_child(lan_status)
 	lan_list_box = VBoxContainer.new()
 	lan_list_box.add_theme_constant_override("separation", 4)
 	room_box.add_child(lan_list_box)
 	var cl := Label.new()
 	cl.text = ("Chat:\n" + "\n".join(chat_log)) if chat_log.size() > 0 else "Chat: messages appear here."
-	cl.add_theme_font_size_override("font_size", 20)
+	cl.add_theme_font_size_override("font_size", 15)
+	cl.add_theme_color_override("font_color", UK_MUTED)
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(cl)
 	var row3 := HBoxContainer.new()
 	var ce := LineEdit.new()
 	ce.placeholder_text = "Type a message"
 	ce.custom_minimum_size = Vector2(460, 52)
-	ce.add_theme_font_size_override("font_size", 22)
+	ce.add_theme_font_size_override("font_size", 18)
+	var cesb := StyleBoxFlat.new()
+	cesb.bg_color = Color(0, 0, 0, 0.45)
+	cesb.border_color = Color(1, 1, 1, 0.12)
+	cesb.set_border_width_all(1)
+	cesb.set_corner_radius_all(18)
+	cesb.content_margin_left = 14
+	cesb.content_margin_right = 14
+	ce.add_theme_stylebox_override("normal", cesb)
+	ce.add_theme_color_override("font_color", UK_TEXT)
 	row3.add_child(ce)
 	var sb := Button.new()
 	sb.text = "SEND"
-	sb.add_theme_font_size_override("font_size", 22)
+	sb.add_theme_font_size_override("font_size", 15)
 	sb.custom_minimum_size = Vector2(130, 52)
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.18)
+	ssb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
+	ssb.set_border_width_all(1)
+	ssb.set_corner_radius_all(999)
+	sb.add_theme_stylebox_override("normal", ssb)
+	sb.add_theme_stylebox_override("hover", ssb)
+	sb.add_theme_color_override("font_color", UK_TEXT)
 	sb.pressed.connect(func() -> void:
 		var msg := ce.text.strip_edges()
 		if msg == "":
