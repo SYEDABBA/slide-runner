@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 27
+const APP_CODE := 28
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -5194,6 +5194,7 @@ func show_ready() -> void:
 	reset_game()
 	set_zone_look(cur_map, 1.0)
 	hud_msg.text = ""
+	uk_result_hide()
 	if over_title != null:
 		over_title.visible = false
 	player.position = LOBBY + Vector3(0, 0.15, 0)
@@ -5582,6 +5583,7 @@ func start_game() -> void:
 	elif mode_run == 5:
 		setup_ow()
 	hud_msg.text = ""
+	uk_result_hide()
 	if over_title != null:
 		over_title.visible = false
 	run_time = 0.0
@@ -5620,7 +5622,10 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	if mode_run == 0 or mode_run == 3 or mode_run == 6 or mode_run == 7:
 		if sc > int(best_map[cur_map]):
 			best_map[cur_map] = sc
-			tag = "  NEW BEST!"
+			# a brand new profile beats its own empty record on the first run;
+			# that is not a personal best and must not be shown as one
+			if runs_total > 1:
+				tag = "  NEW BEST!"
 		if sc > best:
 			best = sc
 	var score := mode_score
@@ -5634,12 +5639,11 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	mode_score = -1
 	over_title.text = why
 	over_title.visible = true
-	hud_msg.text = "%d m%s\nCoins +%d (total %d)\nSmashed %d  ·  Best combo x%d\nBest on this map %d m\n%s%s" % [sc, tag, coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), extra, unl]
 	refresh_hud()
-	hud_msg.scale = Vector2(0.2, 0.2)
-	var twm := create_tween()
-	twm.tween_interval(0.35)
-	twm.tween_property(hud_msg, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	hud_msg.text = ""
+	uk_result_hide()
+	over_title.visible = false
+	uk_result(why, sc, tag != "", coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), extra, unl)
 
 
 func run_end_hooks(bonus: int) -> void:
@@ -9155,6 +9159,107 @@ func uk_glow(parent: Node, pos: Vector2, size: Vector2, col: Color) -> ColorRect
 	g.material = m
 	parent.add_child(g)
 	return g
+
+
+var res_panel: Panel
+var res_big: Label
+var res_rows: Array = []
+var res_badge: Panel
+
+
+func uk_result(why: String, sc: int, is_best: bool, gained: int, wallet_now: int, smashed_n: int, combo_n: int, mapbest: int, extra: String, unl: String) -> void:
+	if res_panel == null:
+		res_panel = Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(UK_PANEL.r, UK_PANEL.g, UK_PANEL.b, 0.90)
+		sb.border_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.45)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(26)
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 18
+		res_panel.add_theme_stylebox_override("panel", sb)
+		res_panel.set_anchors_preset(Control.PRESET_CENTER)
+		res_panel.size = Vector2(600, 430)
+		res_panel.position = Vector2(-300, -250)
+		res_panel.pivot_offset = Vector2(300, 215)
+		var lay: Node = ui_layer
+		if lay == null:
+			lay = self
+		lay.add_child(res_panel)
+		var head := Label.new()
+		head.name = "head"
+		head.add_theme_font_size_override("font_size", 30)
+		head.add_theme_color_override("font_color", UK_ORANGE)
+		head.position = Vector2(0, 14)
+		head.size = Vector2(600, 40)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		res_panel.add_child(head)
+		res_big = Label.new()
+		res_big.add_theme_font_size_override("font_size", 84)
+		res_big.add_theme_color_override("font_color", UK_TEXT)
+		res_big.position = Vector2(0, 56)
+		res_big.size = Vector2(600, 92)
+		res_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		res_panel.add_child(res_big)
+		for i in range(4):
+			var row := Label.new()
+			row.add_theme_font_size_override("font_size", 34)
+			row.add_theme_color_override("font_color", UK_TEXT)
+			row.position = Vector2(34, 166 + float(i) * 50)
+			row.size = Vector2(532, 40)
+			row.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			res_panel.add_child(row)
+			res_rows.append(row)
+		var note := Label.new()
+		note.name = "note"
+		note.add_theme_font_size_override("font_size", 24)
+		note.add_theme_color_override("font_color", UK_CYAN)
+		note.position = Vector2(34, 372)
+		note.size = Vector2(532, 34)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		res_panel.add_child(note)
+		res_badge = Panel.new()
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.92)
+		bsb.set_corner_radius_all(18)
+		res_badge.add_theme_stylebox_override("panel", bsb)
+		res_badge.position = Vector2(200, -34)
+		res_badge.size = Vector2(200, 40)
+		var bl := Label.new()
+		bl.text = "NEW BEST"
+		bl.add_theme_font_size_override("font_size", 24)
+		bl.add_theme_color_override("font_color", Color(0.15, 0.1, 0.02))
+		bl.position = Vector2(0, 6)
+		bl.size = Vector2(200, 30)
+		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		res_badge.add_child(bl)
+		res_panel.add_child(res_badge)
+	var hd := res_panel.get_node_or_null("head") as Label
+	if hd != null:
+		hd.text = why
+	res_big.text = "%d m" % sc
+	res_rows[0].text = "Coins   +%d   (total %d)" % [gained, wallet_now]
+	res_rows[1].text = "Smashed   %d" % smashed_n
+	res_rows[2].text = "Best combo   x%d" % combo_n
+	res_rows[3].text = "Map best   %d m" % mapbest
+	var nt := res_panel.get_node_or_null("note") as Label
+	if nt != null:
+		var t := (extra + unl).strip_edges()
+		nt.text = t.substr(0, 40) if t.length() > 40 else t
+	res_badge.visible = is_best
+	res_panel.visible = true
+	res_panel.scale = Vector2(0.9, 0.9)
+	res_panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_interval(0.3)
+	tw.tween_property(res_panel, "modulate:a", 1.0, 0.25)
+	tw.tween_property(res_panel, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func uk_result_hide() -> void:
+	if res_panel != null:
+		res_panel.visible = false
 
 
 func uk_lobby_dim() -> void:
