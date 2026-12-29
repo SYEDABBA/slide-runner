@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 42
+const APP_CODE := 43
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -4415,7 +4415,7 @@ func make_modal(layer: Node, title: String, w: float, h: float, tall := false) -
 	return [p, content]
 
 
-func fit_modal(p: Panel, content: VBoxContainer, max_frac := 0.88) -> void:
+func fit_modal(p: Panel, content: VBoxContainer, max_frac := 0.86) -> void:
 	# Tall modals take 88% of the screen whatever is inside, so a short list leaves a dead
 	# band under the content. Measure what the list really needs and centre that instead.
 	# The content height is only true after a layout pass, so re-fit whenever it changes.
@@ -5155,17 +5155,17 @@ func refresh_skins() -> void:
 		row.add_child(tb)
 		if unlocked.has(i):
 			var cvb := Button.new()
-			cvb.text = SKIN_VAR_NAMES[int(skin_var[i]) % 3] if i < skin_var.size() else SKIN_VAR_NAMES[0]
+			cvb.text = ("Colour %d/3" % (int(skin_var[i]) % 3 + 1)) if i < skin_var.size() else "Colour 1/3"
 			cvb.add_theme_font_size_override("font_size", 15)
-			cvb.custom_minimum_size = Vector2(92, 50)
-			cvb.tooltip_text = "Cycle color variant"
+			cvb.custom_minimum_size = Vector2(96, 50)
+			cvb.tooltip_text = "Tap to cycle the colour variant"
 			cvb.pressed.connect(cycle_skin_variant.bind(i))
 			row.add_child(cvb)
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size = Vector2(92, 50)
+		b.custom_minimum_size = Vector2(104, 50)
 		if unlocked.has(i):
-			b.text = "On" if i == equipped else "Equip"
+			b.text = "Equipped" if i == equipped else "Equip"
 			b.disabled = (i == equipped)
 			b.pressed.connect(equip_skin.bind(i))
 		elif int(sk["cost"]) < 0 and int(sk.get("dia", 0)) == 0:
@@ -9046,6 +9046,7 @@ func ow_exit() -> void:
 func open_ow_lb() -> void:
 	play_sfx("ui")
 	refresh_ow_lb()
+	fit_modal(ow_lb_panel, ow_lb_box)
 	open_modal(ow_lb_panel)
 
 
