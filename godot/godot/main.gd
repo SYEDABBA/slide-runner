@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 24
+const APP_CODE := 25
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -8712,8 +8712,9 @@ func gfx_auto_tier() -> int:
 	var mi := OS.get_memory_info()
 	if mi.has("physical"):
 		mem_mb = int(int(mi["physical"]) / 1048576)
-	if mem_mb >= 5000 and cores >= 8:
-		return 2
+	# HIGH (2) stays opt-in: the mirror-camera reflection roughly doubles what the
+	# GPU has to draw, and on a mid-range phone that is where the frame rate goes.
+	# Auto-detect never picks it; the player can switch it on in Settings.
 	if mem_mb >= 3000 and cores >= 6:
 		return 1
 	return 0
