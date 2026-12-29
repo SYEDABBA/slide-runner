@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 25
+const APP_CODE := 24
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -2190,14 +2190,7 @@ func play_pressed() -> void:
 		play_sfx("ui")
 		start_game()
 		return
-	fading = true
-	play_sfx("play")
-	var tw := create_tween()
-	tw.tween_property(fade_rect, "color:a", 1.0, 0.2)
-	tw.tween_callback(func() -> void:
-		start_game()
-		fading = false)
-	tw.tween_property(fade_rect, "color:a", 0.0, 0.3)
+	mm_start()
 
 
 func place(c: Control, ax: int, ay: int, x: float, y: float, w: float, h: float) -> void:
@@ -2333,37 +2326,31 @@ func build_lobby_ui(root: Control) -> void:
 	var cyan := Color(0.2, 0.85, 1.0)
 	var orange := Color(1.0, 0.55, 0.15)
 	var purple := Color(0.75, 0.4, 1.0)
-	# profile badge
-	var pf := glass_box(root, 0, 0, 0, 0, 400, 100, gold)
+	# ---- profile card (God Mode) ----
+	var pf := uk_card(root, 0, 0, 0, 0, 432, 156, UK_GOLD)
 	pf_avatar = Panel.new()
-	var asb := StyleBoxFlat.new()
-	asb.bg_color = Color(0.1, 0.12, 0.2)
-	asb.border_color = gold
-	asb.set_border_width_all(4)
-	asb.set_corner_radius_all(14)
-	pf_avatar.add_theme_stylebox_override("panel", asb)
-	pf_avatar.position = Vector2(12, 12)
-	pf_avatar.size = Vector2(76, 76)
+	pf_avatar.add_theme_stylebox_override("panel", uk_ring_style(UK_GOLD, 3))
+	pf_avatar.position = Vector2(14, 18)
+	pf_avatar.size = Vector2(88, 88)
 	pf.add_child(pf_avatar)
-	pf_av_in = icon_dot(pf_avatar, Vector2(16, 16), 44.0, Color(0.3, 0.2, 0.2), 22.0)
-	pf_name = ulabel(pf, "You", 26, Vector2(100, 6))
-	pf_lvl = ulabel(pf, "LV 1", 22, Vector2(100, 38), gold)
+	pf_av_in = icon_dot(pf_avatar, Vector2(12, 12), 64.0, Color(0.3, 0.2, 0.2), 32.0)
+	pf_name = ulabel(pf, "You", 26, Vector2(118, 8), UK_TEXT)
+	pf_lvl = ulabel(pf, "LV 1", 17, Vector2(118, 44), UK_GOLD)
 	pf_bar = ProgressBar.new()
-	pf_bar.position = Vector2(100, 72)
-	pf_bar.size = Vector2(200, 14)
+	pf_bar.position = Vector2(118, 78)
+	pf_bar.size = Vector2(196, 14)
 	pf_bar.max_value = 200.0
 	pf_bar.show_percentage = false
+	pf_bar.add_theme_stylebox_override("background", uk_bar_bg())
+	pf_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_CYAN))
 	pf.add_child(pf_bar)
-	var chip := glass_box(pf, 0, 0, 0, 0, 10, 10, cyan)
-	chip.anchor_left = 0.0
-	chip.anchor_right = 0.0
-	chip.anchor_top = 0.0
-	chip.anchor_bottom = 0.0
-	chip.position = Vector2(318, 10)
+	ulabel(pf, "XP", 14, Vector2(118, 98), UK_MUTED)
+	var chip := uk_card(pf, 0, 0, 0, 0, 64, 30, UK_CYAN)
+	chip.position = Vector2(350, 12)
 	chip.size = Vector2(64, 30)
-	pf_cc = ulabel(chip, "IN", 20, Vector2(14, 0), cyan)
-	pf_rank_ic = diamond_icon(pf, Vector2(336, 52), 22.0, Color(0.8, 0.5, 0.25))
-	pf_rank = ulabel(pf, "BRONZE", 20, Vector2(310, 68), Color(1, 1, 1))
+	pf_cc = ulabel(chip, "IN", 18, Vector2(16, 0), UK_CYAN)
+	pf_rank_ic = diamond_icon(pf, Vector2(366, 52), 24.0, Color(0.8, 0.5, 0.25))
+	pf_rank = ulabel(pf, "BRONZE", 16, Vector2(340, 86), UK_TEXT)
 	tap_area(pf, open_profile)
 	# currency bar
 	var cb := glass_box(root, 1, 0, 0, 0, 380, 64, cyan)
@@ -2401,25 +2388,30 @@ func build_lobby_ui(root: Control) -> void:
 	nav_card(root, 1, 0, 0.0, 138.0, 190.0, 100.0, orange, "STORE", "Gems & coins", open_store)
 	nav_card(root, 1, 0, 0.0, 250.0, 190.0, 100.0, purple, "VAULT", "Skins & bundles", open_skins)
 	nav_card(root, 1, 0, 0.0, 362.0, 190.0, 100.0, Color(1.0, 0.4, 0.9), "EMOTES", "Radial wheel", open_emote_wheel)
-	# left nav: slide pass card
-	var pc := glass_box(root, 0, 0, 0, 114, 310, 150, gold)
-	ulabel(pc, "SLIDE PASS", 28, Vector2(14, 6), gold)
-	ulabel(pc, "SEASON 1  |  NEON DAWN", 15, Vector2(14, 42), cyan)
-	pass_lbl = ulabel(pc, "Tier 0 / 30", 22, Vector2(14, 68))
+	# left nav: slide pass card, one thing per line
+	var pc := uk_card(root, 0, 0, 0, 172, 330, 196, UK_GOLD)
+	ulabel(pc, "SLIDE PASS", 26, Vector2(18, 10), UK_GOLD)
+	ulabel(pc, "SEASON 1  |  NEON DAWN", 14, Vector2(18, 46), UK_CYAN)
+	pass_lbl = ulabel(pc, "Tier 0 / 30", 20, Vector2(18, 72), UK_TEXT)
 	pass_bar2 = ProgressBar.new()
-	pass_bar2.position = Vector2(14, 104)
-	pass_bar2.size = Vector2(282, 16)
+	pass_bar2.position = Vector2(18, 104)
+	pass_bar2.size = Vector2(294, 14)
 	pass_bar2.max_value = 100.0
 	pass_bar2.show_percentage = false
+	pass_bar2.add_theme_stylebox_override("background", uk_bar_bg())
+	pass_bar2.add_theme_stylebox_override("fill", uk_bar_fill(UK_GOLD))
 	pc.add_child(pass_bar2)
-	ulabel(pc, "TAP TO CLAIM REWARDS", 20, Vector2(14, 118), Color(0.7, 0.8, 1.0))
+	ulabel(pc, "FREE + PREMIUM REWARDS", 14, Vector2(18, 126), UK_MUTED)
+	ulabel(pc, "TAP TO CLAIM", 18, Vector2(18, 158), UK_ORANGE)
 	tap_area(pc, open_pass)
-	var sc := nav_card(root, 0, 0, 0, 276, 310, 78, orange, "STREAK / MISSIONS", "Daily + weekly rewards", open_streak)
-	dot_streak = icon_dot(sc, Vector2(284, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
-	var ev := nav_card(root, 0, 0, 0, 366, 310, 78, cyan, "EVENTS / SPIN", "Free daily spin", open_spin)
-	dot_spin = icon_dot(ev, Vector2(284, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	var sc := nav_card(root, 0, 0, 0, 380, 330, 78, orange, "STREAK / MISSIONS", "Daily + weekly rewards", open_streak)
+	dot_streak = icon_dot(sc, Vector2(304, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	var ev := nav_card(root, 0, 0, 0, 470, 330, 78, cyan, "EVENTS / SPIN", "Free daily spin", open_spin)
+	dot_spin = icon_dot(ev, Vector2(304, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	uk_vignette(root)
+	uk_entrance(root)
 	# mode + map card (above PLAY)
-	var mc := glass_box(root, 1, 1, 0, 140, 390, 118, gold)
+	var mc := glass_box(root, 1, 1, 0, 196, 390, 118, gold)
 	var th := Panel.new()
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = Color(0, 0, 0, 1)
@@ -3180,16 +3172,7 @@ func build_menu(layer: Node) -> void:
 	build_lobby_ui(nav_col)
 	play_btn = menu_button("PLAY", 320, play_pressed)
 	play_btn.add_theme_font_size_override("font_size", 64)
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.98, 0.52, 0.08)
-	psb.corner_radius_top_left = 10
-	psb.corner_radius_top_right = 40
-	psb.corner_radius_bottom_right = 10
-	psb.corner_radius_bottom_left = 40
-	psb.border_color = Color(1.0, 0.88, 0.35)
-	psb.set_border_width_all(5)
-	psb.shadow_color = Color(1.0, 0.6, 0.1, 0.55)
-	psb.shadow_size = 14
+	var psb := uk_play_style()
 	play_btn.clip_contents = true
 	for fc in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		play_btn.add_theme_color_override(fc, Color(1, 1, 1))
@@ -5786,6 +5769,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	gfx_tick(delta)
+	mm_tick(delta)
 	gesture_cd = maxf(0.0, gesture_cd - delta)
 	if net_state != 0:
 		net_poll(delta)
@@ -8712,9 +8696,8 @@ func gfx_auto_tier() -> int:
 	var mi := OS.get_memory_info()
 	if mi.has("physical"):
 		mem_mb = int(int(mi["physical"]) / 1048576)
-	# HIGH (2) stays opt-in: the mirror-camera reflection roughly doubles what the
-	# GPU has to draw, and on a mid-range phone that is where the frame rate goes.
-	# Auto-detect never picks it; the player can switch it on in Settings.
+	if mem_mb >= 5000 and cores >= 8:
+		return 2
 	if mem_mb >= 3000 and cores >= 6:
 		return 1
 	return 0
@@ -9042,3 +9025,284 @@ func gfx_decorate(ch: Node3D, idx: int, zn: int, z0: float, z1: float) -> void:
 		t2.origin = Vector3(curve(zz) + x, hgt(zz) + hgt2 * 0.5 - 0.4, zz)
 		mm.set_instance_transform(i, t2)
 	ch.add_child(mmi)
+
+
+# ======================= Project God Mode: phase 3 ==========================
+# One design system for every screen: one palette, one radius scale, one shadow,
+# one motion feel. Everything below is real UI on top of the existing systems -
+# the matchmaking card reads the live net_state/net_status, never a fake search.
+
+const UK_BG := Color(0.043, 0.063, 0.125)
+const UK_PANEL := Color(0.071, 0.102, 0.180)
+const UK_ORANGE := Color(1.0, 0.478, 0.102)
+const UK_CYAN := Color(0.208, 0.878, 1.0)
+const UK_GOLD := Color(1.0, 0.761, 0.294)
+const UK_MAGENTA := Color(1.0, 0.310, 0.847)
+const UK_TEXT := Color(0.918, 0.941, 1.0)
+const UK_MUTED := Color(0.604, 0.659, 0.780)
+const UK_SUCCESS := Color(0.231, 0.878, 0.541)
+const UK_DANGER := Color(1.0, 0.302, 0.427)
+
+var mm_panel: Panel
+var mm_title: Label
+var mm_status: Label
+var mm_dots: Label
+var mm_bar: ProgressBar
+var mm_t := 0.0
+var mm_on := false
+var mm_started := false
+
+
+func uk_card(parent: Node, ax: int, ay: int, x: float, y: float, w: float, h: float, accent: Color) -> Panel:
+	var pn := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UK_PANEL.r, UK_PANEL.g, UK_PANEL.b, 0.72)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.35)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(22)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 12
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	pn.add_theme_stylebox_override("panel", sb)
+	place(pn, ax, ay, x, y, w, h)
+	parent.add_child(pn)
+	return pn
+
+
+func uk_ring_style(col: Color, w: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.08, 0.15, 0.9)
+	sb.border_color = col
+	sb.set_border_width_all(w)
+	sb.set_corner_radius_all(45)
+	return sb
+
+
+func uk_bar_bg() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0.45)
+	sb.set_corner_radius_all(9)
+	return sb
+
+
+func uk_bar_fill(col: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(9)
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.55)
+	sb.shadow_size = 6
+	return sb
+
+
+func uk_play_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.48, 0.08)
+	sb.corner_radius_top_left = 34
+	sb.corner_radius_top_right = 34
+	sb.corner_radius_bottom_right = 34
+	sb.corner_radius_bottom_left = 34
+	sb.border_color = Color(1.0, 0.80, 0.35)
+	sb.set_border_width_all(3)
+	sb.shadow_color = Color(1.0, 0.55, 0.10, 0.60)
+	sb.shadow_size = 18
+	return sb
+
+
+func uk_glow(parent: Node, pos: Vector2, size: Vector2, col: Color) -> ColorRect:
+	var g := ColorRect.new()
+	g.color = Color(col.r, col.g, col.b, 0.10)
+	g.position = pos
+	g.size = size
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	g.material = m
+	parent.add_child(g)
+	return g
+
+
+func uk_vignette(root: Node) -> void:
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0.02, 0.03, 0.07, 0.0))
+	gr.set_color(1, Color(0.02, 0.03, 0.07, 0.72))
+	var gt := GradientTexture2D.new()
+	gt.gradient = gr
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.42)
+	gt.fill_to = Vector2(1.05, 1.0)
+	gt.width = 128
+	gt.height = 128
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tr)
+	root.move_child(tr, 0)
+
+
+func uk_entrance(root: Node) -> void:
+	var i := 0
+	for c in root.get_children():
+		if not (c is Control):
+			continue
+		var cc: Control = c
+		var target_y: float = cc.position.y
+		cc.position.y = target_y + 26.0
+		cc.modulate.a = 0.0
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(cc, "modulate:a", 1.0, 0.26).set_delay(0.03 * float(i))
+		tw.tween_property(cc, "position:y", target_y, 0.34).set_delay(0.03 * float(i)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		i += 1
+
+
+# ---- matchmaking transition -------------------------------------------------
+
+func mm_build() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	mm_panel = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UK_BG.r, UK_BG.g, UK_BG.b, 0.94)
+	sb.border_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.55)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(26)
+	sb.shadow_color = Color(0, 0, 0, 0.55)
+	sb.shadow_size = 22
+	mm_panel.add_theme_stylebox_override("panel", sb)
+	mm_panel.set_anchors_preset(Control.PRESET_CENTER)
+	mm_panel.size = Vector2(560, 300)
+	mm_panel.position = Vector2(-280, -150)
+	mm_panel.pivot_offset = Vector2(280, 150)
+	layer.add_child(mm_panel)
+	mm_title = Label.new()
+	mm_title.text = "STARTING"
+	mm_title.add_theme_font_size_override("font_size", 44)
+	mm_title.add_theme_color_override("font_color", UK_TEXT)
+	mm_title.position = Vector2(0, 34)
+	mm_title.size = Vector2(560, 56)
+	mm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm_panel.add_child(mm_title)
+	mm_status = Label.new()
+	mm_status.add_theme_font_size_override("font_size", 22)
+	mm_status.add_theme_color_override("font_color", UK_MUTED)
+	mm_status.position = Vector2(24, 104)
+	mm_status.size = Vector2(512, 32)
+	mm_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm_panel.add_child(mm_status)
+	mm_bar = ProgressBar.new()
+	mm_bar.position = Vector2(64, 152)
+	mm_bar.size = Vector2(432, 12)
+	mm_bar.max_value = 1.0
+	mm_bar.show_percentage = false
+	mm_bar.add_theme_stylebox_override("background", uk_bar_bg())
+	mm_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_ORANGE))
+	mm_panel.add_child(mm_bar)
+	mm_dots = Label.new()
+	mm_dots.text = ""
+	mm_dots.add_theme_font_size_override("font_size", 20)
+	mm_dots.add_theme_color_override("font_color", UK_CYAN)
+	mm_dots.position = Vector2(24, 176)
+	mm_dots.size = Vector2(512, 26)
+	mm_dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm_panel.add_child(mm_dots)
+	var cancel := Button.new()
+	cancel.text = "CANCEL"
+	cancel.add_theme_font_size_override("font_size", 24)
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color(1, 1, 1, 0.06)
+	csb.border_color = Color(1, 1, 1, 0.18)
+	csb.set_border_width_all(1)
+	csb.set_corner_radius_all(22)
+	cancel.add_theme_stylebox_override("normal", csb)
+	cancel.add_theme_stylebox_override("hover", csb)
+	cancel.add_theme_stylebox_override("pressed", csb)
+	cancel.position = Vector2(190, 220)
+	cancel.size = Vector2(180, 54)
+	cancel.pressed.connect(mm_cancel)
+	mm_panel.add_child(cancel)
+	mm_panel.visible = false
+
+
+func mm_start() -> void:
+	if mm_on:
+		return
+	if mm_panel == null:
+		mm_build()
+	mm_on = true
+	mm_t = 0.0
+	mm_started = false
+	play_sfx("play")
+	var mn := "Solo Run"
+	if cur_mode >= 0 and cur_mode < MODES.size():
+		mn = str(MODES[cur_mode][0])
+	var mp := "Sakura Canal"
+	if cur_map >= 0 and cur_map < NAMES.size():
+		mp = str(NAMES[cur_map])
+	mm_title.text = "STARTING RUN"
+	mm_status.text = mn + "  |  " + mp
+	mm_dots.text = ""
+	mm_bar.value = 0.0
+	mm_panel.visible = true
+	mm_panel.modulate.a = 0.0
+	mm_panel.scale = Vector2(0.94, 0.94)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mm_panel, "modulate:a", 1.0, 0.18)
+	tw.tween_property(mm_panel, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func mm_cancel() -> void:
+	if not mm_on:
+		return
+	mm_on = false
+	mm_panel.visible = false
+	play_sfx("ui")
+	if net_state == 1:
+		ws.close()
+		net_state = 0
+
+
+func mm_tick(delta: float) -> void:
+	if not mm_on:
+		return
+	mm_t += delta
+	var dots := int(mm_t * 3.0) % 4
+	mm_dots.text = ".".repeat(dots)
+	if online_mode and net_state == 1:
+		mm_title.text = "FINDING A MATCH"
+		mm_status.text = net_status
+		mm_bar.value = clampf(mm_t / 20.0, 0.0, 0.95)
+		return
+	if online_mode and net_state == 2:
+		mm_title.text = "ROOM READY"
+		mm_status.text = net_status
+		mm_bar.value = 1.0
+		if not mm_started and mm_t > 0.4:
+			mm_started = true
+			mm_go()
+		return
+	mm_bar.value = clampf(mm_t / 0.55, 0.0, 1.0)
+	if not mm_started and mm_t >= 0.55:
+		mm_started = true
+		mm_go()
+
+
+func mm_go() -> void:
+	fading = true
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mm_panel, "modulate:a", 0.0, 0.16)
+	tw.tween_property(fade_rect, "color:a", 1.0, 0.16)
+	tw.chain().tween_callback(func() -> void:
+		mm_on = false
+		mm_panel.visible = false
+		start_game()
+		fading = false)
+	tw.chain().tween_property(fade_rect, "color:a", 0.0, 0.28)
