@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 38
+const APP_CODE := 39
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -1694,23 +1694,50 @@ func lan_refresh() -> void:
 		if now - float(e["t"]) > 12.0:
 			continue
 		found = true
+		var rcard := PanelContainer.new()
+		var rsb := StyleBoxFlat.new()
+		rsb.bg_color = Color(1, 1, 1, 0.05)
+		rsb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.25)
+		rsb.set_border_width_all(1)
+		rsb.set_corner_radius_all(16)
+		rsb.content_margin_left = 14
+		rsb.content_margin_right = 10
+		rsb.content_margin_top = 6
+		rsb.content_margin_bottom = 6
+		rcard.add_theme_stylebox_override("panel", rsb)
 		var r := HBoxContainer.new()
+		rcard.add_child(r)
 		var l := Label.new()
 		l.text = String(e["name"])
-		l.add_theme_font_size_override("font_size", 20)
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_color_override("font_color", UK_TEXT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		r.add_child(l)
 		var b := Button.new()
 		b.text = "INVITE"
-		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size = Vector2(120, 48)
+		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(110, 44)
+		var isb := StyleBoxFlat.new()
+		isb.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.16)
+		isb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
+		isb.set_border_width_all(1)
+		isb.set_corner_radius_all(999)
+		b.add_theme_stylebox_override("normal", isb)
+		b.add_theme_stylebox_override("hover", isb)
+		b.add_theme_color_override("font_color", UK_TEXT)
 		var nm := String(e["name"])
 		b.pressed.connect(func() -> void:
 			play_sfx("ui")
 			toast("Ask " + nm + " to join your room code (top of this panel)."))
 		r.add_child(b)
-		lan_list_box.add_child(r)
+		lan_list_box.add_child(rcard)
 	lan_status.text = "Friends on your Wi-Fi will appear here:" if found else "No nearby players found yet. Both phones must be on the same Wi-Fi with this panel open."
+	var lsc2 := lan_list_box.get_parent() as ScrollContainer
+	if lsc2 != null:
+		lsc2.custom_minimum_size = Vector2(0, 104 if found else 0)
+	if room_panel != null:
+		room_panel.anchor_bottom = 0.48 if found else 0.40
 
 
 func lan_poll(delta: float) -> void:
@@ -2636,7 +2663,7 @@ func build_room(layer: Node) -> void:
 	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680, true)
 	room_panel = r[0]
 	room_panel.anchor_top = 0.045
-	room_panel.anchor_bottom = 0.34
+	room_panel.anchor_bottom = 0.48
 	room_box = r[1]
 
 
@@ -2764,7 +2791,7 @@ func refresh_room() -> void:
 			names.append(squad_nm[i] + " (bot)")
 	for pid in net_peers:
 		names.append(String(net_peers[pid]["name"]))
-	who.text = "IN ROOM:  " + (", ".join(names) if names.size() > 0 else "just you")
+	who.text = ("IN ROOM (%d):  " % names.size() if names.size() > 0 else "IN ROOM:  ") + (", ".join(names) if names.size() > 0 else "just you")
 	who.add_theme_font_size_override("font_size", 15)
 	who.add_theme_color_override("font_color", UK_TEXT)
 	var wcard := PanelContainer.new()
@@ -2793,13 +2820,40 @@ func refresh_room() -> void:
 	room_box.add_child(lan_status)
 	lan_list_box = VBoxContainer.new()
 	lan_list_box.add_theme_constant_override("separation", 4)
-	room_box.add_child(lan_list_box)
+	lan_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var lsc := ScrollContainer.new()
+	lsc.custom_minimum_size = Vector2(0, 104)
+	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lsc.add_child(lan_list_box)
+	room_box.add_child(lsc)
+	var chh := Label.new()
+	chh.text = "CHAT"
+	chh.add_theme_font_size_override("font_size", 15)
+	chh.add_theme_color_override("font_color", UK_MUTED)
+	room_box.add_child(chh)
+	var ccard := PanelContainer.new()
+	var chsb := StyleBoxFlat.new()
+	chsb.bg_color = Color(0, 0, 0, 0.28)
+	chsb.border_color = Color(1, 1, 1, 0.08)
+	chsb.set_border_width_all(1)
+	chsb.set_corner_radius_all(14)
+	chsb.content_margin_left = 12
+	chsb.content_margin_right = 12
+	chsb.content_margin_top = 8
+	chsb.content_margin_bottom = 8
+	ccard.add_theme_stylebox_override("panel", chsb)
 	var cl := Label.new()
-	cl.text = ("Chat:\n" + "\n".join(chat_log)) if chat_log.size() > 0 else "Chat: messages appear here."
+	cl.text = "\n".join(chat_log) if chat_log.size() > 0 else "Messages from your room appear here."
 	cl.add_theme_font_size_override("font_size", 15)
-	cl.add_theme_color_override("font_color", UK_MUTED)
+	cl.add_theme_color_override("font_color", UK_TEXT if chat_log.size() > 0 else UK_MUTED)
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	room_box.add_child(cl)
+	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var csc := ScrollContainer.new()
+	csc.custom_minimum_size = Vector2(0, 76)
+	csc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	csc.add_child(cl)
+	ccard.add_child(csc)
+	room_box.add_child(ccard)
 	var row3 := HBoxContainer.new()
 	var ce := LineEdit.new()
 	ce.placeholder_text = "Type a message"
