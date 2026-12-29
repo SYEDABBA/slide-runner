@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 26
+const APP_CODE := 27
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -2350,7 +2350,7 @@ func build_lobby_ui(root: Control) -> void:
 	chip.size = Vector2(64, 30)
 	pf_cc = ulabel(chip, "IN", 18, Vector2(16, 0), UK_CYAN)
 	pf_rank_ic = diamond_icon(pf, Vector2(366, 52), 24.0, Color(0.8, 0.5, 0.25))
-	pf_rank = ulabel(pf, "BRONZE", 16, Vector2(340, 86), UK_TEXT)
+	pf_rank = ulabel(pf, "BRONZE", 19, Vector2(330, 84), UK_TEXT)
 	tap_area(pf, open_profile)
 	# currency bar
 	var cb := glass_box(root, 1, 0, 0, 0, 380, 64, cyan)
@@ -2391,8 +2391,8 @@ func build_lobby_ui(root: Control) -> void:
 	# left nav: slide pass card, one thing per line
 	var pc := uk_card(root, 0, 0, 0, 172, 330, 196, UK_GOLD)
 	ulabel(pc, "SLIDE PASS", 26, Vector2(18, 10), UK_GOLD)
-	ulabel(pc, "SEASON 1  |  NEON DAWN", 14, Vector2(18, 46), UK_CYAN)
-	pass_lbl = ulabel(pc, "Tier 0 / 30", 20, Vector2(18, 72), UK_TEXT)
+	ulabel(pc, "SEASON 1  |  NEON DAWN", 16, Vector2(18, 46), UK_CYAN)
+	pass_lbl = ulabel(pc, "Tier 0 / 30", 22, Vector2(18, 72), UK_TEXT)
 	pass_bar2 = ProgressBar.new()
 	pass_bar2.position = Vector2(18, 104)
 	pass_bar2.size = Vector2(294, 14)
@@ -2401,17 +2401,18 @@ func build_lobby_ui(root: Control) -> void:
 	pass_bar2.add_theme_stylebox_override("background", uk_bar_bg())
 	pass_bar2.add_theme_stylebox_override("fill", uk_bar_fill(UK_GOLD))
 	pc.add_child(pass_bar2)
-	ulabel(pc, "FREE + PREMIUM REWARDS", 14, Vector2(18, 126), UK_MUTED)
-	ulabel(pc, "TAP TO CLAIM", 18, Vector2(18, 158), UK_ORANGE)
+	ulabel(pc, "FREE + PREMIUM REWARDS", 16, Vector2(18, 126), UK_MUTED)
+	ulabel(pc, "TAP TO CLAIM", 20, Vector2(18, 156), UK_ORANGE)
 	tap_area(pc, open_pass)
 	var sc := nav_card(root, 0, 0, 0, 380, 330, 78, orange, "STREAK / MISSIONS", "Daily + weekly rewards", open_streak)
 	dot_streak = icon_dot(sc, Vector2(304, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
 	var ev := nav_card(root, 0, 0, 0, 470, 330, 78, cyan, "EVENTS / SPIN", "Free daily spin", open_spin)
 	dot_spin = icon_dot(ev, Vector2(304, -6), 22.0, Color(1.0, 0.15, 0.2), 11.0)
+	uk_lobby_dim()
 	uk_vignette(root)
 	uk_entrance(root)
 	# mode + map card (above PLAY)
-	var mc := glass_box(root, 1, 1, 0, 196, 390, 118, gold)
+	var mc := glass_box(root, 1, 1, 0, 214, 390, 118, gold)
 	var th := Panel.new()
 	var tsb := StyleBoxFlat.new()
 	tsb.bg_color = Color(0, 0, 0, 1)
@@ -3188,11 +3189,11 @@ func build_menu(layer: Node) -> void:
 	play_btn.add_theme_stylebox_override("hover", psb)
 	play_btn.add_theme_stylebox_override("pressed", psb)
 	play_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	play_btn.offset_left = -(ins_r + 390.0)
-	play_btn.offset_top = -(ins_b + 124.0)
+	play_btn.offset_left = -(ins_r + 700.0)
+	play_btn.offset_top = -(ins_b + 186.0)
 	play_btn.offset_right = -ins_r
-	play_btn.offset_bottom = -ins_b
-	play_btn.pivot_offset = Vector2(195, 62)
+	play_btn.offset_bottom = -(ins_b + 34.0)
+	play_btn.pivot_offset = Vector2(350, 76)
 	menu_box.add_child(play_btn)
 	revive_btn = menu_button("REVIVE + SHIELD (watch ad)", 320, func() -> void:
 		if not admob_on or admob_rw == null:
@@ -5371,6 +5372,35 @@ func build_lobby() -> void:
 	lobby_light.omni_range = 16.0
 	lobby_light.light_energy = 1.6
 	lobby.add_child(lobby_light)
+	var key := SpotLight3D.new()
+	key.position = Vector3(1.6, 4.2, 3.4)
+	key.rotation_degrees = Vector3(-52.0, 22.0, 0.0)
+	key.spot_range = 16.0
+	key.spot_angle = 34.0
+	key.light_energy = 2.4
+	key.light_color = Color(1.0, 0.94, 0.86)
+	lobby.add_child(key)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(-2.0, 2.6, -3.2)
+	rim.omni_range = 11.0
+	rim.light_energy = 1.5
+	rim.light_color = Color(0.45, 0.78, 1.0)
+	lobby.add_child(rim)
+	var pool := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 1.5
+	pm.bottom_radius = 1.5
+	pm.height = 0.02
+	pm.radial_segments = 28
+	pool.mesh = pm
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.albedo_color = Color(1.0, 0.86, 0.55, 0.16)
+	pmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	pool.material_override = pmat
+	pool.position = Vector3(0, 0.03, 0)
+	lobby.add_child(pool)
 	lobby_recolor()
 
 
@@ -5399,12 +5429,14 @@ func animate_lobby(delta: float) -> void:
 		holo.rotation = Vector3(0.3 * sin(run_time), run_time * 1.2, 0.2)
 	hero_yaw += hero_vel
 	hero_vel *= 0.92
+	if emote_t <= 0.0:
+		hero_yaw += 0.22 * delta
 	var bob := sin(run_time * 2.0) * 0.06
 	var hop := 0.0
 	var spin := 0.0
 	var flip := 0.0
 	var tilt := 0.0
-	var es := 1.0 + sin(run_time * 2.4) * 0.025
+	var es := 1.0 + sin(run_time * 2.1) * 0.040 + sin(run_time * 3.7) * 0.012
 	if emote_t > 0.0:
 		emote_t -= delta
 		var k := clampf(1.0 - emote_t / emote_dur, 0.0, 1.0)
@@ -9123,6 +9155,14 @@ func uk_glow(parent: Node, pos: Vector2, size: Vector2, col: Color) -> ColorRect
 	g.material = m
 	parent.add_child(g)
 	return g
+
+
+func uk_lobby_dim() -> void:
+	if env == null:
+		return
+	env.ambient_light_energy = maxf(0.35, env.ambient_light_energy * 0.72)
+	if sun != null:
+		sun.light_energy = sun.light_energy * 0.8
 
 
 func uk_vignette(root: Node) -> void:
