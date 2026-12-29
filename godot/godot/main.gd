@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 36
+const APP_CODE := 37
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -775,6 +775,8 @@ func add_box(parent: Node, size: Vector3, pos: Vector3, c: Color, glow := 0.0) -
 	mi.mesh = bm
 	mi.material_override = mat(c, glow)
 	mi.position = pos
+	# phase 7: small props cull at 130 m, landmarks stay to 220 m
+	mi.visibility_range_end = 130.0 if size.length() < 4.0 else 220.0
 	parent.add_child(mi)
 	return mi
 
@@ -790,6 +792,8 @@ func add_sphere(parent: Node, r: float, pos: Vector3, c: Color, sc := Vector3.ON
 	mi.material_override = mat(c)
 	mi.position = pos
 	mi.scale = sc
+	# phase 7: small props cull at 130 m, landmarks stay to 220 m
+	mi.visibility_range_end = 130.0 if r < 1.0 else 220.0
 	parent.add_child(mi)
 	return mi
 
@@ -805,6 +809,8 @@ func add_cyl(parent: Node, r1: float, r2: float, h: float, pos: Vector3, c: Colo
 	mi.mesh = cm
 	mi.material_override = mat(c)
 	mi.position = pos
+	# phase 7: small props cull at 130 m, landmarks stay to 220 m
+	mi.visibility_range_end = 130.0 if h < 5.0 else 220.0
 	parent.add_child(mi)
 	return mi
 
