@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 35
+const APP_CODE := 36
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -2628,7 +2628,7 @@ func build_room(layer: Node) -> void:
 	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680, true)
 	room_panel = r[0]
 	room_panel.anchor_top = 0.045
-	room_panel.anchor_bottom = 0.56
+	room_panel.anchor_bottom = 0.34
 	room_box = r[1]
 
 
@@ -5916,6 +5916,9 @@ func animate_lobby(delta: float) -> void:
 	for eb in eye_pupils:
 		if is_instance_valid(eb):
 			eb.scale = Vector3(1.0, maxf(eye_s, 0.14), 1.0)
+	# phase 6: gentle sheen on the swim ring so the character reads as lit
+	if ring_mat != null:
+		ring_mat.emission_energy_multiplier = 0.20 + 0.10 * (0.5 + 0.5 * sin(run_time * 1.7))
 	var bob := sin(run_time * 2.0) * 0.06
 	var hop := 0.0
 	var spin := 0.0
@@ -6770,6 +6773,9 @@ func update_camera(delta: float) -> void:
 		var cy := hgt(bz) + TR + sqrt(maxf(0.0, 1.0 - pow(lat / (TR * 1.02), 2.0))) * TR * 1.02 - 1.6
 		wy = clampf(wy, fy, cy)
 	var want := Vector3(curve(bz) + lat, wy, bz)
+	# phase 6: slow drift so the chase camera breathes instead of sitting rigid
+	want.x += sin(run_time * 0.83) * 0.13
+	want.y += sin(run_time * 1.21 + 0.7) * 0.08
 	cam.position = cam.position.lerp(want, k)
 	if shake > 0.0:
 		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
