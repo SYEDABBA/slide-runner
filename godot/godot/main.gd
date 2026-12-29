@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 40
+const APP_CODE := 41
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -88,6 +88,7 @@ var menu_row: HBoxContainer
 var speed_btn: Button
 var set_btn: Button
 var settings_panel: Panel
+var settings_box: VBoxContainer
 var speed_bar: ProgressBar
 var boost_fx: CPUParticles3D
 var splash_fx: CPUParticles3D
@@ -2069,6 +2070,7 @@ func compute_insets() -> void:
 
 func open_loadout() -> void:
 	refresh_loadout()
+	fit_modal(load_panel, load_box)
 	open_modal(load_panel)
 
 
@@ -3318,6 +3320,7 @@ func update_lobby_anim(delta: float) -> void:
 func open_spin() -> void:
 	spin_msg = ""
 	refresh_spin()
+	fit_modal(spin_panel, spin_box)
 	open_modal(spin_panel)
 
 
@@ -3673,6 +3676,7 @@ func preview_mode(i: int) -> void:
 
 func open_mode() -> void:
 	refresh_mode()
+	fit_modal(mode_panel, mode_box)
 	open_modal(mode_panel)
 	cine_tint_mode(cur_mode)
 
@@ -4411,6 +4415,42 @@ func make_modal(layer: Node, title: String, w: float, h: float, tall := false) -
 	return [p, content]
 
 
+func fit_modal(p: Panel, content: VBoxContainer, max_frac := 0.88) -> void:
+	# Tall modals take 88% of the screen whatever is inside, so a short list leaves a dead
+	# band under the content. Measure what the list really needs and centre that instead.
+	# The content height is only true after a layout pass, so re-fit whenever it changes.
+	if not p.has_meta("fit_hooked"):
+		p.set_meta("fit_hooked", true)
+		content.resized.connect(func() -> void: fit_apply(p, content, max_frac))
+	fit_apply(p, content, max_frac)
+
+
+func fit_apply(p: Panel, content: VBoxContainer, max_frac: float) -> void:
+	# The modals hang off a CanvasLayer, so there is no parent Control to ask for the screen
+	# height. Derive it from the panel's own anchored span instead (it starts at 0.88 of it).
+	var screen_h := 0.0
+	var par: Node = p.get_parent()
+	if par is Control:
+		screen_h = (par as Control).size.y
+	if screen_h < 1.0:
+		var span: float = p.anchor_bottom - p.anchor_top
+		if span > 0.05:
+			screen_h = p.size.y / span
+	if screen_h < 1.0:
+		return
+	var body: float = content.size.y
+	if body < 1.0:
+		body = content.get_combined_minimum_size().y
+	var hh: float = clampf(body + 176.0, 260.0, screen_h * max_frac)
+	if absf(p.size.y - hh) < 4.0:
+		return
+	var fh: float = hh / screen_h
+	p.anchor_top = 0.5 - fh * 0.5
+	p.anchor_bottom = 0.5 + fh * 0.5
+	p.offset_top = 0.0
+	p.offset_bottom = 0.0
+
+
 func open_modal(p: Control) -> void:
 	for m in modals:
 		m.visible = false
@@ -4515,6 +4555,7 @@ func build_settings(layer: Node) -> void:
 	var r := make_modal(layer, "SETTINGS", 700, 660, true)
 	settings_panel = r[0]
 	var vb: VBoxContainer = r[1]
+	settings_box = vb
 	make_toggle_row(vb, "Music", music_on, func(v: bool) -> void:
 		music_on = v
 		apply_settings()
@@ -4610,6 +4651,7 @@ func set_preset(i: int) -> void:
 
 
 func open_settings() -> void:
+	fit_modal(settings_panel, settings_box)
 	open_modal(settings_panel)
 
 
@@ -4752,6 +4794,7 @@ func fit_skins_drawer() -> void:
 func open_skins() -> void:
 	refresh_skins()
 	fit_skins_drawer()
+	fit_modal(skins_panel, skins_box)
 	open_modal(skins_panel)
 
 
@@ -5054,6 +5097,7 @@ func badge_icon(col: Color, kind: String, c2: Color = Color(1, 1, 1), sz: float 
 	sb.set_corner_radius_all(14)
 	p.add_theme_stylebox_override("panel", sb)
 	var ic := IconArt.new(kind, col, c2)
+	ic.custom_minimum_size = Vector2.ZERO
 	ic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	p.add_child(ic)
 	return p
@@ -5099,28 +5143,29 @@ func refresh_skins() -> void:
 		row.add_child(badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0))
 		var nl := Label.new()
 		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
-		nl.add_theme_font_size_override("font_size", 17)
+		nl.add_theme_font_size_override("font_size", 19)
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nl)
 		var tb := Button.new()
 		tb.text = "Try"
 		tb.add_theme_font_size_override("font_size", 20)
-		tb.custom_minimum_size = Vector2(60, 50)
+		tb.custom_minimum_size = Vector2(54, 50)
 		tb.pressed.connect(try_skin.bind(i))
 		row.add_child(tb)
 		if unlocked.has(i):
 			var cvb := Button.new()
 			cvb.text = SKIN_VAR_NAMES[int(skin_var[i]) % 3] if i < skin_var.size() else SKIN_VAR_NAMES[0]
-			cvb.add_theme_font_size_override("font_size", 16)
-			cvb.custom_minimum_size = Vector2(110, 50)
+			cvb.add_theme_font_size_override("font_size", 15)
+			cvb.custom_minimum_size = Vector2(92, 50)
 			cvb.tooltip_text = "Cycle color variant"
 			cvb.pressed.connect(cycle_skin_variant.bind(i))
 			row.add_child(cvb)
 		var b := Button.new()
 		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size = Vector2(104, 50)
+		b.custom_minimum_size = Vector2(92, 50)
 		if unlocked.has(i):
-			b.text = "Equipped" if i == equipped else "Equip"
+			b.text = "On" if i == equipped else "Equip"
 			b.disabled = (i == equipped)
 			b.pressed.connect(equip_skin.bind(i))
 		elif int(sk["cost"]) < 0 and int(sk.get("dia", 0)) == 0:
@@ -5135,7 +5180,17 @@ func refresh_skins() -> void:
 			b.disabled = wallet < int(sk["cost"])
 			b.pressed.connect(buy_skin.bind(i))
 		row.add_child(b)
-		skins_box.add_child(row)
+		var rsb := glass_style(Color(0.35, 0.6, 0.95), Color(0.05, 0.07, 0.13, 0.78))
+		rsb.set_corner_radius_all(12)
+		rsb.content_margin_left = 10.0
+		rsb.content_margin_right = 10.0
+		rsb.content_margin_top = 6.0
+		rsb.content_margin_bottom = 6.0
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", rsb)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_child(row)
+		skins_box.add_child(card)
 
 
 func cycle_skin_variant(i: int) -> void:
@@ -5464,6 +5519,7 @@ func build_board(layer: Node) -> void:
 
 func open_board() -> void:
 	refresh_board()
+	fit_modal(board_panel, board_box)
 	open_modal(board_panel)
 
 
