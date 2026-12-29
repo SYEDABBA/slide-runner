@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 37
+const APP_CODE := 38
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -2438,7 +2438,7 @@ func build_lobby_ui(root: Control) -> void:
 	pf_bar.add_theme_stylebox_override("background", uk_bar_bg())
 	pf_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_CYAN))
 	pf.add_child(pf_bar)
-	ulabel(pf, "XP", 14, Vector2(118, 98), UK_MUTED)
+	ulabel(pf, "XP", 14, Vector2(118, 104), UK_MUTED)
 	var chip := uk_card(pf, 0, 0, 0, 0, 64, 30, UK_CYAN)
 	chip.position = Vector2(350, 12)
 	chip.size = Vector2(64, 30)
@@ -2538,10 +2538,12 @@ func build_lobby_ui(root: Control) -> void:
 	var badge := Panel.new()
 	badge.add_theme_stylebox_override("panel", glass_style(orange, Color(0.9, 0.4, 0.1, 0.95)))
 	badge.position = Vector2(150, 48)
-	badge.size = Vector2(228, 34)
+	badge.size = Vector2(222, 34)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mc.add_child(badge)
-	card_mode = ulabel(badge, "Solo Run", 20, Vector2(12, 2))
+	card_mode = ulabel(badge, "Solo Run", 17, Vector2(12, 3))
+	card_mode.clip_text = true
+	card_mode.size = Vector2(198, 28)
 	ulabel(mc, "TAP TO CHANGE", 20, Vector2(150, 84), Color(0.7, 0.8, 1.0))
 	tap_area(mc, open_mode)
 	var mp := Button.new()
