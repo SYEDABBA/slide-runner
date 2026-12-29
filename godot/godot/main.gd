@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 31
+const APP_CODE := 32
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -4788,6 +4788,8 @@ func buy_skin(i: int) -> void:
 func build_streak(layer: Node) -> void:
 	var r := make_modal(layer, "STREAK & MISSIONS", 820, 680, true)
 	streak_panel = r[0]
+	streak_panel.anchor_top = 0.045
+	streak_panel.anchor_bottom = 0.735
 	streak_box = r[1]
 
 
@@ -4814,74 +4816,175 @@ func refresh_streak() -> void:
 		tc = Color(1.0, 0.85, 0.2)
 	var badge := PanelContainer.new()
 	var sbx := StyleBoxFlat.new()
-	sbx.bg_color = tc
-	sbx.set_corner_radius_all(24)
+	sbx.bg_color = Color(UK_PANEL.r, UK_PANEL.g, UK_PANEL.b, 0.72)
+	sbx.border_color = Color(tc.r, tc.g, tc.b, 0.55)
+	sbx.set_border_width_all(1)
+	sbx.set_corner_radius_all(22)
+	sbx.shadow_color = Color(0, 0, 0, 0.35)
+	sbx.shadow_size = 12
+	sbx.content_margin_left = 18
+	sbx.content_margin_right = 18
+	sbx.content_margin_top = 14
+	sbx.content_margin_bottom = 14
 	badge.add_theme_stylebox_override("panel", sbx)
-	badge.custom_minimum_size = Vector2(0, 110)
+	badge.custom_minimum_size = Vector2(0, 120)
 	streak_box.add_child(badge)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 4)
+	badge.add_child(bv)
+	var btier := Label.new()
+	btier.text = "%s TIER" % tier
+	btier.add_theme_font_size_override("font_size", 15)
+	btier.add_theme_color_override("font_color", tc)
+	bv.add_child(btier)
 	var bl := Label.new()
-	bl.text = "%s STREAK: %d day%s" % [tier, streak, "" if streak == 1 else "s"]
-	bl.add_theme_font_size_override("font_size", 40)
-	bl.add_theme_color_override("font_color", Color(0.1, 0.1, 0.15))
-	bl.add_theme_constant_override("outline_size", 0)
-	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge.add_child(bl)
+	bl.text = "%d day%s streak" % [streak, "" if streak == 1 else "s"]
+	bl.add_theme_font_size_override("font_size", 34)
+	bl.add_theme_color_override("font_color", UK_TEXT)
+	bv.add_child(bl)
 	var lines := "Play at least one run every day to grow your streak.\nShields: %d (a shield saves your streak if you miss one day).\nBest run combo: x%d   Total distance: %d m" % [shields, best_combo, int(total_dist)]
 	if streak_msg != "":
 		lines = streak_msg + "\n" + lines
 	var info := Label.new()
 	info.text = lines
-	info.add_theme_font_size_override("font_size", 24)
+	info.add_theme_font_size_override("font_size", 15)
+	info.add_theme_color_override("font_color", UK_MUTED)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	streak_box.add_child(info)
 	var rt := Label.new()
 	rt.text = "MILESTONE REWARDS"
-	rt.add_theme_font_size_override("font_size", 28)
+	rt.add_theme_font_size_override("font_size", 15)
+	rt.add_theme_color_override("font_color", UK_MUTED)
 	streak_box.add_child(rt)
 	var rewards := {3: "100 coins", 5: "200 coins + 1 shield", 7: "Golden Legend bundle + 1 shield", 10: "400 coins"}
+	var mrow := HBoxContainer.new()
+	mrow.add_theme_constant_override("separation", 8)
+	streak_box.add_child(mrow)
 	for m in [3, 5, 7, 10]:
-		var l := Label.new()
-		var mark := "[x]" if claimed.has(m) else "[ ]"
-		l.text = "%s Day %d: %s" % [mark, m, rewards[m]]
-		l.add_theme_font_size_override("font_size", 26)
-		streak_box.add_child(l)
+		var got: bool = claimed.has(m)
+		var mp := PanelContainer.new()
+		var msb := StyleBoxFlat.new()
+		msb.bg_color = Color(1, 1, 1, 0.07) if got else Color(1, 1, 1, 0.035)
+		msb.border_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.55) if got else Color(1, 1, 1, 0.10)
+		msb.set_border_width_all(1)
+		msb.set_corner_radius_all(18)
+		msb.content_margin_left = 12
+		msb.content_margin_right = 12
+		msb.content_margin_top = 10
+		msb.content_margin_bottom = 10
+		mp.add_theme_stylebox_override("panel", msb)
+		mp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mp.custom_minimum_size = Vector2(0, 124)
+		mrow.add_child(mp)
+		var mv := VBoxContainer.new()
+		mv.add_theme_constant_override("separation", 4)
+		mp.add_child(mv)
+		var md := Label.new()
+		md.text = "DAY %d" % m
+		md.add_theme_font_size_override("font_size", 15)
+		md.add_theme_color_override("font_color", UK_GOLD if got else UK_MUTED)
+		mv.add_child(md)
+		var mr := Label.new()
+		mr.text = str(rewards[m])
+		mr.add_theme_font_size_override("font_size", 15)
+		mr.add_theme_color_override("font_color", UK_TEXT if got else UK_MUTED)
+		mr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mv.add_child(mr)
 	if lost_streak > 0:
 		var rb := Button.new()
 		rb.text = "Recover lost %d-day streak: 50 diamonds (you have %d)" % [lost_streak, dia]
 		rb.disabled = dia < 50
-		rb.add_theme_font_size_override("font_size", 24)
-		rb.custom_minimum_size = Vector2(0, 58)
+		rb.add_theme_font_size_override("font_size", 18)
+		rb.custom_minimum_size = Vector2(0, 56)
+		var rbs := StyleBoxFlat.new()
+		rbs.bg_color = Color(UK_MAGENTA.r, UK_MAGENTA.g, UK_MAGENTA.b, 0.16)
+		rbs.border_color = Color(UK_MAGENTA.r, UK_MAGENTA.g, UK_MAGENTA.b, 0.55)
+		rbs.set_border_width_all(1)
+		rbs.set_corner_radius_all(18)
+		rb.add_theme_stylebox_override("normal", rbs)
+		rb.add_theme_stylebox_override("hover", rbs)
+		rb.add_theme_color_override("font_color", UK_TEXT)
 		rb.pressed.connect(recover_streak)
 		streak_box.add_child(rb)
 	roll_missions()
 	for grp in [["DAILY MISSIONS", DAILY], ["WEEKLY MISSIONS", WEEKLY]]:
 		var gt := Label.new()
 		gt.text = grp[0]
-		gt.add_theme_font_size_override("font_size", 28)
+		gt.add_theme_font_size_override("font_size", 15)
+		gt.add_theme_color_override("font_color", UK_MUTED)
 		streak_box.add_child(gt)
 		for m in grp[1]:
-			var row := HBoxContainer.new()
 			var pg := int(ms["prog"].get(m[0], 0))
+			var need := int(m[2])
+			var row := PanelContainer.new()
+			var rsb := StyleBoxFlat.new()
+			rsb.bg_color = Color(1, 1, 1, 0.05)
+			rsb.border_color = Color(1, 1, 1, 0.10)
+			rsb.set_border_width_all(1)
+			rsb.set_corner_radius_all(18)
+			rsb.content_margin_left = 14
+			rsb.content_margin_right = 14
+			rsb.content_margin_top = 10
+			rsb.content_margin_bottom = 10
+			row.add_theme_stylebox_override("panel", rsb)
+			row.custom_minimum_size = Vector2(0, 100)
+			streak_box.add_child(row)
+			var rv := VBoxContainer.new()
+			rv.add_theme_constant_override("separation", 6)
+			row.add_child(rv)
+			var top := HBoxContainer.new()
+			top.add_theme_constant_override("separation", 10)
+			rv.add_child(top)
 			var ml := Label.new()
-			ml.text = "%s  (%d/%d)  +%d coins, +%d XP" % [m[1], mini(pg, int(m[2])), int(m[2]), int(m[3]), int(m[4])]
-			ml.add_theme_font_size_override("font_size", 22)
+			ml.text = str(m[1])
+			ml.add_theme_font_size_override("font_size", 18)
+			ml.add_theme_color_override("font_color", UK_TEXT)
 			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(ml)
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			top.add_child(ml)
 			var cb := Button.new()
-			cb.add_theme_font_size_override("font_size", 22)
-			cb.custom_minimum_size = Vector2(150, 50)
+			cb.add_theme_font_size_override("font_size", 15)
+			cb.custom_minimum_size = Vector2(150, 44)
+			var cbs := StyleBoxFlat.new()
+			cbs.bg_color = Color(1, 1, 1, 0.06)
+			cbs.border_color = Color(1, 1, 1, 0.10)
+			cbs.set_border_width_all(1)
+			cbs.set_corner_radius_all(999)
+			cb.add_theme_stylebox_override("normal", cbs)
+			cb.add_theme_stylebox_override("hover", cbs)
+			cb.add_theme_stylebox_override("disabled", cbs)
+			cb.add_theme_color_override("font_disabled_color", UK_MUTED)
 			if ms["done"].has(m[0]):
 				cb.text = "Claimed"
 				cb.disabled = true
-			elif pg >= int(m[2]):
+			elif pg >= need:
 				cb.text = "CLAIM"
+				var cbg := StyleBoxFlat.new()
+				cbg.bg_color = UK_GOLD
+				cbg.set_corner_radius_all(999)
+				cbg.shadow_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.45)
+				cbg.shadow_size = 6
+				cb.add_theme_stylebox_override("normal", cbg)
+				cb.add_theme_stylebox_override("hover", cbg)
+				cb.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
 				cb.pressed.connect(claim_mission.bind(str(m[0])))
 			else:
 				cb.text = "In progress"
 				cb.disabled = true
-			row.add_child(cb)
-			streak_box.add_child(row)
+			top.add_child(cb)
+			var bar := ProgressBar.new()
+			bar.custom_minimum_size = Vector2(0, 14)
+			bar.max_value = float(maxi(need, 1))
+			bar.value = float(mini(pg, need))
+			bar.show_percentage = false
+			bar.add_theme_stylebox_override("background", uk_bar_bg())
+			bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_SUCCESS if pg >= need else UK_CYAN))
+			rv.add_child(bar)
+			var pl := Label.new()
+			pl.text = "%d / %d    +%d coins, +%d XP" % [mini(pg, need), need, int(m[3]), int(m[4])]
+			pl.add_theme_font_size_override("font_size", 15)
+			pl.add_theme_color_override("font_color", UK_MUTED)
+			rv.add_child(pl)
 
 
 func update_streak() -> void:
