@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 32
+const APP_CODE := 33
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -3716,22 +3716,50 @@ const PACKS := [[100, "Starter"], [550, "Value"], [1200, "Mega"]]
 
 func refresh_store() -> void:
 	clear_box(store_box)
-	var hd := Label.new()
-	hd.text = "Coins %d     Diamonds %d" % [wallet, dia]
-	hd.add_theme_font_size_override("font_size", 28)
-	hd.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
-	store_box.add_child(hd)
+	var wcard := PanelContainer.new()
+	var wsb := StyleBoxFlat.new()
+	wsb.bg_color = Color(UK_PANEL.r, UK_PANEL.g, UK_PANEL.b, 0.72)
+	wsb.border_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.35)
+	wsb.set_border_width_all(1)
+	wsb.set_corner_radius_all(22)
+	wsb.shadow_color = Color(0, 0, 0, 0.35)
+	wsb.shadow_size = 12
+	wsb.content_margin_left = 18
+	wsb.content_margin_right = 18
+	wsb.content_margin_top = 14
+	wsb.content_margin_bottom = 14
+	wcard.add_theme_stylebox_override("panel", wsb)
+	store_box.add_child(wcard)
+	var wrow := HBoxContainer.new()
+	wrow.add_theme_constant_override("separation", 10)
+	wcard.add_child(wrow)
+	var wk := Label.new()
+	wk.text = "YOUR WALLET"
+	wk.add_theme_font_size_override("font_size", 15)
+	wk.add_theme_color_override("font_color", UK_MUTED)
+	wk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrow.add_child(wk)
+	var wc := Label.new()
+	wc.text = "COINS %d" % wallet
+	wc.add_theme_font_size_override("font_size", 20)
+	wc.add_theme_color_override("font_color", UK_GOLD)
+	wrow.add_child(wc)
+	var wd := Label.new()
+	wd.text = "DIAMONDS %d" % dia
+	wd.add_theme_font_size_override("font_size", 20)
+	wd.add_theme_color_override("font_color", UK_CYAN)
+	wrow.add_child(wd)
 	if store_msg != "":
 		var m := Label.new()
 		m.text = store_msg
-		m.add_theme_font_size_override("font_size", 20)
-		m.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+		m.add_theme_font_size_override("font_size", 15)
+		m.add_theme_color_override("font_color", UK_GOLD)
 		store_box.add_child(m)
 	var tabs := ["BONUS", "DIAMONDS", "WEEKLY", "GOLD & ITEMS"]
 	var freeline := Label.new()
 	freeline.text = "Diamond packs are free while Season 1 is running - no payment."
-	freeline.add_theme_font_size_override("font_size", 20)
-	freeline.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
+	freeline.add_theme_font_size_override("font_size", 15)
+	freeline.add_theme_color_override("font_color", UK_SUCCESS)
 	store_box.add_child(freeline)
 	var tb := HBoxContainer.new()
 	tb.add_theme_constant_override("separation", 8)
@@ -3740,15 +3768,24 @@ func refresh_store() -> void:
 		var b := Button.new()
 		b.text = tabs[i]
 		b.clip_text = true
-		b.add_theme_font_size_override("font_size", 18)
-		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(0, 48)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tbs := StyleBoxFlat.new()
+		tbs.bg_color = Color(1, 1, 1, 0.05)
+		tbs.border_color = Color(1, 1, 1, 0.10)
+		tbs.set_border_width_all(1)
+		tbs.set_corner_radius_all(999)
+		b.add_theme_stylebox_override("normal", tbs)
+		b.add_theme_stylebox_override("hover", tbs)
+		b.add_theme_color_override("font_color", UK_MUTED)
 		if i == store_tab:
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(0.85, 0.65, 0.1)
-			sb.set_corner_radius_all(10)
+			sb.bg_color = UK_ORANGE
+			sb.set_corner_radius_all(999)
 			b.add_theme_stylebox_override("normal", sb)
-			b.add_theme_color_override("font_color", Color(0.1, 0.08, 0.0))
+			b.add_theme_stylebox_override("hover", sb)
+			b.add_theme_color_override("font_color", Color(0.08, 0.05, 0.0))
 		b.pressed.connect(func() -> void:
 			store_tab = i
 			play_sfx("ui")
@@ -3759,8 +3796,16 @@ func refresh_store() -> void:
 	adr.add_child(badge_icon(Color(1.0, 0.85, 0.2), "diamond", Color(1, 1, 1), 44.0))
 	var adb := Button.new()
 	adb.text = "FREE 25 DIAMONDS  -  watch an ad"
-	adb.add_theme_font_size_override("font_size", 20)
-	adb.custom_minimum_size = Vector2(0, 52)
+	adb.add_theme_font_size_override("font_size", 18)
+	adb.custom_minimum_size = Vector2(0, 56)
+	var adbs := StyleBoxFlat.new()
+	adbs.bg_color = Color(1, 1, 1, 0.05)
+	adbs.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.35)
+	adbs.set_border_width_all(1)
+	adbs.set_corner_radius_all(18)
+	adb.add_theme_stylebox_override("normal", adbs)
+	adb.add_theme_stylebox_override("hover", adbs)
+	adb.add_theme_color_override("font_color", UK_TEXT)
 	adb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	adb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	adb.pressed.connect(func() -> void:
@@ -3772,8 +3817,16 @@ func refresh_store() -> void:
 	vdr.add_child(badge_icon(Color(0.4, 1.0, 0.6), "coins", Color(1, 1, 1), 44.0))
 	var vdb := Button.new()
 	vdb.text = "FREE 100 COINS  -  watch an ad"
-	vdb.add_theme_font_size_override("font_size", 20)
-	vdb.custom_minimum_size = Vector2(0, 52)
+	vdb.add_theme_font_size_override("font_size", 18)
+	vdb.custom_minimum_size = Vector2(0, 56)
+	var vdbs := StyleBoxFlat.new()
+	vdbs.bg_color = Color(1, 1, 1, 0.05)
+	vdbs.border_color = Color(UK_SUCCESS.r, UK_SUCCESS.g, UK_SUCCESS.b, 0.35)
+	vdbs.set_border_width_all(1)
+	vdbs.set_corner_radius_all(18)
+	vdb.add_theme_stylebox_override("normal", vdbs)
+	vdb.add_theme_stylebox_override("hover", vdbs)
+	vdb.add_theme_color_override("font_color", UK_TEXT)
 	vdb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vdb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	vdb.pressed.connect(func() -> void:
@@ -3786,8 +3839,8 @@ func refresh_store() -> void:
 		pr.add_theme_stylebox_override("panel", glass_style(Color(1.0, 0.8, 0.2), Color(0.25, 0.16, 0.05, 0.95)))
 		var pl := Label.new()
 		pl.text = "WELCOME BONUS: double diamonds, once per pack!"
-		pl.add_theme_font_size_override("font_size", 22)
-		pl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+		pl.add_theme_font_size_override("font_size", 18)
+		pl.add_theme_color_override("font_color", UK_GOLD)
 		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3816,7 +3869,8 @@ func refresh_store() -> void:
 	elif store_tab == 1:
 		var t1 := Label.new()
 		t1.text = "DIAMOND PACKS (free while Season 1 is running)"
-		t1.add_theme_font_size_override("font_size", 22)
+		t1.add_theme_font_size_override("font_size", 15)
+		t1.add_theme_color_override("font_color", UK_MUTED)
 		store_box.add_child(t1)
 		for pk in PACKS:
 			var hr3 := HBoxContainer.new()
@@ -3829,13 +3883,15 @@ func refresh_store() -> void:
 	elif store_tab == 2:
 		var t2 := Label.new()
 		t2.text = "WEEKLY PASS"
-		t2.add_theme_font_size_override("font_size", 22)
+		t2.add_theme_font_size_override("font_size", 15)
+		t2.add_theme_color_override("font_color", UK_MUTED)
 		store_box.add_child(t2)
 		var today := int(Time.get_unix_time_from_system() / 86400.0)
 		if weekly_till >= today:
 			var lb := Label.new()
 			lb.text = "Active for %d more day(s). Daily claim: +40 diamonds." % (weekly_till - today + 1)
-			lb.add_theme_font_size_override("font_size", 20)
+			lb.add_theme_font_size_override("font_size", 15)
+			lb.add_theme_color_override("font_color", UK_MUTED)
 			store_box.add_child(lb)
 			var cl := store_btn("Claim daily +40 diamonds", func() -> void:
 				if weekly_day != today:
@@ -3866,7 +3922,8 @@ func refresh_store() -> void:
 	else:
 		var t3 := Label.new()
 		t3.text = "GOLD COINS"
-		t3.add_theme_font_size_override("font_size", 22)
+		t3.add_theme_font_size_override("font_size", 15)
+		t3.add_theme_color_override("font_color", UK_MUTED)
 		store_box.add_child(t3)
 		store_box.add_child(store_btn("Watch rewarded ad (mock): +60 coins", watch_ad))
 		var ex := store_btn("Exchange 10 diamonds for 100 coins", exchange_dia)
@@ -3874,14 +3931,31 @@ func refresh_store() -> void:
 		store_box.add_child(ex)
 	var nt := Label.new()
 	nt.text = "No real payment is connected. Packs, bonuses and ads are sandbox placeholders for a later release."
-	nt.add_theme_font_size_override("font_size", 18)
+	nt.add_theme_font_size_override("font_size", 15)
+	nt.add_theme_color_override("font_color", UK_MUTED)
 	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	store_box.add_child(nt)
 func store_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_font_size_override("font_size", 26)
-	b.custom_minimum_size = Vector2(0, 62)
+	b.add_theme_font_size_override("font_size", 18)
+	b.custom_minimum_size = Vector2(0, 60)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var sbn := StyleBoxFlat.new()
+	sbn.bg_color = Color(1, 1, 1, 0.05)
+	sbn.border_color = Color(UK_GOLD.r, UK_GOLD.g, UK_GOLD.b, 0.30)
+	sbn.set_border_width_all(1)
+	sbn.set_corner_radius_all(18)
+	b.add_theme_stylebox_override("normal", sbn)
+	var sbh := sbn.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(1, 1, 1, 0.09)
+	b.add_theme_stylebox_override("hover", sbh)
+	var sbd := sbn.duplicate() as StyleBoxFlat
+	sbd.bg_color = Color(0.1, 0.12, 0.18, 0.8)
+	sbd.border_color = Color(1, 1, 1, 0.08)
+	b.add_theme_stylebox_override("disabled", sbd)
+	b.add_theme_color_override("font_color", UK_TEXT)
+	b.add_theme_color_override("font_disabled_color", UK_MUTED)
 	b.pressed.connect(cb)
 	return b
 
