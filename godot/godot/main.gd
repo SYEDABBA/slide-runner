@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 41
+const APP_CODE := 42
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -9154,7 +9154,7 @@ func prof_row(text: String, fs: int, col := Color(1, 1, 1)) -> Label:
 	l.add_theme_font_size_override("font_size", fs)
 	l.add_theme_color_override("font_color", col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(520, 0)
+	l.custom_minimum_size = Vector2(0, 0)
 	prof_box.add_child(l)
 	return l
 
@@ -9202,6 +9202,10 @@ func refresh_profile() -> void:
 	prof_name_in.text = pname
 	prof_name_in.custom_minimum_size = Vector2(280, 48)
 	prof_name_in.add_theme_font_size_override("font_size", 22)
+	prof_name_in.add_theme_stylebox_override("normal", glass_style(Color(0.4, 0.7, 1.0), Color(0.04, 0.06, 0.12, 0.9)))
+	prof_name_in.add_theme_stylebox_override("focus", glass_style(Color(1.0, 0.8, 0.2), Color(0.07, 0.10, 0.18, 0.95)))
+	prof_name_in.add_theme_color_override("font_color", Color(1, 1, 1))
+	prof_name_in.add_theme_color_override("caret_color", Color(1.0, 0.8, 0.2))
 	r1.add_child(prof_name_in)
 	var sv := Button.new()
 	sv.text = "SAVE NAME"
@@ -9291,24 +9295,55 @@ func refresh_profile() -> void:
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	prof_box.add_child(grid)
-	var ach := [["trophy", wins_total > 0], ["medal", runs_total >= 10], ["coins", total_dist >= 1000.0], ["crown", pass_tier() >= 10], ["flame", streak >= 7], ["estar", likes >= 25]]
+	var ach := [["trophy", wins_total > 0, "FIRST WIN"], ["medal", runs_total >= 10, "10 RUNS"], ["coins", total_dist >= 1000.0, "1 KM"], ["crown", pass_tier() >= 10, "TIER 10"], ["flame", streak >= 7, "7 DAY STREAK"], ["estar", likes >= 25, "25 HYPE"]]
 	for a in ach:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 2)
 		var bd := badge_icon(Color(0.9, 0.75, 0.2) if bool(a[1]) else Color(0.35, 0.35, 0.45), str(a[0]), Color(1, 1, 1), 64.0)
 		bd.custom_minimum_size = Vector2(64, 64)
-		grid.add_child(bd)
-	var note := Label.new()
-	note.text = "1W first win  10R ten runs  1KC 1000 m  T10 pass tier 10  7D week streak  HYP 25 hype"
-	note.add_theme_font_size_override("font_size", 14)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(520, 0)
-	prof_box.add_child(note)
+		bd.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cell.add_child(bd)
+		var cap := Label.new()
+		cap.text = str(a[2])
+		cap.add_theme_font_size_override("font_size", 13)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cap.add_theme_color_override("font_color", Color(1.0, 0.8, 0.2) if bool(a[1]) else Color(0.6, 0.62, 0.72))
+		cell.add_child(cap)
+		grid.add_child(cell)
 	var cb2 := Button.new()
 	cb2.text = "CLOSE"
 	cb2.add_theme_font_size_override("font_size", 24)
 	cb2.custom_minimum_size = Vector2(0, 56)
 	cb2.pressed.connect(close_modal)
 	prof_box.add_child(cb2)
+	fit_profile()
+
+
+func fit_profile() -> void:
+	# The profile panel was a fixed 680 tall, so CLOSE sat below its bottom edge. Size it to the
+	# content, and on a portrait phone give it the full width instead of a 45% column.
+	var vs := get_viewport().get_visible_rect().size
+	var body: float = prof_box.size.y
+	if body < 1.0:
+		body = prof_box.get_combined_minimum_size().y
+	var need: float = body + 44.0
+	prof_panel.anchor_top = 0.5
+	prof_panel.anchor_bottom = 0.5
+	prof_panel.offset_top = -need * 0.5
+	prof_panel.offset_bottom = need * 0.5
+	if vs.y > vs.x:
+		prof_panel.anchor_left = 0.03
+		prof_panel.anchor_right = 0.97
+		prof_panel.offset_left = 0.0
+		prof_panel.offset_right = 0.0
+	else:
+		prof_panel.anchor_left = 0.02
+		prof_panel.anchor_right = 0.02
+		prof_panel.offset_left = 0.0
+		prof_panel.offset_right = 580.0
 
 
 # ---------------------------------------------------------------- radial emote wheel (9b)
