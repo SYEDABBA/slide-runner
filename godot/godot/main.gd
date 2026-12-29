@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 23
+const APP_CODE := 24
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -467,7 +467,7 @@ const LAUNCH := [12.5, 15.0, 19.0]
 const FOVB := [88.0, 95.0, 104.0]
 const SHK := [0.7, 1.0, 1.3]
 const PRESET_NAMES := ["LOW", "MID", "HIGH"]
-const GFX_NAMES := ["BALANCED", "HIGH", "ULTRA"]
+const GFX_NAMES := ["LOW", "BALANCED", "HIGH"]
 const WHEAT_N := [260, 380, 520]
 const PETAL_N := [14, 30, 50]
 
@@ -592,13 +592,15 @@ func load_best() -> void:
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()
-	if cf.load("user://settings.cfg") == OK:
+	var _sf_ok := cf.load("user://settings.cfg") == OK
+	if _sf_ok:
 		music_on = bool(cf.get_value("a", "music_on", true))
 		music_vol = float(cf.get_value("a", "music_vol", 0.6))
 		sfx_vol = float(cf.get_value("a", "sfx_vol", 0.9))
 		sfx_mute = bool(cf.get_value("a", "sfx_mute", false))
 		preset = clampi(int(cf.get_value("g", "preset", 1)), 0, 2)
 		gfx = clampi(int(cf.get_value("g", "gfx", 0)), 0, 2)
+		rain_force = bool(cf.get_value("g", "rain", false))
 		tilt_on = bool(cf.get_value("g", "tilt", false))
 		pads_on = bool(cf.get_value("g", "pads", false))
 		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
@@ -644,6 +646,8 @@ func load_settings() -> void:
 		wins_total = int(cf.get_value("e", "wins_total", 0))
 		entries_unl = cf.get_value("e", "entries_unl", [0])
 		entry_eq = clampi(int(cf.get_value("e", "entry_eq", 0)), 0, 3)
+	if not _sf_ok:
+		gfx = gfx_auto_tier()
 	if country == "":
 		var loc := OS.get_locale()
 		country = loc.get_slice("_", 1).to_upper() if loc.contains("_") else "IN"
@@ -669,6 +673,7 @@ func save_settings() -> void:
 	cf.set_value("a", "sfx_mute", sfx_mute)
 	cf.set_value("g", "preset", preset)
 	cf.set_value("g", "gfx", gfx)
+	cf.set_value("g", "rain", rain_force)
 	cf.set_value("g", "tilt", tilt_on)
 	cf.set_value("g", "pads", pads_on)
 	cf.set_value("g", "steer_sens", steer_sens)
@@ -732,6 +737,7 @@ func apply_settings() -> void:
 		petals.amount = PETAL_N[gfx]
 	if gfx_btn:
 		gfx_btn.text = "Graphics: " + GFX_NAMES[gfx]
+	gfx_apply()
 
 
 func save_best() -> void:
@@ -743,10 +749,14 @@ func save_best() -> void:
 func mat(c: Color, glow := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = 0.8
+	m.roughness = 0.70
+	m.metallic = 0.06
+	m.metallic_specular = 0.5
 	m.rim_enabled = true
 	m.rim = 0.25
 	m.rim_tint = 0.5
+	if gfx >= 2 and gfx_norm_tex == null:
+		gfx_norm()
 	if glow > 0.0:
 		m.emission_enabled = true
 		m.emission = c
@@ -801,6 +811,10 @@ func make_shaders() -> void:
 render_mode cull_disabled;
 uniform vec4 c1 : source_color = vec4(0.08, 0.62, 0.95, 1.0);
 uniform vec4 c2 : source_color = vec4(0.1, 0.88, 0.9, 1.0);
+uniform sampler2D refl_tex : hint_default_black, filter_linear;
+uniform float refl_amt = 0.0;
+uniform float wet = 0.0;
+uniform vec4 sky_hi : source_color = vec4(0.55, 0.75, 1.0, 1.0);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -811,8 +825,19 @@ void fragment() {
 	float spark = pow(max(sin(wp.x * 9.0 + TIME * 4.0) * sin(wp.z * 7.0 - TIME * 3.0), 0.0), 8.0);
 	ALBEDO = mix(col, vec3(1.0), foam);
 	EMISSION = col * 0.15 + vec3(spark * 0.8);
-	ROUGHNESS = 0.25;
+	ROUGHNESS = mix(0.25, 0.08, wet);
 	SPECULAR = 0.8;
+	// planar reflection: the mirror camera renders the world upside down from
+	// under the water plane, so the sample is flipped on both axes
+	vec3 V = normalize(CAMERA_POSITION_WORLD - wp);
+	float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);
+	vec3 sky = mix(sky_hi.rgb, col, 0.75);
+	vec2 ruv = vec2(1.0 - SCREEN_UV.x, 1.0 - SCREEN_UV.y);
+	vec3 rs = texture(refl_tex, ruv).rgb * 0.65;
+	vec3 refl = mix(sky, rs, refl_amt);
+	float ra = clamp(fres * (0.15 + 0.45 * wet) + refl_amt * 0.10, 0.0, 0.35);
+	ALBEDO = mix(ALBEDO, refl, ra);
+	EMISSION += refl * ra * 0.06;
 }
 """
 	wheat_shader = Shader.new()
@@ -839,6 +864,13 @@ void fragment() {
 func water_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = water_shader
+	m.set_shader_parameter("refl_amt", 1.0 if (gfx >= 2 and refl_vp != null) else 0.0)
+	m.set_shader_parameter("wet", 0.9 if gfx_wet() else 0.25)
+	if refl_vp != null:
+		m.set_shader_parameter("refl_tex", refl_vp.get_texture())
+	gfx_water_mats.append(m)
+	while gfx_water_mats.size() > 64:
+		gfx_water_mats.pop_front()
 	if cur_map == 2:
 		m.set_shader_parameter("c1", Color(0.05, 0.68, 0.82))
 		m.set_shader_parameter("c2", Color(0.35, 0.98, 0.78))
@@ -983,6 +1015,7 @@ func set_zone_look(z: int, _t: float) -> void:
 	if petals:
 		var m := petals.material_override as StandardMaterial3D
 		m.albedo_color = pc
+	gfx_zone(z)
 
 
 func build_player() -> void:
@@ -4007,6 +4040,10 @@ func build_settings(layer: Node) -> void:
 		apply_settings()
 		save_settings())
 	vb.add_child(gfx_btn)
+	make_toggle_row(vb, "Rain mood (weather)", rain_force, func(v: bool) -> void:
+		rain_force = v
+		save_settings()
+		gfx_zone(cur_map))
 	make_toggle_row(vb, "Tilt steering (gyro)", tilt_on, func(v: bool) -> void:
 		tilt_on = v
 		save_settings())
@@ -5748,6 +5785,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- loop
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	gfx_tick(delta)
 	gesture_cd = maxf(0.0, gesture_cd - delta)
 	if net_state != 0:
 		net_poll(delta)
@@ -6287,6 +6325,7 @@ func spawn_chunk(idx: int) -> void:
 				add_obstacle(ch, 3, 0.0, z0 - 5.0 - float(i) * 4.0)
 		return
 	decorate(ch, idx, zn, z0, z1)
+	gfx_decorate(ch, idx, zn, z0, z1)
 	if idx < 1:
 		return
 	for r in range(4):
@@ -6393,6 +6432,7 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 	m.vertex_color_use_as_albedo = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.9
+	gfx_ground_mat(m)
 	var gt := ground_tex(zn)
 	if gt != null:
 		m.albedo_texture = gt
@@ -8626,3 +8666,378 @@ func open_emote_wheel() -> void:
 	play_sfx("whoosh", -5.0)
 	open_modal(emote_wheel)
  
+
+
+# ======================= graphics upgrade (0.10.0) ===========================
+# Everything here runs inside the GL Compatibility renderer the shipped APK
+# already uses: no Vulkan, no Forward+ only feature. Volumetric fog and the
+# engine's built-in planar reflections do not exist in this renderer, so the
+# fog is depth fog plus additive light shafts, and the reflection is a mirror
+# camera rendering the same World3D into a half resolution SubViewport that the
+# water shader samples.
+
+var gfx_ready := false
+var refl_vp: SubViewport
+var refl_cam: Camera3D
+var refl_on := false
+var rain_root: Node3D
+var rain_p: CPUParticles3D
+var rain_splash: CPUParticles3D
+var shafts: Node3D
+var grade_layer: CanvasLayer
+var grade_rect: ColorRect
+var rain_force := false
+var rain_amt := 0.0
+var gfx_norm_tex: ImageTexture
+var gfx_water_mats: Array = []
+var gfx_ground_mats: Array = []
+
+const RAIN_ZONES := [3, 6]      # Mystic Temple, Sky Temple: built in weather
+const ZONE_GRADE := [
+	Color(1.0, 1.0, 1.0),       # 0 Sakura
+	Color(1.02, 0.99, 0.94),    # 1 Golden Harvest
+	Color(1.04, 0.97, 0.95),    # 2 Sunset Canyon
+	Color(0.88, 0.92, 1.06),    # 3 Mystic Temple
+	Color(0.97, 0.95, 1.06),    # 4 Neon Cyber
+	Color(0.94, 0.98, 1.05),    # 5 Glacier & Lava
+	Color(0.94, 0.97, 1.05),    # 6 Sky Temple
+	Color(1.05, 0.94, 0.9),     # 7 Impossible
+]
+const RAIN_GRADE := Color(0.78, 0.85, 1.0)
+
+
+func gfx_auto_tier() -> int:
+	var cores := OS.get_processor_count()
+	var mem_mb := 0
+	var mi := OS.get_memory_info()
+	if mi.has("physical"):
+		mem_mb = int(int(mi["physical"]) / 1048576)
+	if mem_mb >= 5000 and cores >= 8:
+		return 2
+	if mem_mb >= 3000 and cores >= 6:
+		return 1
+	return 0
+
+
+func gfx_wet() -> bool:
+	return rain_force or RAIN_ZONES.has(cur_map)
+
+
+func gfx_norm() -> void:
+	if gfx_norm_tex != null:
+		return
+	var n := FastNoiseLite.new()
+	n.frequency = 0.06
+	n.fractal_octaves = 3
+	var sz := 96
+	var h := PackedFloat32Array()
+	h.resize(sz * sz)
+	var lo := 1e9
+	var hi := -1e9
+	for y in range(sz):
+		for x in range(sz):
+			var v := n.get_noise_2d(float(x), float(y))
+			h[y * sz + x] = v
+			lo = minf(lo, v)
+			hi = maxf(hi, v)
+	var rng2 := 1.0 / maxf(0.0001, hi - lo)
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGB8)
+	for y in range(sz):
+		for x in range(sz):
+			var xl := h[y * sz + ((x - 1 + sz) % sz)]
+			var xr := h[y * sz + ((x + 1) % sz)]
+			var yu := h[((y - 1 + sz) % sz) * sz + x]
+			var yd := h[((y + 1) % sz) * sz + x]
+			var nx := (xl - xr) * 2.2
+			var ny := (yu - yd) * 2.2
+			var v3 := Vector3(nx, ny, 1.0).normalized()
+			img.set_pixel(x, y, Color(v3.x * 0.5 + 0.5, v3.y * 0.5 + 0.5, v3.z * 0.5 + 0.5))
+	img.generate_mipmaps()
+	gfx_norm_tex = ImageTexture.create_from_image(img)
+
+
+func gfx_ground_mat(m: StandardMaterial3D) -> void:
+	gfx_ground_mats.append(m)
+	while gfx_ground_mats.size() > 64:
+		gfx_ground_mats.pop_front()
+	if gfx >= 2:
+		if gfx_norm_tex == null:
+			gfx_norm()
+		m.normal_enabled = true
+		m.normal_texture = gfx_norm_tex
+		m.normal_scale = 0.35
+		m.uv1_scale = Vector3(6.0, 6.0, 6.0)
+	if gfx_wet():
+		m.roughness = 0.22
+		m.metallic = 0.45
+		m.metallic_specular = 0.85
+
+
+func gfx_build() -> void:
+	gfx_ready = true
+	refl_vp = SubViewport.new()
+	refl_vp.size = Vector2i(maxi(200, int(get_viewport().size.x * 0.5)), maxi(320, int(get_viewport().size.y * 0.5)))
+	refl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	refl_vp.msaa_3d = Viewport.MSAA_DISABLED
+	refl_vp.world_3d = get_world_3d()
+	add_child(refl_vp)
+	refl_cam = Camera3D.new()
+	refl_cam.fov = 75.0
+	refl_cam.far = 500.0
+	refl_cam.current = true
+	refl_vp.add_child(refl_cam)
+	refl_on = false
+	# rain
+	rain_root = Node3D.new()
+	add_child(rain_root)
+	rain_p = CPUParticles3D.new()
+	rain_p.amount = 320
+	rain_p.lifetime = 0.85
+	rain_p.local_coords = false
+	rain_p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_p.emission_box_extents = Vector3(24, 1.0, 26)
+	rain_p.direction = Vector3(0.10, -1.0, 0.04)
+	rain_p.spread = 2.0
+	rain_p.gravity = Vector3(0, -46, 0)
+	rain_p.initial_velocity_min = 24.0
+	rain_p.initial_velocity_max = 32.0
+	rain_p.scale_amount_min = 0.7
+	rain_p.scale_amount_max = 1.3
+	var rq := QuadMesh.new()
+	rq.size = Vector2(0.028, 0.85)
+	rain_p.mesh = rq
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rmat.albedo_color = Color(0.78, 0.87, 1.0, 0.5)
+	rmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rmat.no_depth_test = false
+	rain_p.material_override = rmat
+	rain_root.add_child(rain_p)
+	rain_splash = CPUParticles3D.new()
+	rain_splash.amount = 48
+	rain_splash.lifetime = 0.42
+	rain_splash.local_coords = false
+	rain_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_splash.emission_box_extents = Vector3(11, 0.05, 16)
+	rain_splash.direction = Vector3(0, 1, 0)
+	rain_splash.spread = 55.0
+	rain_splash.gravity = Vector3(0, -14, 0)
+	rain_splash.initial_velocity_min = 1.2
+	rain_splash.initial_velocity_max = 2.6
+	rain_splash.scale_amount_min = 0.5
+	rain_splash.scale_amount_max = 1.0
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.16, 0.16)
+	rain_splash.mesh = sq
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.albedo_color = Color(0.85, 0.93, 1.0, 0.4)
+	smat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rain_splash.material_override = smat
+	rain_root.add_child(rain_splash)
+	# light shafts: additive cards standing in for volumetric light
+	shafts = Node3D.new()
+	add_child(shafts)
+	for i in range(3):
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(5.0 + float(i) * 2.0, 26.0)
+		q.mesh = qm
+		var sh := ShaderMaterial.new()
+		var shd := Shader.new()
+		shd.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.97, 0.86, 1.0);
+uniform float power = 0.16;
+void fragment() {
+	float x = abs(UV.x - 0.5) * 2.0;
+	float edge = smoothstep(1.0, 0.15, x);
+	float v = smoothstep(0.0, 0.35, UV.y) * smoothstep(1.0, 0.45, UV.y);
+	ALBEDO = tint.rgb;
+	ALPHA = edge * v * power;
+}
+"""
+		sh.shader = shd
+		sh.set_shader_parameter("tint", Color(1.0, 0.97, 0.88))
+		q.material_override = sh
+		q.rotation_degrees = Vector3(-18.0, 0.0, -12.0 + float(i) * 12.0)
+		q.position = Vector3(-9.0 + float(i) * 9.0, 8.0, -6.0)
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shafts.add_child(q)
+	# colour grade overlay, under the HUD layer
+	grade_layer = CanvasLayer.new()
+	grade_layer.layer = -1
+	add_child(grade_layer)
+	grade_rect = ColorRect.new()
+	grade_rect.color = Color(1, 1, 1, 0)
+	grade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var cm := CanvasItemMaterial.new()
+	cm.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	grade_rect.material = cm
+	grade_layer.add_child(grade_rect)
+	gfx_apply()
+
+
+func gfx_apply() -> void:
+	if env != null:
+		var hi: bool = gfx >= 1
+		env.glow_enabled = hi
+		env.glow_intensity = 0.70 if gfx >= 2 else 0.55
+		env.glow_bloom = 0.08 if gfx >= 2 else 0.05
+		env.glow_hdr_threshold = 0.95 if gfx >= 2 else 1.05
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 1.18 if gfx >= 1 else 1.1
+		env.adjustment_brightness = 0.99
+	if rain_p != null:
+		rain_p.amount = 320 if gfx >= 2 else (200 if gfx >= 1 else 90)
+		rain_splash.amount = 48 if gfx >= 2 else (24 if gfx >= 1 else 0)
+	if refl_vp != null:
+		refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (gfx >= 2) else SubViewport.UPDATE_DISABLED
+		refl_on = gfx >= 2
+		var amt := 1.0 if refl_on else 0.0
+		for wm in gfx_water_mats:
+			if is_instance_valid(wm):
+				wm.set_shader_parameter("refl_amt", amt)
+				if refl_vp != null:
+					wm.set_shader_parameter("refl_tex", refl_vp.get_texture())
+	if shafts != null:
+		shafts.visible = gfx >= 1 and rain_amt > 0.5
+		shafts.scale = Vector3.ONE * (1.0 if gfx >= 2 else 0.8)
+
+
+func gfx_zone(z: int) -> void:
+	if not gfx_ready:
+		rain_amt = 1.0 if gfx_wet() else 0.0
+		return
+	rain_amt = 1.0 if gfx_wet() else 0.0
+	var g: Color = ZONE_GRADE[clampi(z, 0, ZONE_GRADE.size() - 1)]
+	if rain_amt > 0.5:
+		g = g * RAIN_GRADE
+	if grade_rect != null:
+		grade_rect.color = Color(g.r, g.g, g.b, 1.0)
+	if env != null:
+		var base_fog := env.fog_density
+		if rain_amt > 0.5:
+			env.fog_density = maxf(base_fog, 0.014) * 1.6
+			env.fog_light_color = env.fog_light_color.lerp(Color(0.42, 0.5, 0.68), 0.55)
+			env.ambient_light_color = env.ambient_light_color.lerp(Color(0.5, 0.6, 0.85), 0.5)
+			env.ambient_light_energy = maxf(env.ambient_light_energy, 0.6)
+			if sky_mat != null:
+				sky_mat.sky_top_color = sky_mat.sky_top_color.lerp(Color(0.16, 0.2, 0.3), 0.6)
+				sky_mat.sky_horizon_color = sky_mat.sky_horizon_color.lerp(Color(0.5, 0.57, 0.68), 0.55)
+				sky_mat.ground_horizon_color = sky_mat.ground_horizon_color.lerp(Color(0.5, 0.57, 0.68), 0.55)
+		env.adjustment_saturation = 0.92 if rain_amt > 0.5 else (1.18 if gfx >= 1 else 1.1)
+		env.adjustment_contrast = 1.14 if rain_amt > 0.5 else 1.08
+	if rain_root != null:
+		rain_root.visible = rain_amt > 0.01
+		rain_p.emitting = rain_amt > 0.01
+		rain_splash.emitting = rain_amt > 0.01
+		if rain_amt > 0.01 and sun != null:
+			sun.light_energy *= 0.72
+	for wm in gfx_water_mats:
+		if is_instance_valid(wm):
+			wm.set_shader_parameter("wet", 0.9 if rain_amt > 0.5 else 0.25)
+	for gm in gfx_ground_mats:
+		if is_instance_valid(gm):
+			if rain_amt > 0.5:
+				gm.roughness = 0.18
+				gm.metallic = 0.5
+				gm.albedo_color = Color(0.72, 0.76, 0.86)
+			else:
+				gm.roughness = 0.9
+				gm.metallic = 0.0
+
+
+func gfx_tick(delta: float) -> void:
+	if not gfx_ready:
+		if cam != null and player != null:
+			gfx_build()
+		return
+	if cam == null or player == null:
+		return
+	var pz: float = player.position.z
+	if rain_root != null:
+		rain_root.global_position = Vector3(cam.global_position.x, hgt(pz) + 7.0, cam.global_position.z - 13.0)
+	if shafts != null:
+		shafts.global_position = Vector3(cam.global_position.x, hgt(pz) + 7.0, cam.global_position.z - 20.0)
+		shafts.visible = (gfx >= 1) and rain_amt > 0.5
+	if refl_on and refl_cam != null:
+		var py: float = hgt(pz)
+		var t := cam.global_transform
+		var b := t.basis
+		var mb := Basis(Vector3(b.x.x, -b.x.y, b.x.z), Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z))
+		refl_cam.global_transform = Transform3D(mb, Vector3(t.origin.x, 2.0 * py - t.origin.y, t.origin.z))
+
+
+# Extra geometry: bevelled lane trim, cable rails and skyline blocks per chunk.
+# Uses its own RNG so the gameplay obstacle sequence (which uses rng) never moves.
+func gfx_decorate(ch: Node3D, idx: int, zn: int, z0: float, z1: float) -> void:
+	if gfx <= 0:
+		return
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 991771 + idx * 7919
+	var steps := 8
+	# kerb: a bevelled lip on both sides of the track
+	var lip := Color(0.92, 0.95, 1.0)
+	if zn >= 0 and zn < map_cols(zn).size():
+		lip = map_cols(zn)[0].lightened(0.25)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(steps):
+		var za := lerpf(z0, z1, float(i) / float(steps))
+		var zb := lerpf(z0, z1, float(i + 1) / float(steps))
+		for side in [-1.0, 1.0]:
+			var x0: float = side * 6.4
+			var x1: float = side * 7.1
+			var y0: float = hgt(za) + 0.18
+			var y1: float = hgt(zb) + 0.18
+			var a := Vector3(curve(za) + x0, y0, za)
+			var b := Vector3(curve(za) + x1, y0, za)
+			var c := Vector3(curve(zb) + x1, y1, zb)
+			var d := Vector3(curve(zb) + x0, y1, zb)
+			put_quad(st, a, b, c, d, lip, lip.darkened(0.15), lip.darkened(0.15), lip)
+	st.generate_normals()
+	var lipm := MeshInstance3D.new()
+	lipm.mesh = st.commit()
+	var lm := StandardMaterial3D.new()
+	lm.vertex_color_use_as_albedo = true
+	lm.roughness = 0.35
+	lm.metallic = 0.35
+	lipm.material_override = lm
+	ch.add_child(lipm)
+	if gfx < 2:
+		return
+	# skyline blocks: one MultiMesh of bevelled towers per chunk, kept out of the lane
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 14
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.0, 1.0, 1.0)
+	mm.mesh = bm
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	var tower := StandardMaterial3D.new()
+	tower.albedo_color = Color(0.36, 0.4, 0.58)
+	tower.roughness = 0.45
+	tower.metallic = 0.3
+	if zn >= 0 and zn < map_cols(zn).size():
+		tower.albedo_color = map_cols(zn)[0].darkened(0.45)
+	mmi.material_override = tower
+	for i in range(14):
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x: float = side * r2.randf_range(13.0, 34.0)
+		var zz: float = lerpf(z0, z1, r2.randf())
+		var hgt2: float = r2.randf_range(4.0, 15.0)
+		var w: float = r2.randf_range(1.6, 4.2)
+		var t2 := Transform3D()
+		t2 = t2.scaled(Vector3(w, hgt2, w))
+		t2.origin = Vector3(curve(zz) + x, hgt(zz) + hgt2 * 0.5 - 0.4, zz)
+		mm.set_instance_transform(i, t2)
+	ch.add_child(mmi)
