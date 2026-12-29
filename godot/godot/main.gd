@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 30
+const APP_CODE := 31
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -3283,6 +3283,8 @@ func build_menu(layer: Node) -> void:
 	spin_box = rsp[1]
 	var rp := make_modal(layer, "SLIDE PASS", 900, 660, true)
 	pass_panel = rp[0]
+	pass_panel.anchor_top = 0.045
+	pass_panel.anchor_bottom = 0.63
 	pass_box = rp[1]
 	var rs := make_modal(layer, "STORE", 800, 830)
 	store_panel = rs[0]
@@ -3463,7 +3465,7 @@ func buy_pass() -> void:
 
 func pass_track(prem: bool, t: int) -> ScrollContainer:
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(0, 220)
+	sc.custom_minimum_size = Vector2(0, 262)
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	var row := HBoxContainer.new()
@@ -3473,7 +3475,7 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 		var reached := i <= t
 		var r := pass_reward(i, prem)
 		var card := Panel.new()
-		card.custom_minimum_size = Vector2(180, 210)
+		card.custom_minimum_size = Vector2(276, 250)
 		var sb := StyleBoxFlat.new()
 		if prem:
 			sb.bg_color = Color(0.3, 0.22, 0.05, 0.95) if pass_prem else Color(0.1, 0.09, 0.06, 0.95)
@@ -3494,7 +3496,7 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 		card.add_child(vb)
 		var tl := Label.new()
 		tl.text = "TIER %d" % i
-		tl.add_theme_font_size_override("font_size", 20)
+		tl.add_theme_font_size_override("font_size", 26)
 		tl.add_theme_color_override("font_color", Color(1, 1, 1) if reached else Color(0.55, 0.6, 0.7))
 		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(tl)
@@ -3510,14 +3512,14 @@ func pass_track(prem: bool, t: int) -> ScrollContainer:
 			ik = "portal"
 			icol = Color(0.8, 0.5, 1.0)
 		var icn := IconArt.new(ik, icol, Color(1, 1, 1))
-		icn.custom_minimum_size = Vector2(44, 44)
+		icn.custom_minimum_size = Vector2(56, 56)
 		vb.add_child(icn)
 		var rl := Label.new()
 		rl.text = str(r["label"])
-		rl.add_theme_font_size_override("font_size", 16)
+		rl.add_theme_font_size_override("font_size", 20)
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rl.custom_minimum_size = Vector2(170, 66)
+		rl.custom_minimum_size = Vector2(250, 78)
 		vb.add_child(rl)
 		vb.add_child(pass_claim_btn(i, prem))
 		row.add_child(card)
@@ -3617,6 +3619,33 @@ func refresh_pass() -> void:
 	pl2.add_theme_color_override("font_color", UK_GOLD)
 	pass_box.add_child(pl2)
 	pass_box.add_child(pass_track(true, t))
+	var ncard := Panel.new()
+	var nsb := StyleBoxFlat.new()
+	nsb.bg_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.10)
+	nsb.border_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.35)
+	nsb.set_border_width_all(1)
+	nsb.set_corner_radius_all(18)
+	nsb.content_margin_left = 16
+	nsb.content_margin_right = 16
+	nsb.content_margin_top = 12
+	nsb.content_margin_bottom = 12
+	ncard.add_theme_stylebox_override("panel", nsb)
+	ncard.custom_minimum_size = Vector2(0, 92)
+	pass_box.add_child(ncard)
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", 4)
+	ncard.add_child(nv)
+	var nk := Label.new()
+	nk.text = "ALL FREE TIERS COMPLETE" if t >= 30 else "NEXT REWARD - TIER %d" % (t + 1)
+	nk.add_theme_font_size_override("font_size", 15)
+	nk.add_theme_color_override("font_color", UK_ORANGE)
+	nv.add_child(nk)
+	var nv2 := Label.new()
+	nv2.text = "Premium track still has 30 rewards" if t >= 30 else str(pass_reward(t + 1, false)["label"])
+	nv2.add_theme_font_size_override("font_size", 20)
+	nv2.add_theme_color_override("font_color", UK_TEXT)
+	nv2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nv.add_child(nv2)
 	var fcard := Panel.new()
 	var fsb := StyleBoxFlat.new()
 	fsb.bg_color = Color(1, 1, 1, 0.05)
@@ -3646,8 +3675,8 @@ func refresh_pass() -> void:
 
 func pass_claim_btn(i: int, prem: bool) -> Button:
 	var b := Button.new()
-	b.add_theme_font_size_override("font_size", 15)
-	b.custom_minimum_size = Vector2(120, 40)
+	b.add_theme_font_size_override("font_size", 18)
+	b.custom_minimum_size = Vector2(160, 48)
 	var bst := StyleBoxFlat.new()
 	bst.bg_color = Color(1, 1, 1, 0.06)
 	bst.border_color = Color(1, 1, 1, 0.10)
