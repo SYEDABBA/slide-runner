@@ -7141,7 +7141,7 @@ func update_camera(delta: float) -> void:
 		ow_camera(delta)
 		return
 	var pz := player.position.z
-	var k := minf(1.0, delta * 12.0)
+	var k := minf(1.0, delta * 16.0)
 	# in a waterslide tube the chase camera has to stay inside the shell, otherwise
 	# the tube's own wall is drawn between the camera and the player
 	var in_tun := is_tunnel(idx_of(pz)) or is_tunnel(idx_of(pz + 6.5))
@@ -7150,7 +7150,7 @@ func update_camera(delta: float) -> void:
 	if in_tun:
 		# pull the camera past the tunnel mouth so it never sits outside the shell
 		bz = minf(bz, -float(idx_of(pz)) * CHUNK_LEN - 2.5)
-	var lat := u * 0.75
+	var lat := u * 0.92
 	var wy := hgt(bz) + 1.9 + py * 0.35
 	if in_tun:
 		lat = clampf(lat, -TR * 0.5, TR * 0.5)
