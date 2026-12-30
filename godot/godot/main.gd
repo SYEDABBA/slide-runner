@@ -80,6 +80,7 @@ var god := false
 var start_idx := 0
 var paused := false
 var pause_btn: Button
+var pause_sheet: Control
 var zone_btns: Array = []
 var splashed: Dictionary = {}
 var swayers: Array = []
@@ -1557,6 +1558,77 @@ func build_ui() -> void:
 	boost_btn.position = Vector2(-214, -140)
 	boost_btn.button_down.connect(do_dash)
 	layer.add_child(boost_btn)
+	# pause sheet: the run freezes behind a dim layer with the real controls
+	pause_sheet = Control.new()
+	pause_sheet.visible = false
+	pause_sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	pause_sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(pause_sheet)
+	var pdim := ColorRect.new()
+	pdim.color = Color(0.02, 0.03, 0.08, 0.72)
+	pdim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pdim.mouse_filter = Control.MOUSE_FILTER_STOP
+	pause_sheet.add_child(pdim)
+	var pcard := PanelContainer.new()
+	pcard.anchor_left = 0.5
+	pcard.anchor_right = 0.5
+	pcard.anchor_top = 0.5
+	pcard.anchor_bottom = 0.5
+	pcard.offset_left = -270
+	pcard.offset_right = 270
+	pcard.offset_top = -250
+	pcard.offset_bottom = 250
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.07, 0.09, 0.16, 0.96)
+	psb.border_color = UK_CYAN
+	psb.set_border_width_all(3)
+	psb.set_corner_radius_all(26)
+	psb.shadow_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.22)
+	psb.shadow_size = 14
+	psb.content_margin_left = 28
+	psb.content_margin_right = 28
+	psb.content_margin_top = 26
+	psb.content_margin_bottom = 26
+	pcard.add_theme_stylebox_override("panel", psb)
+	pause_sheet.add_child(pcard)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 14)
+	pcard.add_child(pv)
+	var pttl := Label.new()
+	pttl.text = "PAUSED"
+	pttl.add_theme_font_size_override("font_size", 42)
+	pttl.add_theme_color_override("font_color", UK_TEXT)
+	pttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(pttl)
+	var psub := Label.new()
+	psub.text = "The run waits for you."
+	psub.add_theme_font_size_override("font_size", 18)
+	psub.add_theme_color_override("font_color", UK_MUTED)
+	psub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(psub)
+	var pres := Button.new()
+	pres.text = "RESUME"
+	pres.add_theme_font_size_override("font_size", 30)
+	pres.add_theme_color_override("font_color", Color(1.0, 0.97, 0.90))
+	pres.add_theme_stylebox_override("normal", hud_pill(UK_ORANGE, 0.34, true))
+	pres.add_theme_stylebox_override("hover", hud_pill(UK_ORANGE, 0.44, true))
+	pres.add_theme_stylebox_override("pressed", hud_pill(UK_ORANGE, 0.56, true))
+	pres.custom_minimum_size = Vector2(0, 84)
+	pres.pressed.connect(func() -> void:
+		if paused:
+			toggle_pause())
+	pv.add_child(pres)
+	for pr in [["RESTART", 1], ["SETTINGS", 2], ["LOBBY", 3]]:
+		var pb: Button = Button.new()
+		pb.text = str(pr[0])
+		pb.add_theme_font_size_override("font_size", 26)
+		pb.add_theme_color_override("font_color", UK_TEXT)
+		pb.add_theme_stylebox_override("normal", hud_pill(UK_CYAN, 0.10))
+		pb.add_theme_stylebox_override("hover", hud_pill(UK_CYAN, 0.18))
+		pb.add_theme_stylebox_override("pressed", hud_pill(UK_CYAN, 0.26))
+		pb.custom_minimum_size = Vector2(0, 70)
+		pb.pressed.connect(pause_action.bind(int(pr[1])))
+		pv.add_child(pb)
 	pad_l = Button.new()
 	pad_l.text = "<"
 	pad_r = Button.new()
@@ -6052,11 +6124,24 @@ func reset_game() -> void:
 		update_camera(1.0)
 
 
+func pause_action(which: int) -> void:
+	if paused:
+		toggle_pause()
+	if which == 1:
+		start_game()
+	elif which == 2:
+		open_settings()
+	elif which == 3:
+		show_ready()
+
+
 func toggle_pause() -> void:
 	if state != 1:
 		return
 	paused = not paused
 	get_tree().paused = paused
+	if pause_sheet != null:
+		pause_sheet.visible = paused
 	pause_btn.text = ">" if paused else "II"
 	hud_msg.text = "PAUSED" if paused else ""
 	if over_title != null:
