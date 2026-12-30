@@ -2840,8 +2840,8 @@ func toggle_online() -> void:
 func build_friends(layer: Node) -> void:
 	var r := make_modal(layer, "FRIENDS / STATUS", 880, 760, true)
 	friends_panel = r[0]
-	friends_panel.anchor_top = 0.05
-	friends_panel.anchor_bottom = 0.38
+	friends_panel.anchor_top = 0.06
+	friends_panel.anchor_bottom = 0.33
 	friends_box = r[1]
 
 
@@ -2853,7 +2853,7 @@ func open_friends() -> void:
 func friends_section(box: VBoxContainer, title: String, lines: Array) -> void:
 	var h := Label.new()
 	h.text = title
-	h.add_theme_font_size_override("font_size", 15)
+	h.add_theme_font_size_override("font_size", 18)
 	h.add_theme_color_override("font_color", UK_MUTED)
 	box.add_child(h)
 	var card := PanelContainer.new()
@@ -2872,7 +2872,7 @@ func friends_section(box: VBoxContainer, title: String, lines: Array) -> void:
 	for line in lines:
 		var l := Label.new()
 		l.text = String(line)
-		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_font_size_override("font_size", 21)
 		l.add_theme_color_override("font_color", UK_TEXT)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(l)
@@ -2884,6 +2884,7 @@ func refresh_friends() -> void:
 	if friends_box == null:
 		return
 	clear_box(friends_box)
+	friends_box.add_theme_constant_override("separation", 12)
 	var li := level_info()
 	var rt := rank_tier()
 	friends_section(friends_box, "YOU", [
@@ -2913,7 +2914,7 @@ func refresh_friends() -> void:
 	friends_section(friends_box, "ON YOUR WI-FI (%d)" % near_n, near)
 	var note := Label.new()
 	note.text = "An account-based friends list is not connected yet. This screen only shows who is in your room or on your Wi-Fi right now, so nothing here is a placeholder."
-	note.add_theme_font_size_override("font_size", 15)
+	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", UK_MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	friends_box.add_child(note)
