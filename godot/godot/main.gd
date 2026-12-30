@@ -1499,9 +1499,19 @@ func build_ui() -> void:
 	hud_combo.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
 	hud_mode = make_label(layer, 28, Control.PRESET_TOP_LEFT)
 	hud_mode.position = Vector2(24, 66)
+	# the run HUD sits over bright snow and sky, so every readout gets a dark edge
+	for hl in [hud_dist, hud_coin, hud_speed, hud_mode]:
+		hl.add_theme_constant_override("outline_size", 9)
+		hl.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.11, 0.92))
+	hud_dist.add_theme_font_size_override("font_size", 46)
+	hud_coin.add_theme_font_size_override("font_size", 44)
 	pause_btn = Button.new()
 	pause_btn.text = "II"
-	pause_btn.add_theme_font_size_override("font_size", 34)
+	pause_btn.add_theme_font_size_override("font_size", 32)
+	pause_btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	pause_btn.add_theme_stylebox_override("normal", hud_pill(UK_CYAN, 0.10))
+	pause_btn.add_theme_stylebox_override("hover", hud_pill(UK_CYAN, 0.18))
+	pause_btn.add_theme_stylebox_override("pressed", hud_pill(UK_CYAN, 0.26))
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.size = Vector2(80, 70)
 	pause_btn.position = Vector2(-104, 80)
@@ -1509,7 +1519,11 @@ func build_ui() -> void:
 	layer.add_child(pause_btn)
 	restart_btn = Button.new()
 	restart_btn.text = "R"
-	restart_btn.add_theme_font_size_override("font_size", 34)
+	restart_btn.add_theme_font_size_override("font_size", 32)
+	restart_btn.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0))
+	restart_btn.add_theme_stylebox_override("normal", hud_pill(UK_CYAN, 0.10))
+	restart_btn.add_theme_stylebox_override("hover", hud_pill(UK_CYAN, 0.18))
+	restart_btn.add_theme_stylebox_override("pressed", hud_pill(UK_CYAN, 0.26))
 	restart_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	restart_btn.size = Vector2(80, 70)
 	restart_btn.position = Vector2(-194, 80)
@@ -1533,7 +1547,11 @@ func build_ui() -> void:
 	layer.add_child(energy_bar)
 	boost_btn = Button.new()
 	boost_btn.text = "BOOST"
-	boost_btn.add_theme_font_size_override("font_size", 34)
+	boost_btn.add_theme_font_size_override("font_size", 32)
+	boost_btn.add_theme_color_override("font_color", Color(1.0, 0.97, 0.90))
+	boost_btn.add_theme_stylebox_override("normal", hud_pill(UK_ORANGE, 0.34, true))
+	boost_btn.add_theme_stylebox_override("hover", hud_pill(UK_ORANGE, 0.44, true))
+	boost_btn.add_theme_stylebox_override("pressed", hud_pill(UK_ORANGE, 0.56, true))
 	boost_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	boost_btn.size = Vector2(190, 110)
 	boost_btn.position = Vector2(-214, -140)
@@ -10029,6 +10047,22 @@ func uk_card(parent: Node, ax: int, ay: int, x: float, y: float, w: float, h: fl
 	place(pn, ax, ay, x, y, w, h)
 	parent.add_child(pn)
 	return pn
+
+
+func hud_pill(col: Color, alpha: float, hero := false) -> StyleBoxFlat:
+	# shared look for the in-run buttons: glass fill, bright rim, soft glow
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.13, 0.55) if not hero else Color(col.r * 0.30, col.g * 0.30, col.b * 0.30, 0.92)
+	sb.border_color = Color(col.r, col.g, col.b, 0.55 + alpha)
+	sb.set_border_width_all(3 if hero else 2)
+	sb.set_corner_radius_all(999 if hero else 18)
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.30 + alpha * 0.4)
+	sb.shadow_size = 10 if hero else 6
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
 
 
 func uk_ring_style(col: Color, w: int) -> StyleBoxFlat:
