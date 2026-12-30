@@ -4807,27 +4807,87 @@ func clear_box(box: Control) -> void:
 		c.queue_free()
 
 
+func uk_pill_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(999)
+	return sb
+
+
+func settings_head(parent: Node, text: String) -> void:
+	var h := Label.new()
+	h.text = text
+	h.add_theme_font_size_override("font_size", 17)
+	h.add_theme_color_override("font_color", UK_MUTED)
+	h.custom_minimum_size = Vector2(0, 34)
+	h.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	parent.add_child(h)
+
+
 func make_toggle_row(parent: Node, text: String, on: bool, cb: Callable) -> void:
-	var cbtn := CheckButton.new()
-	cbtn.text = text
-	cbtn.button_pressed = on
-	cbtn.add_theme_font_size_override("font_size", 30)
-	cbtn.custom_minimum_size = Vector2(0, 56)
-	cbtn.toggled.connect(cb)
-	parent.add_child(cbtn)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.custom_minimum_size = Vector2(0, 56)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", UK_TEXT)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var b := Button.new()
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(120, 52)
+	b.add_theme_stylebox_override("normal", uk_pill_style(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.18)))
+	b.add_theme_stylebox_override("hover", uk_pill_style(Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.22)))
+	b.add_theme_stylebox_override("pressed", uk_pill_style(UK_ORANGE, UK_ORANGE))
+	b.add_theme_stylebox_override("hover_pressed", uk_pill_style(UK_ORANGE, UK_ORANGE))
+	b.add_theme_color_override("font_color", UK_MUTED)
+	b.add_theme_color_override("font_pressed_color", Color(0.08, 0.05, 0.0))
+	b.add_theme_color_override("font_hover_pressed_color", Color(0.08, 0.05, 0.0))
+	b.text = "ON" if on else "OFF"
+	b.toggled.connect(func(v: bool) -> void:
+		b.text = "ON" if v else "OFF"
+		play_sfx("ui")
+		cb.call(v))
+	row.add_child(b)
+	parent.add_child(row)
 
 
 func make_slider_row(parent: Node, text: String, v: float, cb: Callable) -> void:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 28)
+	l.add_theme_font_size_override("font_size", 26)
+	l.add_theme_color_override("font_color", UK_TEXT)
 	parent.add_child(l)
 	var sl := HSlider.new()
 	sl.min_value = 0.0
 	sl.max_value = 1.0
 	sl.step = 0.05
 	sl.value = v
-	sl.custom_minimum_size = Vector2(0, 40)
+	sl.custom_minimum_size = Vector2(0, 44)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.12)
+	track.set_corner_radius_all(999)
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	sl.add_theme_stylebox_override("slider", track)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = UK_CYAN
+	fill.set_corner_radius_all(999)
+	fill.content_margin_top = 6
+	fill.content_margin_bottom = 6
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	var fill_hi := StyleBoxFlat.new()
+	fill_hi.bg_color = UK_CYAN.lightened(0.25)
+	fill_hi.set_corner_radius_all(999)
+	fill_hi.content_margin_top = 6
+	fill_hi.content_margin_bottom = 6
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill_hi)
 	sl.value_changed.connect(cb)
 	parent.add_child(sl)
 
@@ -4837,6 +4897,8 @@ func build_settings(layer: Node) -> void:
 	settings_panel = r[0]
 	var vb: VBoxContainer = r[1]
 	settings_box = vb
+	vb.add_theme_constant_override("separation", 10)
+	settings_head(vb, "AUDIO")
 	make_toggle_row(vb, "Music", music_on, func(v: bool) -> void:
 		music_on = v
 		apply_settings()
@@ -4851,9 +4913,11 @@ func build_settings(layer: Node) -> void:
 	make_slider_row(vb, "SFX volume", sfx_vol, func(v: float) -> void:
 		sfx_vol = v
 		save_settings())
+	settings_head(vb, "SPEED & GRAPHICS")
 	var sl_title := Label.new()
 	sl_title.text = "Speed"
-	sl_title.add_theme_font_size_override("font_size", 28)
+	sl_title.add_theme_font_size_override("font_size", 26)
+	sl_title.add_theme_color_override("font_color", UK_TEXT)
 	vb.add_child(sl_title)
 	var srow := HBoxContainer.new()
 	srow.add_theme_constant_override("separation", 10)
@@ -4864,21 +4928,33 @@ func build_settings(layer: Node) -> void:
 		sb.toggle_mode = true
 		sb.button_group = grp
 		sb.text = ["Low", "Mid", "High"][i]
-		sb.add_theme_font_size_override("font_size", 30)
-		sb.custom_minimum_size = Vector2(170, 62)
+		sb.add_theme_font_size_override("font_size", 24)
+		sb.custom_minimum_size = Vector2(0, 58)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.add_theme_stylebox_override("normal", uk_pill_style(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.18)))
+		sb.add_theme_stylebox_override("hover", uk_pill_style(Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.22)))
+		sb.add_theme_stylebox_override("pressed", uk_pill_style(UK_ORANGE, UK_ORANGE))
+		sb.add_theme_stylebox_override("hover_pressed", uk_pill_style(UK_ORANGE, UK_ORANGE))
+		sb.add_theme_color_override("font_color", UK_MUTED)
+		sb.add_theme_color_override("font_pressed_color", Color(0.08, 0.05, 0.0))
+		sb.add_theme_color_override("font_hover_pressed_color", Color(0.08, 0.05, 0.0))
 		sb.button_pressed = (i == preset)
 		sb.pressed.connect(set_preset.bind(i))
 		srow.add_child(sb)
 		speed_group_btns.append(sb)
 	gfx_btn = Button.new()
-	gfx_btn.add_theme_font_size_override("font_size", 30)
-	gfx_btn.custom_minimum_size = Vector2(0, 62)
+	gfx_btn.add_theme_font_size_override("font_size", 24)
+	gfx_btn.custom_minimum_size = Vector2(0, 58)
+	gfx_btn.add_theme_stylebox_override("normal", uk_pill_style(Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.14), Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.5)))
+	gfx_btn.add_theme_stylebox_override("hover", uk_pill_style(Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.2), Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.6)))
+	gfx_btn.add_theme_color_override("font_color", UK_TEXT)
 	gfx_btn.text = "Graphics: " + GFX_NAMES[gfx]
 	gfx_btn.pressed.connect(func() -> void:
 		gfx = (gfx + 1) % 3
 		apply_settings()
 		save_settings())
 	vb.add_child(gfx_btn)
+	settings_head(vb, "GAME")
 	make_toggle_row(vb, "Rain mood (weather)", rain_force, func(v: bool) -> void:
 		rain_force = v
 		save_settings()
@@ -4893,20 +4969,27 @@ func build_settings(layer: Node) -> void:
 	make_slider_row(vb, "Steer sensitivity", (steer_sens - 0.4) / 1.6, func(v: float) -> void:
 		steer_sens = 0.4 + v * 1.6
 		save_settings())
+	settings_head(vb, "CONTROLS")
 	var cfl := Label.new()
-	cfl.text = "Control feel:"
-	cfl.add_theme_font_size_override("font_size", 20)
+	cfl.text = "Control feel"
+	cfl.add_theme_font_size_override("font_size", 24)
+	cfl.add_theme_color_override("font_color", UK_TEXT)
 	vb.add_child(cfl)
 	var cfrow := HBoxContainer.new()
 	cfrow.add_theme_constant_override("separation", 8)
 	for cpair in [["CHILL", 0.75], ["NORMAL", 1.0], ["PRO", 1.4]]:
 		var cb2 := Button.new()
 		cb2.text = String(cpair[0])
-		cb2.add_theme_font_size_override("font_size", 20)
-		cb2.custom_minimum_size = Vector2(160, 50)
+		cb2.add_theme_font_size_override("font_size", 22)
+		cb2.custom_minimum_size = Vector2(0, 54)
+		cb2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb2.add_theme_stylebox_override("normal", uk_pill_style(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.18)))
+		cb2.add_theme_stylebox_override("hover", uk_pill_style(Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.22)))
+		cb2.add_theme_color_override("font_color", UK_TEXT)
 		cb2.pressed.connect(set_control_feel.bind(float(cpair[1]), String(cpair[0])))
 		cfrow.add_child(cb2)
 	vb.add_child(cfrow)
+	settings_head(vb, "FEEDBACK")
 	make_toggle_row(vb, "Vibration (haptics)", haptics_on, func(v: bool) -> void:
 		haptics_on = v
 		save_settings())
