@@ -2933,7 +2933,7 @@ func build_room(layer: Node) -> void:
 	var r := make_modal(layer, "ROOM / FRIENDS", 880, 680, true)
 	room_panel = r[0]
 	room_panel.anchor_top = 0.045
-	room_panel.anchor_bottom = 0.48
+	room_panel.anchor_bottom = 0.47
 	room_box = r[1]
 
 
@@ -2941,32 +2941,42 @@ func refresh_room() -> void:
 	if room_box == null:
 		return
 	clear_box(room_box)
+	room_box.add_theme_constant_override("separation", 10)
 	var st := Label.new()
-	st.text = "Online via relay: mobile data ya Wi-Fi, dono se khel sakte ho.\nStatus: " + (net_status if net_status != "" else "Not connected. Bot teammates work without internet.")
-	st.add_theme_font_size_override("font_size", 15)
+	st.text = "Online via relay: mobile data ya Wi-Fi, dono se khel sakte ho."
+	st.add_theme_font_size_override("font_size", 21)
 	st.add_theme_color_override("font_color", UK_MUTED)
 	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(st)
+	var st2 := Label.new()
+	st2.text = "Status: " + (net_status if net_status != "" else "Not connected. Bot teammates work without internet.")
+	st2.add_theme_font_size_override("font_size", 21)
+	st2.add_theme_color_override("font_color", UK_CYAN if net_state == 2 else UK_MUTED)
+	st2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	room_box.add_child(st2)
+	# ROOM CODE + JOIN
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
 	var edit := LineEdit.new()
 	edit.placeholder_text = "ROOM CODE"
 	edit.max_length = 6
-	edit.custom_minimum_size = Vector2(200, 56)
-	edit.add_theme_font_size_override("font_size", 18)
+	edit.custom_minimum_size = Vector2(0, 66)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.add_theme_font_size_override("font_size", 24)
 	var esb := StyleBoxFlat.new()
 	esb.bg_color = Color(0, 0, 0, 0.45)
-	esb.border_color = Color(1, 1, 1, 0.12)
+	esb.border_color = Color(1, 1, 1, 0.16)
 	esb.set_border_width_all(1)
-	esb.set_corner_radius_all(18)
-	esb.content_margin_left = 14
-	esb.content_margin_right = 14
+	esb.set_corner_radius_all(20)
+	esb.content_margin_left = 18
+	esb.content_margin_right = 18
 	edit.add_theme_stylebox_override("normal", esb)
 	edit.add_theme_color_override("font_color", UK_TEXT)
 	row.add_child(edit)
 	var jb := Button.new()
 	jb.text = "JOIN"
-	jb.add_theme_font_size_override("font_size", 15)
-	jb.custom_minimum_size = Vector2(130, 56)
+	jb.add_theme_font_size_override("font_size", 21)
+	jb.custom_minimum_size = Vector2(170, 66)
 	var jsb := StyleBoxFlat.new()
 	jsb.bg_color = UK_GOLD
 	jsb.set_corner_radius_all(999)
@@ -2983,10 +2993,12 @@ func refresh_room() -> void:
 			play_sfx("ui")
 			net_connect(code))
 	row.add_child(jb)
+	room_box.add_child(row)
+	# CREATE ROOM
 	var cb := Button.new()
 	cb.text = "CREATE ROOM"
-	cb.add_theme_font_size_override("font_size", 15)
-	cb.custom_minimum_size = Vector2(230, 56)
+	cb.add_theme_font_size_override("font_size", 21)
+	cb.custom_minimum_size = Vector2(0, 66)
 	var csb := StyleBoxFlat.new()
 	csb.bg_color = UK_ORANGE
 	csb.set_corner_radius_all(999)
@@ -2998,13 +3010,15 @@ func refresh_room() -> void:
 	cb.pressed.connect(func() -> void:
 		play_sfx("ui")
 		net_connect(""))
-	row.add_child(cb)
-	room_box.add_child(row)
+	room_box.add_child(cb)
+	# RACE WITH ROOM + SHARE CODE
 	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 10)
 	var bb := Button.new()
 	bb.text = "RACE WITH ROOM"
-	bb.add_theme_font_size_override("font_size", 15)
-	bb.custom_minimum_size = Vector2(270, 52)
+	bb.add_theme_font_size_override("font_size", 20)
+	bb.custom_minimum_size = Vector2(0, 62)
+	bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bsb := StyleBoxFlat.new()
 	bsb.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.16)
 	bsb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
@@ -3015,32 +3029,14 @@ func refresh_room() -> void:
 	bb.add_theme_color_override("font_color", UK_TEXT)
 	bb.pressed.connect(room_race_pressed)
 	row2.add_child(bb)
-	var mb := Button.new()
-	mb.text = "MIC: ON (local only)" if mic_on else "MIC: OFF"
-	mb.add_theme_font_size_override("font_size", 15)
-	mb.custom_minimum_size = Vector2(250, 52)
-	var msb2 := StyleBoxFlat.new()
-	msb2.bg_color = Color(1, 1, 1, 0.06)
-	msb2.border_color = Color(1, 1, 1, 0.12)
-	msb2.set_border_width_all(1)
-	msb2.set_corner_radius_all(999)
-	mb.add_theme_stylebox_override("normal", msb2)
-	mb.add_theme_stylebox_override("hover", msb2)
-	mb.add_theme_color_override("font_color", UK_MUTED)
-	mb.pressed.connect(func() -> void:
-		mic_on = not mic_on
-		play_sfx("ui")
-		if mic_on:
-			toast("Voice chat not available yet: no free voice server. Mic is a local toggle only.")
-		refresh_room())
-	row2.add_child(mb)
 	var shb := Button.new()
 	shb.text = "SHARE CODE"
-	shb.add_theme_font_size_override("font_size", 15)
-	shb.custom_minimum_size = Vector2(190, 52)
+	shb.add_theme_font_size_override("font_size", 20)
+	shb.custom_minimum_size = Vector2(0, 62)
+	shb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var shs := StyleBoxFlat.new()
 	shs.bg_color = Color(1, 1, 1, 0.06)
-	shs.border_color = Color(1, 1, 1, 0.12)
+	shs.border_color = Color(1, 1, 1, 0.16)
 	shs.set_border_width_all(1)
 	shs.set_corner_radius_all(999)
 	shb.add_theme_stylebox_override("normal", shs)
@@ -3050,9 +3046,10 @@ func refresh_room() -> void:
 	row2.add_child(shb)
 	room_box.add_child(row2)
 	var ct := Label.new()
-	ct.text = "ROOM RACE: every friend taps RACE WITH ROOM (needs 2+ people in the room)."
-	ct.add_theme_font_size_override("font_size", 15)
+	ct.text = "ROOM RACE: har friend RACE WITH ROOM dabaye (2+ log chahiye)."
+	ct.add_theme_font_size_override("font_size", 18)
 	ct.add_theme_color_override("font_color", UK_MUTED)
+	ct.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(ct)
 	var who := Label.new()
 	var names: Array = []
@@ -3062,7 +3059,7 @@ func refresh_room() -> void:
 	for pid in net_peers:
 		names.append(String(net_peers[pid]["name"]))
 	who.text = ("IN ROOM (%d):  " % names.size() if names.size() > 0 else "IN ROOM:  ") + (", ".join(names) if names.size() > 0 else "just you")
-	who.add_theme_font_size_override("font_size", 15)
+	who.add_theme_font_size_override("font_size", 20)
 	who.add_theme_color_override("font_color", UK_TEXT)
 	var wcard := PanelContainer.new()
 	var wsb := StyleBoxFlat.new()
@@ -3070,29 +3067,29 @@ func refresh_room() -> void:
 	wsb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.30)
 	wsb.set_border_width_all(1)
 	wsb.set_corner_radius_all(18)
-	wsb.content_margin_left = 14
-	wsb.content_margin_right = 14
-	wsb.content_margin_top = 10
-	wsb.content_margin_bottom = 10
+	wsb.content_margin_left = 16
+	wsb.content_margin_right = 16
+	wsb.content_margin_top = 12
+	wsb.content_margin_bottom = 12
 	wcard.add_theme_stylebox_override("panel", wsb)
 	wcard.add_child(who)
 	room_box.add_child(wcard)
-	room_box.add_child(HSeparator.new())
 	var lrow := HBoxContainer.new()
+	lrow.add_theme_constant_override("separation", 10)
 	var lt := Label.new()
-	lt.text = "NEARBY PLAYERS - same Wi-Fi"
-	lt.add_theme_font_size_override("font_size", 15)
+	lt.text = "NEARBY - same Wi-Fi"
+	lt.add_theme_font_size_override("font_size", 18)
 	lt.add_theme_color_override("font_color", UK_MUTED)
 	lt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lrow.add_child(lt)
 	var fbtn := Button.new()
-	fbtn.text = "FRIENDS / STATUS"
-	fbtn.add_theme_font_size_override("font_size", 13)
-	fbtn.custom_minimum_size = Vector2(170, 40)
+	fbtn.text = "FRIENDS"
+	fbtn.add_theme_font_size_override("font_size", 18)
+	fbtn.custom_minimum_size = Vector2(160, 48)
 	var fsb := StyleBoxFlat.new()
 	fsb.bg_color = Color(1, 1, 1, 0.06)
-	fsb.border_color = Color(1, 1, 1, 0.14)
+	fsb.border_color = Color(1, 1, 1, 0.16)
 	fsb.set_border_width_all(1)
 	fsb.set_corner_radius_all(999)
 	fbtn.add_theme_stylebox_override("normal", fsb)
@@ -3104,21 +3101,22 @@ func refresh_room() -> void:
 	lrow.add_child(fbtn)
 	room_box.add_child(lrow)
 	lan_status = Label.new()
-	lan_status.text = "Tap SCAN to find friends on your Wi-Fi."
-	lan_status.add_theme_font_size_override("font_size", 15)
+	lan_status.text = "Wi-Fi scan chalta hai: dono phones pe game khula ho."
+	lan_status.add_theme_font_size_override("font_size", 18)
 	lan_status.add_theme_color_override("font_color", UK_CYAN)
+	lan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_box.add_child(lan_status)
 	lan_list_box = VBoxContainer.new()
 	lan_list_box.add_theme_constant_override("separation", 4)
 	lan_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var lsc := ScrollContainer.new()
-	lsc.custom_minimum_size = Vector2(0, 104)
+	lsc.custom_minimum_size = Vector2(0, 56)
 	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lsc.add_child(lan_list_box)
 	room_box.add_child(lsc)
 	var chh := Label.new()
 	chh.text = "CHAT"
-	chh.add_theme_font_size_override("font_size", 15)
+	chh.add_theme_font_size_override("font_size", 18)
 	chh.add_theme_color_override("font_color", UK_MUTED)
 	room_box.add_child(chh)
 	var ccard := PanelContainer.new()
@@ -3127,42 +3125,44 @@ func refresh_room() -> void:
 	chsb.border_color = Color(1, 1, 1, 0.08)
 	chsb.set_border_width_all(1)
 	chsb.set_corner_radius_all(14)
-	chsb.content_margin_left = 12
-	chsb.content_margin_right = 12
-	chsb.content_margin_top = 8
-	chsb.content_margin_bottom = 8
+	chsb.content_margin_left = 14
+	chsb.content_margin_right = 14
+	chsb.content_margin_top = 10
+	chsb.content_margin_bottom = 10
 	ccard.add_theme_stylebox_override("panel", chsb)
 	var cl := Label.new()
 	cl.text = "\n".join(chat_log) if chat_log.size() > 0 else "Messages from your room appear here."
-	cl.add_theme_font_size_override("font_size", 15)
+	cl.add_theme_font_size_override("font_size", 19)
 	cl.add_theme_color_override("font_color", UK_TEXT if chat_log.size() > 0 else UK_MUTED)
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var csc := ScrollContainer.new()
-	csc.custom_minimum_size = Vector2(0, 76)
+	csc.custom_minimum_size = Vector2(0, 84)
 	csc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	csc.add_child(cl)
 	ccard.add_child(csc)
 	room_box.add_child(ccard)
 	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 10)
 	var ce := LineEdit.new()
 	ce.placeholder_text = "Type a message"
-	ce.custom_minimum_size = Vector2(460, 52)
-	ce.add_theme_font_size_override("font_size", 18)
+	ce.custom_minimum_size = Vector2(0, 62)
+	ce.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ce.add_theme_font_size_override("font_size", 20)
 	var cesb := StyleBoxFlat.new()
 	cesb.bg_color = Color(0, 0, 0, 0.45)
-	cesb.border_color = Color(1, 1, 1, 0.12)
+	cesb.border_color = Color(1, 1, 1, 0.14)
 	cesb.set_border_width_all(1)
-	cesb.set_corner_radius_all(18)
-	cesb.content_margin_left = 14
-	cesb.content_margin_right = 14
+	cesb.set_corner_radius_all(20)
+	cesb.content_margin_left = 16
+	cesb.content_margin_right = 16
 	ce.add_theme_stylebox_override("normal", cesb)
 	ce.add_theme_color_override("font_color", UK_TEXT)
 	row3.add_child(ce)
 	var sb := Button.new()
 	sb.text = "SEND"
-	sb.add_theme_font_size_override("font_size", 15)
-	sb.custom_minimum_size = Vector2(130, 52)
+	sb.add_theme_font_size_override("font_size", 20)
+	sb.custom_minimum_size = Vector2(140, 62)
 	var ssb := StyleBoxFlat.new()
 	ssb.bg_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.18)
 	ssb.border_color = Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.55)
