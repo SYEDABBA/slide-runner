@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 43
+const APP_CODE := 44
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -877,7 +877,7 @@ void fragment() {
 func water_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = water_shader
-	m.set_shader_parameter("refl_amt", 1.0 if (gfx >= 2 and refl_vp != null) else 0.0)
+	m.set_shader_parameter("refl_amt", REFL_AMT if (gfx >= 2 and refl_vp != null) else 0.0)
 	m.set_shader_parameter("wet", 0.9 if gfx_wet() else 0.25)
 	if refl_vp != null:
 		m.set_shader_parameter("refl_tex", refl_vp.get_texture())
@@ -1075,13 +1075,15 @@ func build_player() -> void:
 		mzm.roughness = 0.62
 		mzm.metallic_specular = 0.34
 	nose_a = add_sphere(rig, 0.1, Vector3(0, 1.15, -0.54), Color(1.0, 0.55, 0.65))
+	# eyes: 0.078 / 0.038 instead of 0.07 / 0.035, so a blink still reads at phone size.
+	# Same centres and same proportions; only the spheres are a touch bigger.
 	eye_whites = [
-		add_sphere(rig, 0.07, Vector3(-0.15, 1.35, -0.34), Color(1, 1, 1)),
-		add_sphere(rig, 0.07, Vector3(0.15, 1.35, -0.34), Color(1, 1, 1)),
+		add_sphere(rig, 0.078, Vector3(-0.15, 1.35, -0.34), Color(1, 1, 1)),
+		add_sphere(rig, 0.078, Vector3(0.15, 1.35, -0.34), Color(1, 1, 1)),
 	]
 	eye_pupils = [
-		add_sphere(rig, 0.035, Vector3(-0.15, 1.35, -0.4), Color(0, 0, 0)),
-		add_sphere(rig, 0.035, Vector3(0.15, 1.35, -0.4), Color(0, 0, 0)),
+		add_sphere(rig, 0.038, Vector3(-0.15, 1.35, -0.40), Color(0, 0, 0)),
+		add_sphere(rig, 0.038, Vector3(0.15, 1.35, -0.40), Color(0, 0, 0)),
 	]
 	paws.append(add_sphere(rig, 0.13, Vector3(-0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
 	paws.append(add_sphere(rig, 0.13, Vector3(0.5, 0.8, -0.45), Color(0.95, 0.7, 0.6)))
@@ -9449,6 +9451,8 @@ var gfx_ready := false
 var refl_vp: SubViewport
 var refl_cam: Camera3D
 var refl_on := false
+var refl_tick := 0
+const REFL_AMT := 0.55   # how much of the mirror image the water takes; was 1.0
 var rain_root: Node3D
 var rain_p: CPUParticles3D
 var rain_splash: CPUParticles3D
@@ -9546,7 +9550,7 @@ func gfx_ground_mat(m: StandardMaterial3D) -> void:
 func gfx_build() -> void:
 	gfx_ready = true
 	refl_vp = SubViewport.new()
-	refl_vp.size = Vector2i(maxi(200, int(get_viewport().size.x * 0.5)), maxi(320, int(get_viewport().size.y * 0.5)))
+	refl_vp.size = Vector2i(maxi(160, int(get_viewport().size.x * 0.34)), maxi(240, int(get_viewport().size.y * 0.34)))
 	refl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	refl_vp.msaa_3d = Viewport.MSAA_DISABLED
 	refl_vp.world_3d = get_world_3d()
@@ -9669,9 +9673,10 @@ func gfx_apply() -> void:
 		rain_p.amount = 320 if gfx >= 2 else (200 if gfx >= 1 else 90)
 		rain_splash.amount = 48 if gfx >= 2 else (24 if gfx >= 1 else 0)
 	if refl_vp != null:
-		refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (gfx >= 2) else SubViewport.UPDATE_DISABLED
+		# the mirror camera is refreshed from gfx_tick every other frame, not every frame
+		refl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		refl_on = gfx >= 2
-		var amt := 1.0 if refl_on else 0.0
+		var amt := REFL_AMT if refl_on else 0.0
 		for wm in gfx_water_mats:
 			if is_instance_valid(wm):
 				wm.set_shader_parameter("refl_amt", amt)
@@ -9739,11 +9744,19 @@ func gfx_tick(delta: float) -> void:
 		shafts.global_position = Vector3(cam.global_position.x, hgt(pz) + 7.0, cam.global_position.z - 20.0)
 		shafts.visible = (gfx >= 1) and rain_amt > 0.5
 	if refl_on and refl_cam != null:
+		refl_tick += 1
 		var py: float = hgt(pz)
 		var t := cam.global_transform
 		var b := t.basis
 		var mb := Basis(Vector3(b.x.x, -b.x.y, b.x.z), Vector3(b.y.x, -b.y.y, b.y.z), Vector3(b.z.x, -b.z.y, b.z.z))
 		refl_cam.global_transform = Transform3D(mb, Vector3(t.origin.x, 2.0 * py - t.origin.y, t.origin.z))
+		# half rate: a water reflection does not need a new frame every frame.
+		# Drive the mode explicitly on both parities; UPDATE_ONCE set from _process
+		# does not render reliably here.
+		if refl_tick % 2 == 0:
+			refl_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		else:
+			refl_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 # Extra geometry: bevelled lane trim, cable rails and skyline blocks per chunk.
@@ -10185,19 +10198,4 @@ func mm_tick(delta: float) -> void:
 		return
 	mm_bar.value = clampf(mm_t / 0.55, 0.0, 1.0)
 	if not mm_started and mm_t >= 0.55:
-		mm_started = true
-		mm_go()
-
-
-func mm_go() -> void:
-	fading = true
-	var tw := create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(mm_panel, "modulate:a", 0.0, 0.16)
-	tw.tween_property(fade_rect, "color:a", 1.0, 0.16)
-	tw.chain().tween_callback(func() -> void:
-		mm_on = false
-		mm_panel.visible = false
-		start_game()
-		fading = false)
-	tw.chain().tween_property(fade_rect, "color:a", 0.0, 0.28)
+		mm
