@@ -934,7 +934,7 @@ func build_world() -> void:
 	sun.light_energy = 1.0
 	add_child(sun)
 	cam = Camera3D.new()
-	cam.fov = 75.0
+	cam.fov = 56.0
 	cam.far = 500.0
 	cam.current = true
 	add_child(cam)
@@ -7141,17 +7141,17 @@ func update_camera(delta: float) -> void:
 		ow_camera(delta)
 		return
 	var pz := player.position.z
-	var k := minf(1.0, delta * 7.0)
+	var k := minf(1.0, delta * 12.0)
 	# in a waterslide tube the chase camera has to stay inside the shell, otherwise
 	# the tube's own wall is drawn between the camera and the player
 	var in_tun := is_tunnel(idx_of(pz)) or is_tunnel(idx_of(pz + 6.5))
-	var back := 6.5 if in_tun else 9.5
+	var back := 6.0 if in_tun else 2.9
 	var bz := pz + back
 	if in_tun:
 		# pull the camera past the tunnel mouth so it never sits outside the shell
 		bz = minf(bz, -float(idx_of(pz)) * CHUNK_LEN - 2.5)
 	var lat := u * 0.75
-	var wy := hgt(bz) + 4.6 + py * 0.5
+	var wy := hgt(bz) + 1.9 + py * 0.35
 	if in_tun:
 		lat = clampf(lat, -TR * 0.5, TR * 0.5)
 		var fy := hgt(bz) + prof(lat, bz) + 1.0
@@ -7164,13 +7164,13 @@ func update_camera(delta: float) -> void:
 	cam.position = cam.position.lerp(want, k)
 	if shake > 0.0:
 		cam.position += Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * shake * 0.35 * SHK[preset]
-	var az := pz - 14.0 - speed * 0.2
-	cam.look_at(Vector3(curve(az) + u * 0.6, hgt(az) + 1.4 + py * 0.3, az))
+	var az := pz - 4.2 - speed * 0.04
+	cam.look_at(Vector3(curve(az) + u * 0.6, hgt(az) + 1.05 + py * 0.3, az))
 	var turn := dcurve(az) - dcurve(pz)
 	var roll_t := clampf(-turn * 1.6 - (u_target - u) * 0.02, -0.18, 0.18)
 	cam_roll = lerpf(cam_roll, roll_t, minf(1.0, delta * 3.0))
 	cam.rotate_object_local(Vector3(0, 0, 1), cam_roll)
-	var tf := 75.0 + clampf((speed - 24.0) * 0.22, 0.0, 8.0)
+	var tf := 56.0 + clampf((speed - 24.0) * 0.15, 0.0, 5.0)
 	if boost_t > 0.0:
 		tf = FOVB[preset]
 	elif py > 0.5:
