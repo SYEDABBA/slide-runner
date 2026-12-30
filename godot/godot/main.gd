@@ -4949,7 +4949,8 @@ func refresh_maps() -> void:
 	for i in range(8):
 		var cols: Array = map_colors(i)
 		var card := VBoxContainer.new()
-		card.custom_minimum_size = Vector2(380, 0)
+		card.custom_minimum_size = Vector2(360, 0)
+		card.add_theme_constant_override("separation", 8)
 		var g := Gradient.new()
 		g.colors = PackedColorArray([cols[0], cols[1], cols[2], cols[3]])
 		g.offsets = PackedFloat32Array([0.0, 0.5, 0.55, 1.0])
@@ -4967,29 +4968,64 @@ func refresh_maps() -> void:
 		card.add_child(tr)
 		var nm := Label.new()
 		nm.text = MAP_SHORT[i]
-		nm.add_theme_font_size_override("font_size", 24)
+		nm.add_theme_font_size_override("font_size", 26)
+		nm.add_theme_color_override("font_color", UK_TEXT)
+		nm.custom_minimum_size = Vector2(0, 36)
 		card.add_child(nm)
 		var ds := Label.new()
-		ds.text = "%s\nBest: %d m" % [descs[i], int(best_map[i])]
-		ds.add_theme_font_size_override("font_size", 20)
+		ds.text = "%s" % descs[i]
+		ds.add_theme_font_size_override("font_size", 18)
+		ds.add_theme_color_override("font_color", UK_MUTED)
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.custom_minimum_size = Vector2(340, 48)
+		var bs := Label.new()
+		bs.text = "Best %d m" % int(best_map[i])
+		bs.add_theme_font_size_override("font_size", 18)
+		bs.add_theme_color_override("font_color", UK_GOLD)
 		card.add_child(ds)
+		card.add_child(bs)
 		var hr2 := HBoxContainer.new()
+		hr2.add_theme_constant_override("separation", 8)
 		var pb := Button.new()
 		pb.text = "Selected" if i == cur_map else "Select"
 		pb.disabled = (i == cur_map)
-		pb.add_theme_font_size_override("font_size", 28)
+		pb.add_theme_font_size_override("font_size", 24)
+		pb.add_theme_stylebox_override("normal", hud_pill(UK_ORANGE, 0.30, true))
+		pb.add_theme_stylebox_override("hover", hud_pill(UK_ORANGE, 0.42, true))
+		pb.add_theme_stylebox_override("pressed", hud_pill(UK_ORANGE, 0.54, true))
+		pb.add_theme_stylebox_override("disabled", hud_pill(UK_MUTED, 0.05))
+		pb.add_theme_color_override("font_color", Color(1.0, 0.97, 0.90))
+		pb.add_theme_color_override("font_disabled_color", UK_MUTED)
 		pb.custom_minimum_size = Vector2(0, 56)
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.pressed.connect(select_map.bind(i))
 		hr2.add_child(pb)
 		var pv2 := Button.new()
 		pv2.text = "Preview"
-		pv2.add_theme_font_size_override("font_size", 24)
+		pv2.add_theme_font_size_override("font_size", 22)
 		pv2.custom_minimum_size = Vector2(130, 56)
+		pv2.add_theme_stylebox_override("normal", hud_pill(UK_CYAN, 0.10))
+		pv2.add_theme_stylebox_override("hover", hud_pill(UK_CYAN, 0.18))
+		pv2.add_theme_stylebox_override("pressed", hud_pill(UK_CYAN, 0.26))
+		pv2.add_theme_color_override("font_color", UK_TEXT)
 		pv2.pressed.connect(preview_map.bind(i))
 		hr2.add_child(pv2)
 		card.add_child(hr2)
-		grid.add_child(card)
+		var cardw := PanelContainer.new()
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color(0.04, 0.06, 0.13, 0.55)
+		csb.border_color = Color(cols[3].r, cols[3].g, cols[3].b, 0.40)
+		csb.set_border_width_all(2)
+		csb.set_corner_radius_all(18)
+		csb.shadow_color = Color(cols[3].r, cols[3].g, cols[3].b, 0.18)
+		csb.shadow_size = 8
+		csb.content_margin_left = 10
+		csb.content_margin_right = 10
+		csb.content_margin_top = 10
+		csb.content_margin_bottom = 10
+		cardw.add_theme_stylebox_override("panel", csb)
+		cardw.add_child(card)
+		grid.add_child(cardw)
 
 
 func select_map(i: int) -> void:
