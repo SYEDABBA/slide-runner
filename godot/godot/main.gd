@@ -1759,7 +1759,11 @@ func lan_poll(delta: float) -> void:
 		if msg.begins_with("SLIDERUNNER:"):
 			var nm := msg.substr(12)
 			if nm != pname:
-				net_lan[lan_udp.get_packet_ip()] = {"name": nm, "t": Time.get_unix_time_from_system()}
+				var _pip := lan_udp.get_packet_ip()
+				if not net_lan.has(_pip):
+					play_sfx("notify")
+					toast("%s is nearby" % nm)
+				net_lan[_pip] = {"name": nm, "t": Time.get_unix_time_from_system()}
 	lan_refresh()
 
 
@@ -2304,6 +2308,89 @@ func update_pu(delta: float) -> void:
 
 func ui_click() -> void:
 	play_sfx("ui")
+
+
+var rank_last := ""
+
+
+func reward_pop(txt: String, col: Color) -> void:
+	# Small reward feedback: the text pops in, drifts up and fades. Display only.
+	if ui_layer == null:
+		return
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", 34)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.10, 0.9))
+	l.add_theme_constant_override("outline_size", 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_CENTER)
+	l.size = Vector2(460, 64)
+	l.position = Vector2(-230, -110)
+	l.pivot_offset = Vector2(230, 32)
+	ui_layer.add_child(l)
+	l.scale = Vector2(0.6, 0.6)
+	l.modulate = Color(1, 1, 1, 0)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate", Color(1, 1, 1, 1), 0.14)
+	var tw2 := create_tween()
+	tw2.tween_interval(0.55)
+	tw2.tween_property(l, "position:y", l.position.y - 74.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw2.parallel().tween_property(l, "modulate", Color(1, 1, 1, 0), 0.55)
+	tw2.tween_callback(l.queue_free)
+
+
+func rank_up_pop(tier: String, col: Color) -> void:
+	# Rank-up celebration card. Reads the same rank_tier() the profile card uses.
+	if ui_layer == null:
+		return
+	var p := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.13, 0.92)
+	sb.border_color = col
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(24)
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.55)
+	sb.shadow_size = 24
+	p.add_theme_stylebox_override("panel", sb)
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.size = Vector2(460, 190)
+	p.position = Vector2(-230, -95)
+	p.pivot_offset = Vector2(230, 95)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 6)
+	var a := Label.new()
+	a.text = "RANK UP"
+	a.add_theme_font_size_override("font_size", 15)
+	a.add_theme_color_override("font_color", UK_MUTED)
+	a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := Label.new()
+	b.text = tier
+	b.add_theme_font_size_override("font_size", 40)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.10, 0.9))
+	b.add_theme_constant_override("outline_size", 8)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(a)
+	v.add_child(b)
+	p.add_child(v)
+	ui_layer.add_child(p)
+	p.scale = Vector2(0.7, 0.7)
+	p.modulate = Color(1, 1, 1, 0)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(p, "modulate", Color(1, 1, 1, 1), 0.2)
+	var tw2 := create_tween()
+	tw2.tween_interval(1.7)
+	tw2.tween_property(p, "modulate", Color(1, 1, 1, 0), 0.45)
+	tw2.tween_callback(p.queue_free)
+	play_sfx("play")
 
 
 func toast(t: String) -> void:
@@ -3492,6 +3579,7 @@ func do_spin() -> void:
 			shields += 1
 		spin_msg = "You won: " + str(SPIN_R[pick][0])
 		play_sfx("coin")
+		reward_pop(str(SPIN_R[pick][0]), UK_ORANGE)
 		save_settings()
 		refresh_spin()
 		refresh_hud())
@@ -3522,6 +3610,7 @@ func do_royale(use_dia: bool) -> void:
 		royaling = false
 		var kind: int = int(ROYALE_R[pick][1])
 		royale_msg = "Won " + str(ROYALE_R[pick][0]) + "!"
+		reward_pop(str(ROYALE_R[pick][0]), UK_CYAN)
 		if kind == 0:
 			dia += 30
 		elif kind == 1:
@@ -3832,6 +3921,10 @@ func claim_pass(t: int, prem: bool) -> void:
 	lst.append(t)
 	api.track("pass_claim", {"tier": t, "prem": prem})
 	play_sfx("coin")
+	var rmsg := "+%d coins" % int(r["coins"])
+	if int(r["dia"]) > 0:
+		rmsg += "  +%d diamonds" % int(r["dia"])
+	reward_pop(rmsg, UK_GOLD)
 	save_settings()
 	refresh_pass()
 
@@ -4401,6 +4494,7 @@ func claim_mission(id: String) -> void:
 				wallet += int(m[3])
 				add_pass_xp(int(m[4]))
 				play_sfx("coin")
+				reward_pop("+%d coins" % int(m[3]), UK_GOLD)
 	save_settings()
 	refresh_streak()
 
@@ -5711,6 +5805,8 @@ func build_audio() -> void:
 	sfx["ui"] = synth(700.0, 1150.0, 0.07, 0.45, 0.0)
 	sfx["whoosh"] = synth(1400.0, 250.0, 0.22, 0.35, 0.9)
 	sfx["play"] = synth(260.0, 900.0, 0.35, 0.6, 0.1)
+	sfx["match"] = synth(520.0, 980.0, 0.30, 0.35, 0.0)
+	sfx["notify"] = synth(1050.0, 1500.0, 0.16, 0.40, 0.0)
 	if FileAccess.file_exists("res://woohoo.b64"):
 		var txt := FileAccess.get_file_as_string("res://woohoo.b64").strip_edges()
 		var raw := Marshalls.base64_to_raw(txt)
@@ -6387,6 +6483,7 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	wallet += coins + bonus
 	total_dist += dist
 	var tag := ""
+	var old_rank := String(rank_tier()[0])
 	if mode_run == 0 or mode_run == 3 or mode_run == 6 or mode_run == 7:
 		if sc > int(best_map[cur_map]):
 			best_map[cur_map] = sc
@@ -6402,6 +6499,8 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	if mode_run != 0 and score > int(best_mode[mode_run]):
 		best_mode[mode_run] = score
 	var unl := check_milestones()
+	if String(rank_tier()[0]) != old_rank:
+		rank_up_pop(String(rank_tier()[0]), rank_tier()[1])
 	run_end_hooks(bonus)
 	save_settings()
 	mode_score = -1
