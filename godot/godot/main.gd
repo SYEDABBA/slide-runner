@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 45
+const APP_CODE := 35
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -3326,81 +3326,137 @@ func open_spin() -> void:
 	open_modal(spin_panel)
 
 
+func sp_card(accent: Color) -> PanelContainer:
+	var c := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.05)
+	sb.border_color = Color(accent.r, accent.g, accent.b, 0.30)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(18)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	c.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	c.add_child(v)
+	return c
+
+
+func sp_pill(b: Button, col: Color, big := false) -> void:
+	var n := StyleBoxFlat.new()
+	n.bg_color = Color(col.r * 0.30, col.g * 0.30, col.b * 0.30, 0.92)
+	n.border_color = col
+	n.set_border_width_all(2)
+	n.set_corner_radius_all(26)
+	n.content_margin_top = 12
+	n.content_margin_bottom = 12
+	var h := n.duplicate() as StyleBoxFlat
+	h.bg_color = Color(col.r * 0.45, col.g * 0.45, col.b * 0.45, 0.95)
+	var p := n.duplicate() as StyleBoxFlat
+	p.bg_color = col
+	p.border_color = Color(1, 1, 1, 0.85)
+	var d := n.duplicate() as StyleBoxFlat
+	d.bg_color = Color(1, 1, 1, 0.04)
+	d.border_color = Color(1, 1, 1, 0.12)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", p)
+	b.add_theme_stylebox_override("disabled", d)
+	b.add_theme_color_override("font_color", UK_TEXT)
+	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
+	b.add_theme_color_override("font_disabled_color", Color(UK_MUTED.r, UK_MUTED.g, UK_MUTED.b, 0.55))
+	b.add_theme_font_size_override("font_size", 22 if big else 18)
+	b.custom_minimum_size = Vector2(0, 60 if big else 48)
+
+
+func sp_label(txt: String, sz: int, col: Color, wrap := true) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
 func refresh_spin() -> void:
 	clear_box(spin_box)
 	var today := int(Time.get_unix_time_from_system() / 86400.0)
-	var sep := Label.new()
-	sep.text = "LUCK ROYALE (spins use vouchers or diamonds earned in game - never real money)"
-	sep.add_theme_font_size_override("font_size", 28)
-	sep.add_theme_color_override("font_color", Color(0.6, 0.9, 1.0))
-	sep.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spin_box.add_child(sep)
+	var head := sp_card(UK_GOLD)
+	var hv: VBoxContainer = head.get_child(0)
+	hv.add_child(sp_label("EVENTS", 15, UK_MUTED))
+	hv.add_child(sp_label("LUCK ROYALE", 34, UK_TEXT, false))
+	hv.add_child(sp_label("Spins use vouchers or diamonds earned in game - never real money.", 15, UK_MUTED))
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 10)
+	var c1 := sp_card(UK_GOLD)
+	(c1.get_child(0) as VBoxContainer).add_child(sp_label("%d VOUCHERS" % royale_vouchers, 18, UK_GOLD, false))
+	var c2 := sp_card(UK_CYAN)
+	(c2.get_child(0) as VBoxContainer).add_child(sp_label("%d DIAMONDS" % dia, 18, UK_CYAN, false))
+	chips.add_child(c1)
+	chips.add_child(c2)
+	hv.add_child(chips)
+	spin_box.add_child(head)
+
+	var rc := sp_card(UK_CYAN)
+	var rv: VBoxContainer = rc.get_child(0)
+	rv.add_child(sp_label("ROYALE WHEEL", 20, UK_CYAN, false))
 	var rw := make_wheel(ROYALE_ICONS, ROYALE_COLS)
 	royale_wheel = rw.get_child(0)
-	spin_box.add_child(rw)
-	royale_lbl = Label.new()
-	royale_lbl.text = royale_msg if royale_msg != "" else "Royale pool: diamonds, coins, pass XP, streak shields, vouchers, locked skins."
-	royale_lbl.add_theme_font_size_override("font_size", 34)
-	royale_lbl.add_theme_color_override("font_color", Color(0.7, 0.9, 1.0))
+	rv.add_child(rw)
+	royale_lbl = sp_label(royale_msg if royale_msg != "" else "Royale pool: diamonds, coins, pass XP, streak shields, vouchers, locked skins.", 20, UK_TEXT)
 	royale_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	royale_lbl.custom_minimum_size = Vector2(0, 100)
-	royale_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spin_box.add_child(royale_lbl)
-	var vc := Label.new()
-	vc.text = "Royale vouchers: %d     Diamonds: %d" % [royale_vouchers, dia]
-	vc.add_theme_font_size_override("font_size", 22)
-	spin_box.add_child(vc)
+	royale_lbl.custom_minimum_size = Vector2(0, 84)
+	rv.add_child(royale_lbl)
 	var rb := Button.new()
-	rb.add_theme_font_size_override("font_size", 30)
-	rb.custom_minimum_size = Vector2(0, 70)
-	rb.text = "SPIN ROYALE (1 voucher)"
+	rb.text = "SPIN ROYALE - 1 VOUCHER"
 	rb.disabled = royale_vouchers < 1 or royaling
+	sp_pill(rb, UK_CYAN)
 	rb.pressed.connect(do_royale.bind(false))
-	spin_box.add_child(rb)
+	rv.add_child(rb)
 	var rb2 := Button.new()
-	rb2.add_theme_font_size_override("font_size", 30)
-	rb2.custom_minimum_size = Vector2(0, 70)
-	rb2.text = "SPIN ROYALE (40 diamonds)"
+	rb2.text = "SPIN ROYALE - 40 DIAMONDS"
 	rb2.disabled = dia < 40 or royaling
+	sp_pill(rb2, UK_GOLD)
 	rb2.pressed.connect(do_royale.bind(true))
-	spin_box.add_child(rb2)
+	rv.add_child(rb2)
+	spin_box.add_child(rc)
 
-	var t1 := Label.new()
-	t1.text = "FREE DAILY SPIN"
-	t1.add_theme_font_size_override("font_size", 34)
-	spin_box.add_child(t1)
+	var fc := sp_card(UK_ORANGE)
+	var fv: VBoxContainer = fc.get_child(0)
+	fv.add_child(sp_label("FREE DAILY SPIN", 20, UK_ORANGE, false))
 	var dw := make_wheel(SPIN_ICONS, SPIN_COLS)
 	spin_wheel = dw.get_child(0)
-	spin_box.add_child(dw)
-	spin_lbl = Label.new()
-	spin_lbl.text = spin_msg if spin_msg != "" else "Spin once a day for a free reward."
-	spin_lbl.add_theme_font_size_override("font_size", 40)
-	spin_lbl.add_theme_color_override("font_color", Color(1.0, 0.9, 0.3))
+	fv.add_child(dw)
+	spin_lbl = sp_label(spin_msg if spin_msg != "" else "Spin once a day for a free reward.", 24, UK_GOLD)
 	spin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	spin_lbl.custom_minimum_size = Vector2(0, 110)
-	spin_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spin_box.add_child(spin_lbl)
+	spin_lbl.custom_minimum_size = Vector2(0, 92)
+	fv.add_child(spin_lbl)
 	var sb := Button.new()
-	sb.add_theme_font_size_override("font_size", 34)
-	sb.custom_minimum_size = Vector2(0, 76)
 	if spin_day == today:
-		sb.text = "Come back tomorrow"
+		sb.text = "COME BACK TOMORROW"
 		sb.disabled = true
 	else:
-		sb.text = "SPIN (free)"
+		sb.text = "SPIN - FREE"
 		sb.disabled = spinning
 		sb.pressed.connect(do_spin)
-	spin_box.add_child(sb)
-	var pr := Label.new()
-	pr.text = "Possible rewards: 50 / 100 / 200 coins, 5 diamonds, 40 pass XP, 1 streak shield."
-	pr.add_theme_font_size_override("font_size", 20)
-	pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spin_box.add_child(pr)
-	var ev := Label.new()
-	ev.text = "EVENTS: weekend events are a placeholder for now. The spin is free only. No paid spins, no real money."
-	ev.add_theme_font_size_override("font_size", 20)
-	ev.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	spin_box.add_child(ev)
+	sp_pill(sb, UK_ORANGE, true)
+	fv.add_child(sb)
+	spin_box.add_child(fc)
+
+	var pc := sp_card(UK_MUTED)
+	var pv: VBoxContainer = pc.get_child(0)
+	pv.add_child(sp_label("POSSIBLE REWARDS", 15, UK_MUTED, false))
+	pv.add_child(sp_label("50 / 100 / 200 coins, 5 diamonds, 40 pass XP, 1 streak shield.", 15, UK_TEXT))
+	spin_box.add_child(pc)
+
+	var ec := sp_card(UK_MUTED)
+	var ev: VBoxContainer = ec.get_child(0)
+	ev.add_child(sp_label("EVENTS", 15, UK_MUTED, false))
+	ev.add_child(sp_label("Weekend events are still a placeholder - nothing is scheduled yet. The spin is free only: no paid spins, no real money.", 15, UK_MUTED))
+	spin_box.add_child(ec)
 
 
 func do_spin() -> void:
