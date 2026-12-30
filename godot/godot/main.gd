@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 44
+const APP_CODE := 45
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -10198,4 +10198,19 @@ func mm_tick(delta: float) -> void:
 		return
 	mm_bar.value = clampf(mm_t / 0.55, 0.0, 1.0)
 	if not mm_started and mm_t >= 0.55:
-		mm
+		mm_started = true
+		mm_go()
+
+
+func mm_go() -> void:
+	fading = true
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mm_panel, "modulate:a", 0.0, 0.16)
+	tw.tween_property(fade_rect, "color:a", 1.0, 0.16)
+	tw.chain().tween_callback(func() -> void:
+		mm_on = false
+		mm_panel.visible = false
+		start_game()
+		fading = false)
+	tw.chain().tween_property(fade_rect, "color:a", 0.0, 0.28)
