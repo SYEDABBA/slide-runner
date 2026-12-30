@@ -5640,11 +5640,8 @@ func lb_players(map_i: int) -> Array:
 	var remote: Array = api.leaderboard(map_i, lb_mode)
 	if remote.size() > 0:
 		return remote
-	var r := RandomNumberGenerator.new()
-	r.seed = 1000 + map_i * 77 + lb_mode * 13
-	for i in range(PLAYER_NAMES.size()):
-		var d := int(2500.0 + r.randf() * 7500.0)
-		out.append({"name": PLAYER_NAMES[i], "cc": PLAYER_CC[i], "dist": d, "skin": r.randi_range(0, 5), "streak": r.randi_range(1, 40), "you": false})
+	# no invented players: with the online leaderboard not connected, the only
+	# honest row is the player's own best for this map and mode
 	var mine := int(best_map[map_i]) if lb_mode == 0 else int(best_mode[lb_mode])
 	out.append({"name": "You", "cc": country, "dist": mine, "skin": equipped, "streak": streak, "you": true})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["dist"] > b["dist"])
@@ -5669,7 +5666,7 @@ func lb_countries(map_i: int) -> Array:
 
 
 func build_board(layer: Node) -> void:
-	var r := make_modal(layer, "RANKING (sample data)", 860, 640, true)
+	var r := make_modal(layer, "RANKING", 860, 470, false)
 	board_panel = r[0]
 	board_box = r[1]
 
@@ -5733,6 +5730,8 @@ func refresh_board() -> void:
 			grid.add_child(board_cell(str(p["cc"]), col))
 			grid.add_child(board_cell(str(p["dist"]), col))
 			grid.add_child(board_cell("%s S%d" % [str(SKINS[int(p["skin"])]["n"]).substr(0, 5), int(p["streak"])], col))
+		if shown == 0:
+			board_box.add_child(board_cell("No scores for this map, mode and region yet.", Color(0.7, 0.85, 1.0)))
 	else:
 		var rank2 := 0
 		for c in lb_countries(lb_map):
@@ -5746,7 +5745,8 @@ func refresh_board() -> void:
 			grid.add_child(board_cell(str(c["total"]), col2))
 			grid.add_child(board_cell(str(c["n"]), col2))
 	var note := Label.new()
-	note.text = "Your row is highlighted. Offline sample data; your best score for this map and mode is inserted. Sync is a stub."
+	var synced: bool = api.leaderboard(lb_map, lb_mode).size() > 0
+	note.text = "Synced with the online leaderboard." if synced else "Only your own best is shown. Other players' scores need the online leaderboard, which is not connected yet."
 	note.add_theme_font_size_override("font_size", 18)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board_box.add_child(note)
