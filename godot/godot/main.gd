@@ -227,7 +227,7 @@ var step_t := 0.0
 var dust_fx: CPUParticles3D = null
 var flash_rect: ColorRect = null
 var near_count := 0
-const TIPS := ["Grab glowing orbs for power-ups. Equip a starter in LOADOUT.", "Double Jump lets you flip again in mid-air.", "Sky Glide flies over meteors and void gaps.", "Skim past obstacles for CLOSE CALL bonus coins.", "Aegis Shield blocks one hit, keep it for meteors.", "Smash 5 crates in a row for a SMASH bonus."]
+const TIPS := ["Grab glowing orbs for power-ups. Equip a starter in LOADOUT.", "Double Jump lets you flip again in mid-air.", "Sky Glide flies over meteors and void gaps.", "Skim past obstacles for CLOSE CALL bonus coins.", "Aegis Shield blocks one hit, keep it for meteors.", "Smash 5 crates in a row for a SMASH bonus.", "Drag the character in the lobby to turn it and see your skin from the front."]
 var pu := {"turbo": 0.0, "magnet": 0.0, "djump": 0.0, "fly": 0.0, "shield": 0.0, "mega": 0.0}
 const PU_KEYS := ["turbo", "magnet", "djump", "fly", "shield", "mega"]
 const PU_NAMES := ["TURBO SURGE", "COIN MAGNET", "DOUBLE JUMP", "SKY GLIDE", "AEGIS SHIELD", "MEGA SMASH"]
@@ -5294,13 +5294,18 @@ func refresh_skins() -> void:
 		row.add_child(badge_icon(sk["body"], "skin", sk["belly"]))
 		row.add_child(badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0))
 		var nl := Label.new()
-		nl.text = "%s%s\n%s" % ["> " if view_skin() == i else "", sk["n"], sk["how"]]
+		var is_prev := view_skin() == i and i != equipped
+		nl.text = "%s%s\n%s" % ["PREVIEW  " if is_prev else ("> " if view_skin() == i else ""), sk["n"], sk["how"]]
+		if is_prev:
+			nl.add_theme_color_override("font_color", UK_GOLD)
 		nl.add_theme_font_size_override("font_size", 19)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nl)
 		var tb := Button.new()
-		tb.text = "Try"
+		tb.text = "Previewing" if is_prev else "Try"
+		if is_prev:
+			tb.add_theme_color_override("font_color", UK_GOLD)
 		tb.add_theme_font_size_override("font_size", 20)
 		tb.custom_minimum_size = Vector2(54, 50)
 		tb.pressed.connect(try_skin.bind(i))
