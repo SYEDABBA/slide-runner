@@ -1534,12 +1534,16 @@ func build_ui() -> void:
 	layer.add_child(restart_btn)
 	speed_bar = ProgressBar.new()
 	speed_bar.show_percentage = false
+	speed_bar.add_theme_stylebox_override("background", uk_bar_bg())
+	speed_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_CYAN))
 	speed_bar.size = Vector2(260, 16)
 	speed_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	speed_bar.position = Vector2(24, -90)
 	layer.add_child(speed_bar)
 	energy_bar = ProgressBar.new()
 	energy_bar.show_percentage = false
+	energy_bar.add_theme_stylebox_override("background", uk_bar_bg())
+	energy_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_GOLD))
 	energy_bar.max_value = 1.0
 	energy_bar.size = Vector2(260, 12)
 	energy_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
