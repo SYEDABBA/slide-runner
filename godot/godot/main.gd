@@ -3938,7 +3938,7 @@ func claim_pass(t: int, prem: bool) -> void:
 		entries_unl.append(int(r["entry"]))
 	lst.append(t)
 	api.track("pass_claim", {"tier": t, "prem": prem})
-	play_sfx("coin")
+	play_sfx("reward")
 	var rmsg := "+%d coins" % int(r["coins"])
 	if int(r["dia"]) > 0:
 		rmsg += "  +%d diamonds" % int(r["dia"])
@@ -4477,6 +4477,8 @@ func exchange_dia() -> void:
 		wallet += 100
 		store_msg = "Exchanged 10 diamonds for 100 coins."
 		save_settings()
+	else:
+		play_sfx("denied", -4.0)
 	refresh_store()
 
 
@@ -4511,7 +4513,7 @@ func claim_mission(id: String) -> void:
 				ms["done"].append(id)
 				wallet += int(m[3])
 				add_pass_xp(int(m[4]))
-				play_sfx("coin")
+				play_sfx("reward")
 				reward_pop("+%d coins" % int(m[3]), UK_GOLD)
 	save_settings()
 	refresh_streak()
@@ -5406,6 +5408,8 @@ func buy_skin(i: int) -> void:
 		equipped = i
 		apply_skin()
 		save_settings()
+	elif not unlocked.has(i):
+		play_sfx("denied", -4.0)
 	refresh_skins()
 
 
@@ -5830,6 +5834,10 @@ func build_audio() -> void:
 	sfx["play"] = synth(260.0, 900.0, 0.35, 0.6, 0.1)
 	sfx["match"] = synth(520.0, 980.0, 0.30, 0.35, 0.0)
 	sfx["notify"] = synth(1050.0, 1500.0, 0.16, 0.40, 0.0)
+	sfx["jump"] = synth(420.0, 780.0, 0.13, 0.42, 0.0)
+	sfx["djump"] = synth(640.0, 1120.0, 0.16, 0.45, 0.0)
+	sfx["reward"] = synth(720.0, 1560.0, 0.34, 0.50, 0.0)
+	sfx["denied"] = synth(330.0, 170.0, 0.17, 0.38, 0.25)
 	if FileAccess.file_exists("res://woohoo.b64"):
 		var txt := FileAccess.get_file_as_string("res://woohoo.b64").strip_edges()
 		var raw := Marshalls.base64_to_raw(txt)
@@ -6573,7 +6581,7 @@ func do_hop() -> void:
 	if py <= 0.1 or coyote > 0.0:
 		vy = 10.0
 		coyote = 0.0
-		play_sfx("land", -10.0)
+		play_sfx("jump", -6.0)
 		buzz(25)
 		dust()
 		burst(Color(0.9, 0.95, 1.0))
@@ -6581,7 +6589,7 @@ func do_hop() -> void:
 		djump_ready = false
 		vy = 10.5
 		flip_t = 0.5
-		play_sfx("boost", -8.0)
+		play_sfx("djump", -6.0)
 		burst(Color(0.4, 0.9, 1.0))
 		fx_label("DOUBLE JUMP!", Color(0.5, 0.95, 1.0))
 		burst(PU_COL[2])
