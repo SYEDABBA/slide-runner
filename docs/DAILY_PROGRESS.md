@@ -22,6 +22,7 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 | 0.12.40 | 70 | v0.12.40 | Boss Rush strikes fixed: they were placed 4-13 m ahead of the player and could never hit; they now land where the player will be at the end of the 1.4 s telegraph |
 | 0.12.41 | 71 | v0.12.41 | Boss Rush balance: cores 4 HP each every 2.6 s, spawned 26 m ahead and drifting to the player (25/26 collected), strikes every 2.0 s aimed at the player |
 | 0.12.42 | 72 | v0.12.42 | Mode 12 Time Attack (40 s clock, +0.03 s per coin, +1 s per 250 m, score = distance + 2x coins) and Mode 13 Treasure Hunt (five chests, 50/75/100/125/150 coin payouts, boost per chest) |
+| 0.12.43 | 73 | v0.12.43 | Map 9 Celestial Aqua: night river, aqua water, crystal shard pillars, star pools (procedural, no third-party assets); fixed the obstacle colour table going out of bounds for a ninth map |
 
 ## Mode 11 (Boss Rush) - done
 
