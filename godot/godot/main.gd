@@ -3852,7 +3852,7 @@ func build_menu(layer: Node) -> void:
 	pass_panel.anchor_top = 0.045
 	pass_panel.anchor_bottom = 0.63
 	pass_box = rp[1]
-	var rs := make_modal(layer, "STORE", 800, 830)
+	var rs := make_modal(layer, "STORE", 800, 1010)
 	store_panel = rs[0]
 	store_box = rs[1]
 	var rl := make_modal(layer, "LOADOUT & POWER-UPS", 820, 640, true)
@@ -4333,6 +4333,15 @@ func refresh_store() -> void:
 	wsb.content_margin_bottom = 14
 	wcard.add_theme_stylebox_override("panel", wsb)
 	store_box.add_child(wcard)
+	# pinned above the list so it is always on screen, never clipped by the scroll area
+	var nt := Label.new()
+	nt.text = "No real payment is connected.\nPacks, bonuses and ads are sandbox placeholders for a later release."
+	nt.add_theme_font_size_override("font_size", 17)
+	nt.add_theme_color_override("font_color", UK_MUTED)
+	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nt.custom_minimum_size = Vector2(0, 0)
+	nt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	store_box.add_child(nt)
 	var wrow := HBoxContainer.new()
 	wrow.add_theme_constant_override("separation", 10)
 	wcard.add_child(wrow)
@@ -4532,12 +4541,7 @@ func refresh_store() -> void:
 		var ex := store_btn("Exchange 10 diamonds for 100 coins", exchange_dia)
 		ex.disabled = dia < 10
 		store_box.add_child(ex)
-	var nt := Label.new()
-	nt.text = "No real payment is connected. Packs, bonuses and ads are sandbox placeholders for a later release."
-	nt.add_theme_font_size_override("font_size", 18)
-	nt.add_theme_color_override("font_color", UK_MUTED)
-	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	store_box.add_child(nt)
+
 func store_btn(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -5526,18 +5530,22 @@ func refresh_skins() -> void:
 	clear_box(skins_box)
 	var w := Label.new()
 	w.text = "Coins %d   Diamonds %d" % [wallet, dia]
-	w.add_theme_font_size_override("font_size", 22)
+	w.add_theme_font_size_override("font_size", 24)
+	w.add_theme_color_override("font_color", UK_TEXT)
 	skins_box.add_child(w)
 	var em := Button.new()
 	em.text = "Preview / Emote"
-	em.add_theme_font_size_override("font_size", 22)
-	em.custom_minimum_size = Vector2(0, 48)
+	em.add_theme_font_size_override("font_size", 24)
+	em.custom_minimum_size = Vector2(0, 58)
+	em.add_theme_stylebox_override("normal", uk_pill_style(Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.14), Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.5)))
+	em.add_theme_stylebox_override("hover", uk_pill_style(Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.2), Color(UK_CYAN.r, UK_CYAN.g, UK_CYAN.b, 0.6)))
+	em.add_theme_color_override("font_color", UK_TEXT)
 	em.pressed.connect(emote_pressed)
 	skins_box.add_child(em)
 	for i in range(SKINS.size()):
 		var sk: Dictionary = skin_at(i)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 8)
 		var rc := Color(0.9, 0.75, 0.2) if int(sk["cost"]) >= 600 or int(sk.get("dia", 0)) > 0 else (Color(0.3, 0.85, 1.0) if int(sk["cost"]) > 0 else Color(0.6, 0.65, 0.75))
 		row.add_child(badge_icon(sk["body"], "skin", sk["belly"]))
 		row.add_child(badge_icon(rc, "check" if unlocked.has(i) else "lock", Color(1, 1, 1), 40.0))
@@ -5546,7 +5554,7 @@ func refresh_skins() -> void:
 		nl.text = "%s%s\n%s" % ["PREVIEW  " if is_prev else ("> " if view_skin() == i else ""), sk["n"], sk["how"]]
 		if is_prev:
 			nl.add_theme_color_override("font_color", UK_GOLD)
-		nl.add_theme_font_size_override("font_size", 19)
+		nl.add_theme_font_size_override("font_size", 24)
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nl)
@@ -5554,21 +5562,21 @@ func refresh_skins() -> void:
 		tb.text = "Previewing" if is_prev else "Try"
 		if is_prev:
 			tb.add_theme_color_override("font_color", UK_GOLD)
-		tb.add_theme_font_size_override("font_size", 20)
-		tb.custom_minimum_size = Vector2(54, 50)
+		tb.add_theme_font_size_override("font_size", 22)
+		tb.custom_minimum_size = Vector2(66, 64)
 		tb.pressed.connect(try_skin.bind(i))
 		row.add_child(tb)
 		if unlocked.has(i):
 			var cvb := Button.new()
 			cvb.text = ("Colour %d/3" % (int(skin_var[i]) % 3 + 1)) if i < skin_var.size() else "Colour 1/3"
-			cvb.add_theme_font_size_override("font_size", 15)
-			cvb.custom_minimum_size = Vector2(96, 50)
+			cvb.add_theme_font_size_override("font_size", 18)
+			cvb.custom_minimum_size = Vector2(108, 64)
 			cvb.tooltip_text = "Tap to cycle the colour variant"
 			cvb.pressed.connect(cycle_skin_variant.bind(i))
 			row.add_child(cvb)
 		var b := Button.new()
-		b.add_theme_font_size_override("font_size", 20)
-		b.custom_minimum_size = Vector2(104, 50)
+		b.add_theme_font_size_override("font_size", 23)
+		b.custom_minimum_size = Vector2(126, 64)
 		if unlocked.has(i):
 			b.text = "Equipped" if i == equipped else "Equip"
 			b.disabled = (i == equipped)
@@ -5587,10 +5595,10 @@ func refresh_skins() -> void:
 		row.add_child(b)
 		var rsb := glass_style(Color(0.35, 0.6, 0.95), Color(0.05, 0.07, 0.13, 0.78))
 		rsb.set_corner_radius_all(12)
-		rsb.content_margin_left = 10.0
-		rsb.content_margin_right = 10.0
-		rsb.content_margin_top = 6.0
-		rsb.content_margin_bottom = 6.0
+		rsb.content_margin_left = 12.0
+		rsb.content_margin_right = 12.0
+		rsb.content_margin_top = 8.0
+		rsb.content_margin_bottom = 8.0
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", rsb)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
