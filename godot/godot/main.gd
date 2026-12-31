@@ -5,8 +5,8 @@ extends Node3D
 const CHUNK_LEN := 40.0
 const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
-const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM", "CELESTIAL AQUA: STARFALL RIVER", "JUNGLE TEMPEST: CANOPY STORM"]
-const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE", "Celestial Aqua", "Jungle Tempest"]
+const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM", "CELESTIAL AQUA: STARFALL RIVER", "JUNGLE TEMPEST: CANOPY STORM", "CRYSTAL KINGDOM: PRISM SPIRES"]
+const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE", "Celestial Aqua", "Jungle Tempest", "Crystal Kingdom"]
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
@@ -127,7 +127,7 @@ var fb_lbl: Label = null
 var gsi = null
 var gsi_connected := false
 var gsi_busy := false
-var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
 var streak := 0
@@ -460,6 +460,7 @@ var LOOKS := [
 	[Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.05, 0.03), Color(0.45, 0.12, 0.06), 0.014, Color(1.0, 0.5, 0.4), 0.7, Color(1.0, 0.45, 0.25), 1.1, Color(1.0, 0.45, 0.1)],
 	[Color(0.02, 0.04, 0.16), Color(0.45, 0.98, 0.95), Color(0.06, 0.30, 0.42), Color(0.30, 0.60, 0.75), 0.009, Color(0.55, 0.80, 0.95), 0.9, Color(0.75, 0.90, 1.0), 0.9, Color(0.55, 0.95, 1.0)],
 	[Color(0.10, 0.22, 0.14), Color(0.42, 0.62, 0.34), Color(0.16, 0.34, 0.18), Color(0.30, 0.48, 0.30), 0.016, Color(0.55, 0.70, 0.50), 0.8, Color(0.85, 0.95, 0.75), 0.85, Color(0.60, 0.90, 0.45)],
+	[Color(0.05, 0.03, 0.13), Color(0.38, 0.30, 0.78), Color(0.10, 0.06, 0.24), Color(0.22, 0.15, 0.42), 0.011, Color(0.58, 0.58, 0.82), 0.80, Color(0.92, 0.90, 1.0), 0.85, Color(0.55, 0.95, 1.0)],
 ]
 var PLAYER_NAMES := ["Kenji", "Aiko", "Rahul", "Priya", "Lucas", "Sofia", "Mia", "Jonas", "Arjun", "Hana", "Noah", "Camila", "Yuki", "Ravi", "Emma", "Leo", "Sana", "Tomas", "Ananya", "Mateo", "Zoe", "Dev", "Ines", "Kai"]
 var PLAYER_CC := ["JP", "JP", "IN", "IN", "BR", "BR", "US", "DE", "IN", "JP", "US", "BR", "JP", "IN", "US", "DE", "IN", "DE", "IN", "BR", "US", "IN", "FR", "DE"]
@@ -577,7 +578,7 @@ func _ready() -> void:
 		starter_pu = pu_arg
 		wallet = maxi(wallet, 100)
 	if map_arg >= 0:
-		cur_map = clampi(map_arg, 0, 9)
+		cur_map = clampi(map_arg, 0, 10)
 	if mode_arg >= 0:
 		cur_mode = clampi(mode_arg, 0, MODES.size() - 1)
 	build_world()
@@ -626,7 +627,7 @@ func load_settings() -> void:
 		pads_on = bool(cf.get_value("g", "pads", false))
 		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
 		haptics_on = bool(cf.get_value("g", "haptics", true))
-		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 9)
+		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 10)
 		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, MODES.size() - 1)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
@@ -676,7 +677,7 @@ func load_settings() -> void:
 			country = "IN"
 	if not unlocked.has(0):
 		unlocked.append(0)
-	while best_map.size() < 10:
+	while best_map.size() < 11:
 		best_map.append(0)
 	while best_mode.size() < 13:
 		best_mode.append(0)
@@ -925,6 +926,11 @@ func water_mat() -> ShaderMaterial:
 		m.set_shader_parameter("c2", Color(0.19, 0.47, 0.37))
 		m.set_shader_parameter("spark_amt", 0.12)
 		m.set_shader_parameter("sky_hi", Color(0.13, 0.27, 0.20))
+	elif cur_map == 10:
+		m.set_shader_parameter("c1", Color(0.05, 0.09, 0.26))
+		m.set_shader_parameter("c2", Color(0.34, 0.72, 0.95))
+		m.set_shader_parameter("spark_amt", 0.45)
+		m.set_shader_parameter("sky_hi", Color(0.30, 0.26, 0.55))
 	return m
 
 
@@ -5091,7 +5097,7 @@ func refresh_maps() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	maps_box.add_child(grid)
-	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes", "Star pools, crystal shards, night river", "Canopy, vines, rain curtains, fireflies"]
+	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes", "Star pools, crystal shards, night river", "Canopy, vines, rain curtains, fireflies", "Crystal spires, arches, geodes, prism light"]
 	for i in range(8):
 		var cols: Array = map_colors(i)
 		var card := VBoxContainer.new()
@@ -7858,6 +7864,8 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	m.emission = Color(0.1, 0.3, 0.6)
 	if cur_map == 9:
 		m.emission = Color(0.05, 0.16, 0.08)
+	if cur_map == 10:
+		m.emission = Color(0.14, 0.10, 0.30)
 	mi.material_override = m
 	return mi
 
@@ -7871,6 +7879,8 @@ func map_cols(zn: int) -> Array:
 		return [Color(0.7, 0.78, 0.9), Color(0.65, 0.74, 0.88), Color(0.8, 0.62, 0.3), Color(0.35, 0.6, 0.9), Color(0.35, 0.6, 0.9), Color(0.8, 0.62, 0.3), Color(0.65, 0.74, 0.88), Color(0.7, 0.78, 0.9)]
 	if zn == 7:
 		return [Color(0.1, 0.08, 0.08), Color(0.2, 0.12, 0.1), Color(0.55, 0.18, 0.05), Color(0.9, 0.25, 0.05), Color(0.9, 0.25, 0.05), Color(0.55, 0.18, 0.05), Color(0.2, 0.12, 0.1), Color(0.1, 0.08, 0.08)]
+	if zn == 10:
+		return [Color(0.10, 0.08, 0.18), Color(0.16, 0.13, 0.26), Color(0.22, 0.18, 0.34), Color(0.30, 0.24, 0.45), Color(0.30, 0.24, 0.45), Color(0.22, 0.18, 0.34), Color(0.16, 0.13, 0.26), Color(0.10, 0.08, 0.18)]
 	if zn == 2:
 		return [Color(0.85, 0.5, 0.32), Color(0.9, 0.58, 0.36), Color(0.95, 0.75, 0.5), Color(0.1, 0.72, 0.85), Color(0.1, 0.72, 0.85), Color(0.95, 0.75, 0.5), Color(0.9, 0.58, 0.36), Color(0.85, 0.5, 0.32)]
 	if zn == 3:
@@ -7895,6 +7905,8 @@ func tun_cols() -> Array:
 		return [Color(0.3, 0.25, 0.8), Color(0.2, 0.7, 0.8)]
 	if cur_map == 9:
 		return [Color(0.10, 0.25, 0.14), Color(0.13, 0.30, 0.17)]
+	if cur_map == 10:
+		return [Color(0.22, 0.16, 0.42), Color(0.34, 0.26, 0.60)]
 	return [Color(0.2, 0.6, 1.0), Color(0.35, 0.75, 1.0)]
 
 
@@ -8126,7 +8138,7 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["d"] = 0.3
 			o["c"] = Color(0.7, 0.5, 0.3)
 		elif variety == 7:
-			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1), Color(0.45, 0.95, 1.0), Color(0.45, 0.85, 0.35)][clampi(cur_map - 4, 0, 5)]
+			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1), Color(0.45, 0.95, 1.0), Color(0.45, 0.85, 0.35), Color(0.80, 0.88, 1.0)][clampi(cur_map - 4, 0, 6)]
 			# body takes the map's own rock/ice tone instead of a hard near-black navy,
 			# so these blocks sit in the level instead of reading as placeholders
 			var rockc := bc.darkened(0.45)
@@ -8552,6 +8564,77 @@ func glow_box(ch: Node3D, size: Vector3, p: Vector3, c: Color) -> void:
 	add_box(ch, size, p, c, 2.5)
 
 
+func crystal_spire(ch: Node3D, base: Vector3, h: float, r: float, tilt: float, shade: float) -> void:
+	var col := Color(0.26 + shade, 0.22 + shade * 0.8, 0.52 + shade)
+	var body := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r * 0.30
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 5
+	cm.rings = 1
+	body.mesh = cm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.18
+	m.metallic = 0.25
+	body.material_override = m
+	body.position = base + Vector3(0, h * 0.5, 0)
+	body.rotation.z = tilt
+	body.visibility_range_end = 170.0
+	ch.add_child(body)
+	var tipm := MeshInstance3D.new()
+	var tc := CylinderMesh.new()
+	tc.top_radius = 0.0
+	tc.bottom_radius = r * 0.30
+	tc.height = h * 0.22
+	tc.radial_segments = 5
+	tc.rings = 1
+	tipm.mesh = tc
+	tipm.material_override = mat(Color(0.72, 0.88, 1.0), 0.5)
+	tipm.position = base + Vector3(-sin(tilt) * h, h + h * 0.11, 0)
+	tipm.rotation.z = tilt
+	tipm.visibility_range_end = 170.0
+	ch.add_child(tipm)
+	var glow := add_sphere(ch, r * 0.34, base + Vector3(-sin(tilt) * h * 1.3, h + h * 0.24, 0), Color(0.75, 0.95, 1.0))
+	glow.material_override = mat(Color(0.75, 0.95, 1.0), 2.6)
+	glow.visibility_range_end = 170.0
+	var basec := add_cyl(ch, r * 1.12, r * 1.02, h * 0.10, base + Vector3(0, h * 0.05, 0), Color(0.14, 0.12, 0.24))
+	basec.material_override = mat(Color(0.14, 0.12, 0.24), 0.0)
+
+
+var prism_shd: Shader
+
+
+func prism_shaft(ch: Node3D, base: Vector3, h: float, tilt: float, yaw: float) -> void:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.6, h)
+	q.mesh = qm
+	var sh := ShaderMaterial.new()
+	if prism_shd == null:
+		prism_shd = Shader.new()
+		prism_shd.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.60, 0.95, 1.0, 1.0);
+uniform float power = 0.20;
+void fragment() {
+	float x = abs(UV.x - 0.5) * 2.0;
+	float edge = smoothstep(1.0, 0.1, x);
+	float v = smoothstep(0.0, 0.85, UV.y);
+	ALBEDO = tint.rgb;
+	ALPHA = edge * v * power;
+}
+"""
+	sh.shader = prism_shd
+	q.material_override = sh
+	q.position = base + Vector3(0, h * 0.5, 0)
+	q.rotation.z = tilt
+	q.rotation.y = yaw
+	q.visibility_range_end = 100.0
+	ch.add_child(q)
+
+
 func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 	if zn == 4:
 		for i in range(4):
@@ -8720,6 +8803,40 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			fly.visibility_range_end = 70.0
 			fly.visibility_range_begin = 8.0
 			drifters.append({"n": fly, "x": fly.position.x, "ph": rng.randf() * 6.0})
+	elif zn == 10:
+		# giant faceted crystal spires: tapered body, cone tip, glowing point, darker base
+		for i in range(1):
+			var sz2 := z0 - 8.0 - float(i) * 16.0
+			for sd in [-1.0, 1.0]:
+				var hh := rng.randf_range(16.0, 32.0)
+				var rr := rng.randf_range(1.3, 2.6)
+				var px := curve(sz2) + float(sd) * rng.randf_range(17.0, 27.0)
+				crystal_spire(ch, Vector3(px, hgt(sz2), sz2), hh, rr, rng.randf_range(-0.10, 0.10), rng.randf_range(0.0, 0.14))
+		# crystal arch over the track
+		if idx % 2 == 0:
+			var az := z0 - 16.0
+			var ax := curve(az)
+			var ay := hgt(az)
+			for sx in [-9.0, 9.0]:
+				crystal_spire(ch, Vector3(ax + float(sx), ay, az), 8.0, 0.85, float(sx) * 0.004, 0.05)
+			var span := add_box(ch, Vector3(19.0, 0.8, 1.2), Vector3(ax, ay + 9.2, az), Color(0.55, 0.85, 1.0))
+			span.material_override = mat(Color(0.55, 0.85, 1.0), 1.8)
+		# glowing geode clusters at the track edge, big enough to read at 500 m
+		for i in range(1):
+			var gz2 := z0 - 12.0 - float(i) * 18.0
+			var gsd := 1.0 if idx % 2 == 0 else -1.0
+			var gx := curve(gz2) + gsd * rng.randf_range(4.9, 6.1)
+			var gbase := add_cyl(ch, 2.4, 2.0, 1.0, Vector3(gx, hgt(gz2) + 0.5, gz2), Color(0.16, 0.14, 0.28))
+			gbase.material_override = mat(Color(0.16, 0.14, 0.28), 0.0)
+			for k in range(4):
+				var gr := rng.randf_range(0.75, 1.2)
+				var geo := add_sphere(ch, gr, Vector3(gx + rng.randf_range(-1.1, 1.1), hgt(gz2) + 1.0 + gr, gz2 + rng.randf_range(-1.1, 1.1)), Color(0.70, 1.0, 1.0))
+				geo.material_override = mat(Color(0.70, 1.0, 1.0), 3.2)
+				geo.visibility_range_end = 130.0
+		# prism light shafts: thin additive cards, bright at the top and fading down
+		for i in range(2):
+			var lz := z0 - rng.randf_range(0.0, CHUNK_LEN)
+			prism_shaft(ch, Vector3(curve(lz) + rng.randf_range(-7.0, 7.0), hgt(lz) + 2.0, lz), rng.randf_range(14.0, 24.0), rng.randf_range(-0.26, 0.26), rng.randf_range(0.0, PI))
 	elif zn == 6:
 		for i in range(3):
 			var z := z0 - 5.0 - float(i) * 13.0
@@ -10292,6 +10409,7 @@ const ZONE_GRADE := [
 	Color(1.05, 0.94, 0.9),     # 7 Impossible
 	Color(0.94, 0.99, 1.06),    # 8 Celestial Aqua
 	Color(0.96, 1.02, 0.94),    # 9 Jungle Tempest
+	Color(0.97, 0.95, 1.07),    # 10 Crystal Kingdom
 ]
 const RAIN_GRADE := Color(0.78, 0.85, 1.0)
 
