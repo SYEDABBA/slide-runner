@@ -110,6 +110,7 @@ var speed_group_btns: Array = []
 var restart_btn: Button
 var cur_map := 0
 var map_arg := -1
+var skin_arg := -1
 var pu_arg := -1
 var mode_arg := -1
 var wallet := 0
@@ -486,7 +487,15 @@ var SKINS := [
 	{"n": "Sun Surfer", "body": Color(0.9, 0.7, 0.45), "belly": Color(1.0, 0.9, 0.7), "nose": Color(0.4, 0.2, 0.1), "ear": Color(0.9, 0.7, 0.45), "ring": Color(1.0, 0.8, 0.1), "stripe": Color(1.0, 0.6, 0.1), "trail": Color(1.0, 0.85, 0.3), "ears": 0, "gear": 3, "cost": 450, "how": "450 coins"},
 	{"n": "Mystic Kitsune", "body": Color(0.95, 0.93, 0.88), "belly": Color(1.0, 0.98, 0.95), "nose": Color(0.5, 0.2, 0.6), "ear": Color(0.95, 0.93, 0.88), "ring": Color(0.7, 0.3, 1.0), "stripe": Color(0.85, 0.6, 1.0), "trail": Color(0.8, 0.5, 1.0), "ears": 1, "gear": 4, "cost": 1300, "how": "1300 coins"},
 	{"n": "Royal Nomad", "body": Color(0.55, 0.35, 0.2), "belly": Color(0.85, 0.7, 0.5), "nose": Color(0.2, 0.1, 0.05), "ear": Color(0.55, 0.35, 0.2), "ring": Color(1.0, 0.7, 0.2), "stripe": Color(0.9, 0.6, 0.2), "trail": Color(1.0, 0.75, 0.35), "ears": 0, "gear": 5, "cost": 700, "how": "700 coins"},
-	{"n": "Robo-Scout", "body": Color(0.55, 0.6, 0.65), "belly": Color(0.75, 0.8, 0.85), "nose": Color(0.2, 1.0, 0.5), "ear": Color(0.5, 0.55, 0.6), "ring": Color(0.3, 1.0, 0.5), "stripe": Color(0.4, 1.0, 0.6), "trail": Color(0.4, 1.0, 0.6), "ears": 0, "gear": 6, "cost": 950, "how": "950 coins"}
+	{"n": "Robo-Scout", "body": Color(0.55, 0.6, 0.65), "belly": Color(0.75, 0.8, 0.85), "nose": Color(0.2, 1.0, 0.5), "ear": Color(0.5, 0.55, 0.6), "ring": Color(0.3, 1.0, 0.5), "stripe": Color(0.4, 1.0, 0.6), "trail": Color(0.4, 1.0, 0.6), "ears": 0, "gear": 6, "cost": 950, "how": "950 coins"},
+	{"n": "Aqua Dragon", "body": Color(0.06, 0.42, 0.58), "belly": Color(0.62, 0.95, 0.92), "nose": Color(0.95, 0.75, 0.25), "ear": Color(0.10, 0.62, 0.72), "ring": Color(0.15, 0.85, 0.95), "stripe": Color(0.55, 1.0, 0.95), "trail": Color(0.35, 0.95, 1.0), "ears": 0, "gear": 0, "prem": 0, "cost": -1, "dia": 250, "how": "250 diamonds"},
+	{"n": "Galaxy Mole", "body": Color(0.14, 0.10, 0.34), "belly": Color(0.55, 0.42, 0.85), "nose": Color(0.95, 0.55, 0.95), "ear": Color(0.20, 0.14, 0.42), "ring": Color(0.45, 0.35, 1.0), "stripe": Color(0.95, 0.85, 1.0), "trail": Color(0.70, 0.60, 1.0), "ears": 0, "gear": 0, "prem": 1, "cost": -1, "dia": 250, "how": "250 diamonds"},
+	{"n": "Royal Penguin", "body": Color(0.10, 0.12, 0.18), "belly": Color(0.97, 0.97, 1.0), "nose": Color(1.0, 0.62, 0.12), "ear": Color(0.10, 0.12, 0.18), "ring": Color(0.95, 0.80, 0.20), "stripe": Color(1.0, 0.92, 0.55), "trail": Color(0.90, 0.95, 1.0), "ears": 0, "gear": 0, "prem": 2, "cost": -1, "dia": 250, "how": "250 diamonds"},
+	{"n": "Cyber Ninja Mole", "body": Color(0.10, 0.11, 0.16), "belly": Color(0.30, 0.36, 0.45), "nose": Color(0.2, 0.95, 1.0), "ear": Color(0.10, 0.11, 0.16), "ring": Color(0.15, 0.95, 1.0), "stripe": Color(0.9, 0.15, 0.35), "trail": Color(0.2, 0.95, 1.0), "ears": 0, "gear": 0, "prem": 3, "cost": -1, "dia": 250, "how": "250 diamonds"},
+	{"n": "Golden Emperor", "body": Color(0.88, 0.70, 0.22), "belly": Color(1.0, 0.94, 0.70), "nose": Color(0.75, 0.45, 0.15), "ear": Color(0.92, 0.76, 0.28), "ring": Color(1.0, 0.85, 0.25), "stripe": Color(1.0, 0.96, 0.75), "trail": Color(1.0, 0.88, 0.40), "ears": 0, "gear": 0, "prem": 4, "cost": -1, "dia": 300, "how": "300 diamonds"},
+	{"n": "Crystal Guardian", "body": Color(0.30, 0.36, 0.52), "belly": Color(0.72, 0.92, 1.0), "nose": Color(0.55, 1.0, 0.95), "ear": Color(0.34, 0.42, 0.60), "ring": Color(0.45, 0.90, 1.0), "stripe": Color(0.85, 1.0, 1.0), "trail": Color(0.60, 0.95, 1.0), "ears": 0, "gear": 0, "prem": 5, "cost": -1, "dia": 300, "how": "300 diamonds"},
+	{"n": "Tropical Explorer", "body": Color(0.72, 0.52, 0.28), "belly": Color(0.98, 0.90, 0.72), "nose": Color(0.85, 0.55, 0.35), "ear": Color(0.62, 0.44, 0.24), "ring": Color(0.30, 0.75, 0.45), "stripe": Color(0.95, 0.85, 0.35), "trail": Color(0.55, 0.95, 0.55), "ears": 0, "gear": 0, "prem": 6, "cost": -1, "dia": 250, "how": "250 diamonds"},
+	{"n": "Shadow Phantom", "body": Color(0.07, 0.06, 0.12), "belly": Color(0.16, 0.14, 0.22), "nose": Color(0.85, 0.20, 0.95), "ear": Color(0.07, 0.06, 0.12), "ring": Color(0.55, 0.15, 0.85), "stripe": Color(0.35, 0.10, 0.55), "trail": Color(0.75, 0.30, 1.0), "ears": 0, "gear": 0, "prem": 7, "cost": -1, "dia": 350, "how": "350 diamonds"},
 ]
 const PM := [0.72, 1.0, 1.4]
 const MAXS := [55.0, 75.0, 100.0]
@@ -571,6 +580,8 @@ func _ready() -> void:
 			start_idx = int(a.substr(11))
 		if a.begins_with("--shotat="):
 			shot_at = float(a.substr(9))
+		if a.begins_with("--skin="):
+			skin_arg = int(a.substr(7))
 	api = APIManager.new()
 	api.load_queue()
 	load_best()
@@ -582,6 +593,11 @@ func _ready() -> void:
 	if pu_arg >= 0:
 		starter_pu = pu_arg
 		wallet = maxi(wallet, 100)
+	if skin_arg >= 0:
+		equipped = clampi(skin_arg, 0, SKINS.size() - 1)
+		view_pre = -1
+		if player != null:
+			apply_skin()
 	if map_arg >= 0:
 		cur_map = clampi(map_arg, 0, 11)
 	if mode_arg >= 0:
@@ -1505,6 +1521,176 @@ func apply_skin() -> void:
 		tip.material_override = mat(Color(0.2, 1.0, 0.5), 2.0)
 		ear_nodes.append(tip)
 		ear_nodes.append(add_box(rig, Vector3(0.4, 0.3, 0.1), Vector3(0, 0.7, -0.5), Color(0.3, 0.35, 0.4)))
+	var pm_id: int = int(sk.get("prem", -1))
+	var bsc := Vector3(1.0, 0.9, 1.0)
+	var hsc := Vector3.ONE
+	match pm_id:
+		0:
+			bsc = Vector3(1.06, 0.92, 1.14)
+		1:
+			bsc = Vector3(1.0, 0.94, 1.0)
+			hsc = Vector3(1.02, 1.02, 1.02)
+		2:
+			bsc = Vector3(1.10, 1.0, 1.02)
+			hsc = Vector3(0.94, 0.94, 0.94)
+		3:
+			bsc = Vector3(1.0, 0.94, 1.0)
+		4:
+			bsc = Vector3(1.08, 0.96, 1.04)
+		5:
+			bsc = Vector3(1.04, 0.98, 1.02)
+		6:
+			bsc = Vector3(1.02, 0.98, 1.06)
+		7:
+			bsc = Vector3(0.96, 1.02, 1.0)
+			hsc = Vector3(1.04, 1.04, 1.04)
+	body_a.scale = bsc
+	head_a.scale = hsc
+	if pm_id >= 0:
+		premium_parts(pm_id, sk)
+
+
+func premium_parts(mid: int, sk: Dictionary) -> void:
+	var acc: Color = sk["stripe"]
+	var acc2: Color = sk["nose"]
+	var dark := Color(0.08, 0.08, 0.12)
+	match mid:
+		0:
+			# Aqua Dragon: head horns, dorsal spines, tail fin, snout, cheek fins
+			for sd in [-1.0, 1.0]:
+				var horn := add_cyl(rig, 0.09, 0.0, 0.48, Vector3(float(sd) * 0.26, 1.68, 0.02), acc)
+				horn.rotation.z = -float(sd) * 0.30
+				ear_nodes.append(horn)
+				var cheek := add_box(rig, Vector3(0.26, 0.08, 0.18), Vector3(float(sd) * 0.40, 1.12, 0.06), acc)
+				cheek.rotation.y = float(sd) * 0.5
+				ear_nodes.append(cheek)
+			for i in range(3):
+				var spn := add_cyl(rig, 0.13 - float(i) * 0.02, 0.0, 0.44 - float(i) * 0.07, Vector3(0, 1.02 - float(i) * 0.22, 0.46), acc)
+				spn.rotation.x = -0.55
+				ear_nodes.append(spn)
+			var tailf := add_box(rig, Vector3(0.62, 0.08, 0.36), Vector3(0, 0.46, 0.68), acc)
+			tailf.rotation.x = -0.45
+			ear_nodes.append(tailf)
+			var snout := add_cyl(rig, 0.15, 0.05, 0.30, Vector3(0, 1.05, -0.52), sk["belly"])
+			snout.rotation.x = PI * 0.5
+			ear_nodes.append(snout)
+		1:
+			# Galaxy Mole: antenna with a glowing orb, flat halo ring, star specks
+			var ant2 := add_cyl(rig, 0.022, 0.022, 0.34, Vector3(0.18, 1.72, 0.0), Color(0.55, 0.5, 0.65))
+			ear_nodes.append(ant2)
+			var orb := add_sphere(rig, 0.075, Vector3(0.18, 1.92, 0.0), Color(0.85, 0.75, 1.0))
+			orb.material_override = mat(Color(0.85, 0.75, 1.0), 2.6)
+			ear_nodes.append(orb)
+			var halo := add_cyl(rig, 0.36, 0.30, 0.035, Vector3(0, 1.62, 0), Color(0.75, 0.55, 1.0))
+			halo.material_override = mat(Color(0.75, 0.55, 1.0), 1.6)
+			ear_nodes.append(halo)
+			var stars := [Vector3(-0.30, 0.95, -0.38), Vector3(0.26, 0.78, -0.42), Vector3(-0.18, 0.52, -0.44), Vector3(0.34, 1.06, -0.24), Vector3(-0.40, 0.66, -0.16), Vector3(0.10, 0.40, -0.40)]
+			for sp in stars:
+				var st2 := add_sphere(rig, 0.035, sp, Color(1.0, 0.95, 1.0))
+				st2.material_override = mat(Color(1.0, 0.95, 1.0), 2.4)
+				ear_nodes.append(st2)
+		2:
+			# Royal Penguin: beak, white belly patch, flippers, crown, feet
+			var beak := add_cyl(rig, 0.11, 0.0, 0.24, Vector3(0, 1.10, -0.50), acc2)
+			beak.rotation.x = PI * 0.5
+			ear_nodes.append(beak)
+			var patch := add_sphere(rig, 0.44, Vector3(0, 0.60, -0.14), sk["belly"], Vector3(0.80, 0.88, 0.46))
+			ear_nodes.append(patch)
+			for sd2 in [-1.0, 1.0]:
+				var flip := add_box(rig, Vector3(0.10, 0.52, 0.30), Vector3(float(sd2) * 0.60, 0.62, 0.04), sk["body"])
+				flip.rotation.z = float(sd2) * 0.22
+				ear_nodes.append(flip)
+				var foot := add_box(rig, Vector3(0.22, 0.07, 0.30), Vector3(float(sd2) * 0.22, 0.20, -0.28), acc2)
+				ear_nodes.append(foot)
+			for ck in range(3):
+				var spike := add_cyl(rig, 0.07, 0.0, 0.18, Vector3((float(ck) - 1.0) * 0.14, 1.66, -0.04), acc)
+				ear_nodes.append(spike)
+		3:
+			# Cyber Ninja Mole: helmet, glowing visor, shoulder pads, katana, belt
+			var helm := add_sphere(rig, 0.42, Vector3(0, 1.24, 0.02), sk["body"], Vector3(1.04, 0.98, 1.04))
+			ear_nodes.append(helm)
+			var visor2 := add_box(rig, Vector3(0.52, 0.12, 0.06), Vector3(0, 1.26, -0.42), Color(0.2, 0.95, 1.0))
+			visor2.material_override = mat(Color(0.2, 0.95, 1.0), 2.4)
+			ear_nodes.append(visor2)
+			for sd3 in [-1.0, 1.0]:
+				var pad := add_box(rig, Vector3(0.26, 0.14, 0.34), Vector3(float(sd3) * 0.50, 1.00, 0.0), dark)
+				pad.rotation.z = -float(sd3) * 0.18
+				ear_nodes.append(pad)
+			var blade := add_box(rig, Vector3(0.05, 0.92, 0.05), Vector3(0.30, 1.06, 0.44), Color(0.85, 0.90, 1.0))
+			blade.rotation.z = 0.52
+			ear_nodes.append(blade)
+			var hilt := add_box(rig, Vector3(0.07, 0.22, 0.07), Vector3(0.06, 0.62, 0.44), acc)
+			hilt.rotation.z = 0.52
+			ear_nodes.append(hilt)
+			var belt := add_box(rig, Vector3(0.92, 0.10, 0.72), Vector3(0, 0.50, 0.05), acc)
+			ear_nodes.append(belt)
+		4:
+			# Golden Emperor: crown with spikes, cape, medallion, collar
+			var band := add_cyl(rig, 0.30, 0.34, 0.14, Vector3(0, 1.66, -0.02), acc)
+			band.material_override = mat(acc, 1.4)
+			ear_nodes.append(band)
+			for ck2 in range(5):
+				var pk := add_cyl(rig, 0.055, 0.0, 0.20, Vector3((float(ck2) - 2.0) * 0.12, 1.80, -0.02), acc)
+				pk.material_override = mat(acc, 1.4)
+				ear_nodes.append(pk)
+			var cape := add_box(rig, Vector3(0.94, 0.86, 0.07), Vector3(0, 0.68, 0.52), Color(0.62, 0.08, 0.14))
+			cape.rotation.x = 0.16
+			ear_nodes.append(cape)
+			var med := add_sphere(rig, 0.10, Vector3(0, 0.94, -0.46), acc)
+			med.material_override = mat(acc, 2.0)
+			ear_nodes.append(med)
+			var collar := add_box(rig, Vector3(1.02, 0.12, 0.56), Vector3(0, 1.00, 0.04), acc)
+			ear_nodes.append(collar)
+		5:
+			# Crystal Guardian: shoulder and back shards, chest gem, helm ridge
+			var spots := [Vector3(-0.46, 1.16, 0.06), Vector3(0.46, 1.16, 0.06), Vector3(0, 1.10, 0.48)]
+			for sp2 in spots:
+				var shard := add_cyl(rig, 0.13, 0.0, 0.62, sp2, Color(0.60, 0.95, 1.0))
+				shard.rotation.z = (sp2.x) * 0.5
+				shard.material_override = mat(Color(0.60, 0.95, 1.0), 2.2)
+				ear_nodes.append(shard)
+			var gem := add_sphere(rig, 0.12, Vector3(0, 0.90, -0.48), Color(0.70, 1.0, 1.0))
+			gem.material_override = mat(Color(0.70, 1.0, 1.0), 2.6)
+			ear_nodes.append(gem)
+			var ridge := add_box(rig, Vector3(0.10, 0.34, 0.52), Vector3(0, 1.44, -0.10), Color(0.65, 0.95, 1.0))
+			ridge.material_override = mat(Color(0.65, 0.95, 1.0), 1.8)
+			ear_nodes.append(ridge)
+		6:
+			# Tropical Explorer: safari hat, backpack, necklace, shorts
+			var brim := add_cyl(rig, 0.44, 0.44, 0.05, Vector3(0, 1.54, 0), Color(0.82, 0.72, 0.48))
+			ear_nodes.append(brim)
+			var crown2 := add_cyl(rig, 0.26, 0.24, 0.20, Vector3(0, 1.64, 0), Color(0.86, 0.76, 0.52))
+			ear_nodes.append(crown2)
+			var bandh := add_cyl(rig, 0.27, 0.27, 0.05, Vector3(0, 1.57, 0), Color(0.45, 0.32, 0.18))
+			ear_nodes.append(bandh)
+			var pack := add_box(rig, Vector3(0.52, 0.52, 0.32), Vector3(0, 0.78, 0.50), Color(0.42, 0.32, 0.20))
+			ear_nodes.append(pack)
+			for sd4 in [-1.0, 1.0]:
+				var strap := add_box(rig, Vector3(0.09, 0.62, 0.06), Vector3(float(sd4) * 0.26, 0.92, -0.34), Color(0.36, 0.27, 0.17))
+				strap.rotation.x = 0.12
+				ear_nodes.append(strap)
+			for nk in range(3):
+				var bead := add_sphere(rig, 0.055, Vector3((float(nk) - 1.0) * 0.16, 1.02 - absf(float(nk) - 1.0) * 0.05, -0.44), Color(0.30, 0.80, 0.45))
+				ear_nodes.append(bead)
+			var shorts := add_cyl(rig, 0.58, 0.60, 0.20, Vector3(0, 0.34, 0.02), Color(0.55, 0.48, 0.32))
+			ear_nodes.append(shorts)
+		7:
+			# Shadow Phantom: hood, floating scarf, wisp tail, glowing eyes
+			var hood := add_sphere(rig, 0.47, Vector3(0, 1.22, 0.10), Color(0.17, 0.13, 0.26), Vector3(1.06, 1.02, 1.06))
+			ear_nodes.append(hood)
+			var scarf := add_box(rig, Vector3(0.72, 0.11, 0.14), Vector3(0, 1.02, 0.44), Color(0.62, 0.20, 0.90))
+			ear_nodes.append(scarf)
+			var scarf2 := add_box(rig, Vector3(0.26, 0.10, 0.12), Vector3(0.34, 1.06, 0.60), Color(0.52, 0.16, 0.80))
+			scarf2.rotation.z = 0.35
+			ear_nodes.append(scarf2)
+			for i2 in range(2):
+				var wisp := add_cyl(rig, 0.18 - float(i2) * 0.05, 0.0, 0.42, Vector3((float(i2) - 0.5) * 0.30, 0.42 - float(i2) * 0.10, 0.44), Color(0.14, 0.10, 0.20))
+				wisp.rotation.x = -0.7
+				ear_nodes.append(wisp)
+			for sd5 in [-1.0, 1.0]:
+				var eyeg := add_sphere(rig, 0.088, Vector3(float(sd5) * 0.15, 1.35, -0.37), Color(0.85, 0.25, 1.0))
+				eyeg.material_override = mat(Color(0.85, 0.25, 1.0), 2.8)
+				ear_nodes.append(eyeg)
 
 
 func build_ui() -> void:
