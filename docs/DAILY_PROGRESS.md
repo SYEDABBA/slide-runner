@@ -65,3 +65,4 @@ showing runner metrics, fake MIC button in the open world, MODE_COL out-of-bound
 
 Remaining: maps 9-12 (Celestial Aqua,
 Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work in the 30-day spec.
+| 0.12.47 | 77 | 31 Dec 2026 | Map 11 Crystal Kingdom first build: tapered faceted spires with glow tips, crystal arch, geode clusters at the track edge, prism light shafts; perf 19.2-20.4 ms |
