@@ -1,6 +1,6 @@
 {
-  "version": "0.12.40",
-  "code": 70,
+  "version": "0.12.41",
+  "code": 71,
   "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
-  "note": "Boss Rush mode is in. Update to play it."
+  "note": "Boss Rush balance: boss now goes down in about a minute."
 }
