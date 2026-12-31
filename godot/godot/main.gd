@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 70
+const APP_CODE := 71
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -7195,11 +7195,11 @@ func update_play(delta: float) -> void:
 		boss_follow()
 		boss_atk_t -= delta
 		if boss_atk_t <= 0.0:
-			boss_atk_t = maxf(1.1, 2.6 - mode_t * 0.02)
+			boss_atk_t = maxf(1.0, 2.0 - mode_t * 0.02)
 			spawn_strike(true, lim)
 		boss_core_t -= delta
 		if boss_core_t <= 0.0:
-			boss_core_t = 2.4
+			boss_core_t = 2.6
 			spawn_boss_core(lim)
 		update_boss_cores(delta)
 		if boss_bar != null:
@@ -8630,8 +8630,8 @@ func boss_follow() -> void:
 
 
 func spawn_boss_core(lim: float) -> void:
-	var z := player.position.z - 46.0
-	var uu := clampf(u + rng.randf_range(-3.2, 3.2), -lim, lim)
+	var z := player.position.z - 26.0
+	var uu := clampf(u + rng.randf_range(-1.2, 1.2), -lim, lim)
 	var core := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.72
@@ -8652,16 +8652,18 @@ func update_boss_cores(delta: float) -> void:
 			continue
 		c["t"] = float(c["t"]) + delta
 		nd.rotation.y += delta * 3.0
+		if absf(u - float(c["u"])) < 5.0:
+			c["u"] = move_toward(float(c["u"]), u, delta * 6.0)
 		nd.position = wpos(float(c["u"]), float(c["z"]), 1.5 + 0.25 * sin(float(c["t"]) * 4.0))
 		var dz := absf(pz - float(c["z"]))
 		var du := absf(u - float(c["u"]))
-		if dz < 2.4 and du < 1.9:
-			boss_hp = maxi(0, boss_hp - 12)
+		if dz < 3.2 and du < 3.0:
+			boss_hp = maxi(0, boss_hp - 4)
 			coins += 25
 			smashed += 1
 			add_combo(2)
 			play_sfx("coin")
-			call_out("CORE HIT!  -12", 8, 4)
+			call_out("CORE HIT!  -4", 8, 4)
 			nd.queue_free()
 			continue
 		if dz > 70.0:
@@ -8685,7 +8687,7 @@ func clear_strikes() -> void:
 func spawn_strike(meteor: bool, lim: float) -> void:
 	# land the strike where the player will be when the 1.4 s telegraph runs out, not far ahead of it
 	var z := player.position.z - speed * 1.4
-	var uu := clampf(u_target + rng.randf_range(-1.4, 1.4), -lim, lim)
+	var uu := clampf(u + rng.randf_range(-1.0, 1.0), -lim, lim)
 	var p := wpos(uu, z, 0.1)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
