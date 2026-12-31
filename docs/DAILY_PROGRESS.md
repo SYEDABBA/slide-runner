@@ -72,3 +72,4 @@ Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work
 | 0.12.51 | 81 | 31 Dec 2026 | SFX bus -4 dB trim: clipping gone (was 1057 samples at 0 dB from stacked SFX, music-only peaks at -20.2 dB). Music untouched. |
 | 0.12.52 | 82 | 31 Dec 2026 | 8 premium skins with their own geometry (horns/spines, halo+stars, beak+flippers+crown, helmet+visor+katana, crown+cape+medallion, shards+gem, hat+backpack, hood+scarf), --skin=N debug arg for captures |
 | 0.12.53 | 83 | 31 Dec 2026 | Premium skin readability pass: Galaxy Mole antenna orb + halo enlarged and recoloured, Crystal Guardian shards moved outboard so both read in one frame |
+| 0.12.54 | 84 | 31 Dec 2026 | Time Attack depth: checkpoint arches every 200 m (+1.5 s), speed gates every 80 m (+1 s and a short boost), and bronze/silver/gold medals at 300/550/800 m shown on the HUD and on the result card |
