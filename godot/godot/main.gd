@@ -69,6 +69,8 @@ var sfx: Dictionary = {}
 var sfx_players: Array = []
 var sfx_i := 0
 var music: AudioStreamPlayer
+var amb: AudioStreamPlayer
+var amb_zone := -1
 
 var autotest := false
 var auto_t := 0.0
@@ -1063,6 +1065,7 @@ func set_zone_look(z: int, _t: float) -> void:
 	if petals:
 		var m := petals.material_override as StandardMaterial3D
 		m.albedo_color = pc
+	amb_update(z)
 	gfx_zone(z)
 
 
@@ -6096,6 +6099,65 @@ func synth(f0: float, f1: float, dur: float, vol: float, noise: float, rate := 2
 		var s := sin(ph * TAU) * (1.0 - noise) + (rng.randf() * 2.0 - 1.0) * noise
 		d.encode_s16(i * 2, int(clampf(s * env_a * vol, -1.0, 1.0) * 32000.0))
 	return make_wav(d, rate)
+
+
+func amb_stream(zn: int) -> AudioStreamWAV:
+	var sr := 22050
+	var dur := 4.0
+	var n := int(sr * dur)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 7717 + zn
+	var lp := 0.0
+	for i in range(n):
+		var t := float(i) / float(sr)
+		var white := r2.randf_range(-1.0, 1.0)
+		lp = lp * 0.93 + white * 0.07
+		var v := 0.0
+		match zn:
+			11:
+				# ocean: slow swell over filtered noise, plus a soft wash
+				v = lp * (0.50 + 0.50 * sin(t * TAU * 0.13)) + 0.06 * sin(t * TAU * 90.0) * (0.5 + 0.5 * sin(t * TAU * 0.21))
+			10:
+				# crystal: quiet airy hiss with a high shimmer
+				v = lp * 0.45 + 0.05 * sin(t * TAU * 660.0) + 0.04 * sin(t * TAU * 990.0)
+			9:
+				# jungle: rain hiss with a low canopy rumble
+				v = lp * 0.65 + 0.05 * sin(t * TAU * 120.0)
+			8:
+				# celestial: soft star wash
+				v = lp * 0.40 + 0.05 * sin(t * TAU * 520.0)
+			_:
+				v = lp * 0.35
+		var s16 := int(clampf(v, -1.0, 1.0) * 11000.0)
+		data.encode_s16(i * 2, s16)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = sr
+	w.stereo = false
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	return w
+
+
+func amb_update(zn: int) -> void:
+	if amb == null:
+		amb = AudioStreamPlayer.new()
+		amb.volume_db = -28.0
+		add_child(amb)
+	if not music_on:
+		if amb.playing:
+			amb.stop()
+		return
+	if amb_zone == zn and amb.playing:
+		return
+	amb_zone = zn
+	amb.stream = amb_stream(zn)
+	amb.volume_db = -28.0
+	amb.play()
 
 
 func build_audio() -> void:
