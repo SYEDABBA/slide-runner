@@ -70,3 +70,4 @@ Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work
 | 0.12.49 | 79 | 31 Dec 2026 | Map 12 polish (titan contrast, wave faces, lightning) + map 11 geode shading |
 | 0.12.50 | 80 | 31 Dec 2026 | Per-map ambience layers under the existing music (music untouched); docs refresh shipped as commit e7086e2 |
 | 0.12.51 | 81 | 31 Dec 2026 | SFX bus -4 dB trim: clipping gone (was 1057 samples at 0 dB from stacked SFX, music-only peaks at -20.2 dB). Music untouched. |
+| 0.12.52 | 82 | 31 Dec 2026 | 8 premium skins with their own geometry (horns/spines, halo+stars, beak+flippers+crown, helmet+visor+katana, crown+cape+medallion, shards+gem, hat+backpack, hood+scarf), --skin=N debug arg for captures |
