@@ -25,6 +25,7 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 | 0.12.43 | 73 | v0.12.43 | Map 9 Celestial Aqua: night river, aqua water, crystal shard pillars, star pools (procedural, no third-party assets); fixed the obstacle colour table going out of bounds for a ninth map |
 | 0.12.44 | 74 | v0.12.44 | Map 9 Celestial Aqua finished: floating islands (16-40 m, aqua tops, crystal shards), waterfalls (24 m sheet off a cliff lip, splash pool and mist, spawned 55 m ahead near the track), crystal bridges across the track. Process time 21.9 ms before / 21.7 ms after, so no measurable cost |
 | 0.12.45 | 75 | v0.12.45 | Map 10 Jungle Tempest: canopy, hanging vines, rain curtains, fireflies, green water. Process time 23.1 ms vs 21.7 ms on Celestial Aqua after trimming canopy/vines/rain/fireflies |
+| 0.12.46 | 76 | v0.12.46 | Map 10 Jungle Tempest visual rework: layered canopy, thin oval leaves on thin stems, thin transparent slanted rain, river on both sides with a shoreline band, deeper green-teal water, fireflies, jungle-green tunnel (was blue), hazard blocks with bands. Process time 20.6 ms median (seed 29, 11 samples, 160x284) vs 20.3-21.1 ms on the shipped 0.12.45 |
 
 ## Mode 11 (Boss Rush) - done
 
