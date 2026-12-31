@@ -23,6 +23,7 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 | 0.12.41 | 71 | v0.12.41 | Boss Rush balance: cores 4 HP each every 2.6 s, spawned 26 m ahead and drifting to the player (25/26 collected), strikes every 2.0 s aimed at the player |
 | 0.12.42 | 72 | v0.12.42 | Mode 12 Time Attack (40 s clock, +0.03 s per coin, +1 s per 250 m, score = distance + 2x coins) and Mode 13 Treasure Hunt (five chests, 50/75/100/125/150 coin payouts, boost per chest) |
 | 0.12.43 | 73 | v0.12.43 | Map 9 Celestial Aqua: night river, aqua water, crystal shard pillars, star pools (procedural, no third-party assets); fixed the obstacle colour table going out of bounds for a ninth map |
+| 0.12.44 | 74 | v0.12.44 | Map 9 Celestial Aqua finished: floating islands (16-40 m, aqua tops, crystal shards), waterfalls (24 m sheet off a cliff lip, splash pool and mist, spawned 55 m ahead near the track), crystal bridges across the track. Process time 21.9 ms before / 21.7 ms after, so no measurable cost |
 
 ## Mode 11 (Boss Rush) - done
 
