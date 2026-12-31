@@ -205,6 +205,9 @@ var ta_medal := ""
 var th_chests := 0
 var th_t := 0.0
 var th_nodes: Array = []
+var th_br: Array = []
+var th_br_next := 150.0
+var th_short := 0
 var best_mode: Array = [0, 0, 0, 0, 0]
 var bots: Array = []
 var race_z0 := 0.0
@@ -7586,7 +7589,7 @@ func update_play(delta: float) -> void:
 	elif mode_run == 11:
 		hud_mode.text = "TIME %.1f   %d m   %s" % [maxf(0.0, ta_time), int(dist), ta_medal if ta_medal != "" else "%d m to BRONZE" % maxi(0, 300 - int(dist))]
 	elif mode_run == 12:
-		hud_mode.text = "CHEST %d/5   %d m" % [th_chests, int(dist)]
+		hud_mode.text = "CHEST %d/5   %d m%s" % [th_chests, int(dist), ("   SC %d" % th_short) if th_short > 0 else ""]
 	if combo >= 2:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
@@ -9286,6 +9289,13 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 func th_start() -> void:
 	th_chests = 0
 	th_t = 2.0
+	th_short = 0
+	th_br_next = 150.0
+	for b in th_br:
+		var bg = b["grp"]
+		if bg != null and is_instance_valid(bg):
+			bg.queue_free()
+	th_br.clear()
 	for c in th_nodes:
 		var nd = c["n"]
 		if nd != null and is_instance_valid(nd):
@@ -9301,7 +9311,118 @@ func th_spawn() -> void:
 	th_nodes.append({"n": box, "lid": lid, "u": uu, "z": z, "t": 0.0})
 
 
+func th_branch_free() -> void:
+	for b in th_br:
+		var bg = b["grp"]
+		if bg != null and is_instance_valid(bg):
+			bg.queue_free()
+	th_br.clear()
+
+
+func th_spawn_branch() -> void:
+	var side := 1.0 if rng.randf() < 0.5 else -1.0
+	var z0 := player.position.z - 40.0
+	# slide the fork along the track until both the mouth and the far end sit in the open
+	var placed := false
+	for k in range(14):
+		var cand := player.position.z - 40.0 - float(k) * 10.0
+		if not is_tunnel(idx_of(cand)) and not is_tunnel(idx_of(cand - 104.0)):
+			z0 = cand
+			placed = true
+			break
+	if not placed:
+		return
+	var grp := Node3D.new()
+	add_child(grp)
+	var lane := Color(0.30, 1.0, 0.50)
+	var lip := Color(0.92, 1.0, 0.96)
+	# the lane leaves the main track near the centre and slides out to the side, so the fork reads
+	for i in range(18):
+		var zz := z0 - float(i) * 6.0
+		var ramp := clampf(float(i) / 5.0, 0.0, 1.0)
+		var uu := side * lerpf(1.0, 5.9, ramp)
+		var yaw := atan2(curve(zz - 1.0) - curve(zz + 1.0), 2.0) + side * (1.0 - ramp) * 0.42
+		var tile := add_box(grp, Vector3(5.0, 0.22, 6.6), wpos(uu, zz, 0.14), lane, 1.1)
+		tile.rotation.y = yaw
+		for e in [-1.0, 1.0]:
+			var edge := add_box(grp, Vector3(0.40, 0.40, 6.6), wpos(uu + float(e) * 2.6, zz, 0.26), lip, 1.8)
+			edge.rotation.y = yaw
+		if i % 2 == 0:
+			var chev := add_box(grp, Vector3(1.7, 0.40, 1.7), wpos(uu, zz, 0.40), lip, 1.6)
+			chev.rotation.y = yaw + PI * 0.25
+	# big ground arrow at the mouth of the fork
+	for k in range(4):
+		var az := z0 + 6.0 - float(k) * 3.2
+		var arrow := add_box(grp, Vector3(1.4, 0.30, 3.0), wpos(side * (0.6 + float(k) * 0.9), az, 0.30), lip, 1.8)
+		arrow.rotation.y = side * 0.35
+	# sign post with a green arrow head
+	var post := add_cyl(grp, 0.40, 0.40, 7.4, wpos(side * 3.2, z0 + 8.0, 3.7), Color(1.0, 0.85, 0.20))
+	post.material_override = mat(Color(1.0, 0.85, 0.20), 1.8)
+	var shaft := add_box(grp, Vector3(3.4, 0.6, 0.30), wpos(side * 4.2, z0 + 8.0, 7.6), lane)
+	shaft.material_override = mat(lane, 2.6)
+	var head := add_box(grp, Vector3(1.2, 1.2, 0.30), wpos(side * 6.0, z0 + 8.0, 7.6), lane)
+	head.rotation.z = PI * 0.25
+	head.material_override = mat(lane, 2.6)
+	for j in range(2):
+		var cz := z0 - 26.0 - float(j) * 32.0
+		var cu := side * 5.9
+		var box := add_box(self, Vector3(1.3, 1.3, 1.3), wpos(cu, cz, 1.3), Color(0.95, 0.72, 0.22), 1.6)
+		var lid := add_box(self, Vector3(1.5, 0.25, 1.5), wpos(cu, cz, 2.1), Color(1.0, 0.88, 0.45), 2.4)
+		th_nodes.append({"n": box, "lid": lid, "u": cu, "z": cz, "t": 0.0})
+	th_br.append({"grp": grp, "z0": z0, "z1": z0 - 104.0, "side": side, "done": false})
+
+
+func th_branch_tick() -> void:
+	if dist >= th_br_next:
+		th_br_next += 240.0
+		th_spawn_branch()
+	# keep the fork lane clear: no obstacles on the branch side inside the fork window
+	var keepo: Array = []
+	for o in obstacles:
+		var drop := false
+		for b in th_br:
+			if bool(b["done"]):
+				continue
+			var oz: float = float(o["z"])
+			if oz <= float(b["z0"]) + 10.0 and oz >= float(b["z1"]) - 6.0 and float(o["u"]) * float(b["side"]) > 2.0:
+				drop = true
+				break
+		if drop:
+			if o.has("n") and is_instance_valid(o["n"]):
+				o["n"].queue_free()
+			continue
+		keepo.append(o)
+	obstacles = keepo
+	var pz := player.position.z
+	var keep: Array = []
+	for b in th_br:
+		if bool(b["done"]):
+			continue
+		if pz <= float(b["z1"]):
+			b["done"] = true
+			var on_branch: bool = (u * float(b["side"])) > 3.2
+			if on_branch:
+				th_short += 1
+				dist += 35.0
+				player.position.z -= 35.0
+				coins += 40
+				add_combo(4)
+				boost_t = maxf(boost_t, 1.4)
+				shake = maxf(shake, 0.4)
+				burst(Color(0.4, 1.0, 0.6))
+				fx_label("SHORTCUT +35 m", Color(0.45, 1.0, 0.6))
+				call_out("SHORTCUT  +35 m  +40 coins", 9, 3)
+				play_sfx("boost")
+			var bg = b["grp"]
+			if bg != null and is_instance_valid(bg):
+				bg.queue_free()
+			continue
+		keep.append(b)
+	th_br = keep
+
+
 func th_tick(delta: float) -> void:
+	th_branch_tick()
 	th_t -= delta
 	if th_t <= 0.0 and th_nodes.size() < 2:
 		th_t = 8.0
