@@ -6790,7 +6790,10 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	hud_msg.text = ""
 	uk_result_hide()
 	over_title.visible = false
-	uk_result(why, sc, tag != "", coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), extra, unl)
+	var disp_sc := sc
+	if mode_run == 2:
+		disp_sc = arena_place if arena_place > 0 else 1
+	uk_result(why, disp_sc, tag != "", coins + bonus, wallet, smashed, best_combo, int(best_map[cur_map]), extra, unl, mode_run == 2)
 
 
 func run_end_hooks(bonus: int) -> void:
@@ -9523,12 +9526,7 @@ func build_ow_ui(layer: Node) -> void:
 	ow_info.offset_top = 240.0
 	ow_info.offset_bottom = 300.0
 	ow_info.text = ""
-	ow_mic_btn = Button.new()
-	ow_mic_btn.text = "MIC OFF"
-	ow_mic_btn.add_theme_font_size_override("font_size", 26)
-	place(ow_mic_btn, 1, 1, 220, 170, 190, 64)
-	ow_mic_btn.pressed.connect(mic_toggle)
-	ow_ui.add_child(ow_mic_btn)
+	# voice chat is not wired to any server, so the open world has no MIC button
 	for i in range(3):
 		var wv := ColorRect.new()
 		wv.color = Color(0.4, 1.0, 0.6)
@@ -10380,7 +10378,7 @@ var res_rows: Array = []
 var res_badge: Panel
 
 
-func uk_result(why: String, sc: int, is_best: bool, gained: int, wallet_now: int, smashed_n: int, combo_n: int, mapbest: int, extra: String, unl: String) -> void:
+func uk_result(why: String, sc: int, is_best: bool, gained: int, wallet_now: int, smashed_n: int, combo_n: int, mapbest: int, extra: String, unl: String, arena_mode := false) -> void:
 	if res_panel == null:
 		res_panel = Panel.new()
 		var sb := StyleBoxFlat.new()
@@ -10450,11 +10448,21 @@ func uk_result(why: String, sc: int, is_best: bool, gained: int, wallet_now: int
 	var hd := res_panel.get_node_or_null("head") as Label
 	if hd != null:
 		hd.text = why
-	res_big.text = "%d m" % sc
 	res_rows[0].text = "Coins   +%d   (total %d)" % [gained, wallet_now]
-	res_rows[1].text = "Smashed   %d" % smashed_n
-	res_rows[2].text = "Best combo   x%d" % combo_n
-	res_rows[3].text = "Map best   %d m" % mapbest
+	res_rows[1].text = "Best combo   x%d" % combo_n
+	if arena_mode:
+		# the arena has no distance: show the placement instead of metres and map best
+		res_big.text = "PLACE %d" % sc
+		res_rows[2].text = ""
+		res_rows[2].visible = false
+		res_rows[3].text = ""
+		res_rows[3].visible = false
+	else:
+		res_big.text = "%d m" % sc
+		res_rows[2].text = "Smashed   %d" % smashed_n
+		res_rows[3].text = "Map best   %d m" % mapbest
+		res_rows[3].visible = true
+		res_rows[2].visible = true
 	var nt := res_panel.get_node_or_null("note") as Label
 	if nt != null:
 		var t := (extra + unl).strip_edges()
