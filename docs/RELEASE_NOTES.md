@@ -1,5 +1,34 @@
 # Release notes
 
+## 0.12.49 (code 79) - tag v0.12.49
+- Map 12 Ocean Titan polish: lighter titan body with a teal rim light and a storm backlight behind
+  it, lighter wave faces with four foam streaks each, lightning bolts in the storm sky.
+- Map 11 Crystal Kingdom: geode stone emission toned down so the separate stones read as facets
+  instead of one white ball.
+
+## 0.12.48 (code 78) - tag v0.12.48
+- Map 12 Ocean Titan, first build: storm sea, a colossal titan standing in the water with glowing
+  eyes, curling wave walls with foam crests at the track edge, rain streaks and storm clouds.
+
+## 0.12.47 (code 77) - tag v0.12.47
+- Map 11 Crystal Kingdom, first build: tapered faceted crystal spires with glow tips, a crystal arch
+  over the track, glowing geode clusters at the track edge, thin prism light shafts.
+- Prism shafts cache one shader instead of compiling one per shaft (perf 30 ms -> 19-20 ms).
+
+## 0.12.46 (code 76) - tag v0.12.46
+- Map 10 Jungle Tempest rework: vines, thin rain, a river with a shoreline, fireflies, a green
+  tunnel, hazard blocks, darker green water.
+
+## 0.12.45 (code 75) - tag v0.12.45
+- Map 10 Jungle Tempest: canopy, rain curtains, fireflies, jungle water.
+
+## 0.12.44 (code 74) - tag v0.12.44
+- Map 9 Celestial Aqua: star pools, crystal shards, night river.
+
+## 0.12.38 - 0.12.43
+- Modes 11-13 landed here: Boss Rush, Time Attack Championship, Treasure Hunt, plus the mode select
+  and result cards for them.
+
 ## 0.12.35 (code 65) - tag v0.12.37
 - Arena result card: headline is the placement ("PLACE 3"), rows are coins and best combo, note is
   "Arena place X of 6". No metres, no map best in a mode that has no distance.

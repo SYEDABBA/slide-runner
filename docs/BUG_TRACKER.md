@@ -13,6 +13,14 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 | 7 | upload pipeline | The GitHub upload page sometimes attaches zero-byte files; CI then fails with "Invalid export preset name: Android" | mitigated (attached sizes are checked before every commit) | build process |
 | 8 | race | Matchmaking countdown (20 s then bots) not exercised through the UI | open (test gap, not a known defect) | mode 1 |
 | 9 | arena | No knockouts counter exists, so the result card cannot show knockouts | wontfix for now (new tracking = new bug surface; product owner said skip) | mode 2 |
+| 10 | map 11 | Crystal spires rendered as flat pale rectangles (no taper, no facets, no tilt) | fixed + verified | 0.12.47 / code 77 |
+| 11 | map 11 | Geode clusters existed in code but did not read at 500 m; looked like one white ball | fixed + verified | 0.12.49 / code 79 |
+| 12 | map 11 | Player looked pink-lavender: not a lighting bug, the save had the Berry Bunny skin equipped | not a bug (captures force skin 0) | 0.12.47 onward |
+| 13 | map 12 | Titan silhouette invisible against the dark storm sky | fixed + verified | 0.12.49 / code 79 |
+| 14 | map 12 | Titan head went off the top of the frame at 45 m distance | fixed + verified | 0.12.49 / code 79 |
+| 15 | map 12 | Unidentified pale blue blobs in the track foreground | open (visual, needs a debug dump) | map 12 |
+| 16 | build process | Interstitial test ad covered QA capture frames | mitigated (QA copy skips `open_modal(ad_panel)`) | QA harness |
+| 17 | build process | `sed` map patch hit the wrong `cur_map = 0` line in the QA copy; captures silently ran the previous map | fixed (use `--map=N` on the command line) | QA harness |
 
 Rules: a bug is only "verified" when the fixed build was run and the result was read back
 (screenshot, log line or downloaded APK), not when the code was changed.
