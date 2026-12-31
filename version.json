@@ -1,6 +1,6 @@
 {
- "version": "0.12.49",
- "code": 79,
+ "version": "0.12.50",
+ "code": 80,
  "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
- "note": "Ocean Titan polish: lighter titan with teal rim light and storm backlight, lighter wave faces with more foam streaks, lightning bolts in the storm sky. Crystal geode stones toned so facets read."
+ "note": "Per-map ambience layers (ocean swell, jungle rain, crystal shimmer, star wash) mixed under the existing music track. Music unchanged."
 }
