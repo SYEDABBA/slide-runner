@@ -1576,13 +1576,13 @@ func premium_parts(mid: int, sk: Dictionary) -> void:
 			ear_nodes.append(snout)
 		1:
 			# Galaxy Mole: antenna with a glowing orb, flat halo ring, star specks
-			var ant2 := add_cyl(rig, 0.022, 0.022, 0.34, Vector3(0.18, 1.72, 0.0), Color(0.55, 0.5, 0.65))
+			var ant2 := add_cyl(rig, 0.040, 0.040, 0.40, Vector3(0, 1.78, 0.0), Color(0.75, 0.45, 0.95))
 			ear_nodes.append(ant2)
-			var orb := add_sphere(rig, 0.075, Vector3(0.18, 1.92, 0.0), Color(0.85, 0.75, 1.0))
-			orb.material_override = mat(Color(0.85, 0.75, 1.0), 2.6)
+			var orb := add_sphere(rig, 0.155, Vector3(0, 2.06, 0.0), Color(1.0, 0.30, 0.95))
+			orb.material_override = mat(Color(1.0, 0.30, 0.95), 3.2)
 			ear_nodes.append(orb)
-			var halo := add_cyl(rig, 0.36, 0.30, 0.035, Vector3(0, 1.62, 0), Color(0.75, 0.55, 1.0))
-			halo.material_override = mat(Color(0.75, 0.55, 1.0), 1.6)
+			var halo := add_cyl(rig, 0.62, 0.46, 0.070, Vector3(0, 1.70, 0), Color(0.50, 0.10, 1.0))
+			halo.material_override = mat(Color(0.50, 0.10, 1.0), 2.6)
 			ear_nodes.append(halo)
 			var stars := [Vector3(-0.30, 0.95, -0.38), Vector3(0.26, 0.78, -0.42), Vector3(-0.18, 0.52, -0.44), Vector3(0.34, 1.06, -0.24), Vector3(-0.40, 0.66, -0.16), Vector3(0.10, 0.40, -0.40)]
 			for sp in stars:
@@ -1643,11 +1643,11 @@ func premium_parts(mid: int, sk: Dictionary) -> void:
 			ear_nodes.append(collar)
 		5:
 			# Crystal Guardian: shoulder and back shards, chest gem, helm ridge
-			var spots := [Vector3(-0.46, 1.16, 0.06), Vector3(0.46, 1.16, 0.06), Vector3(0, 1.10, 0.48)]
+			var spots := [Vector3(-0.64, 1.02, 0.10), Vector3(0.64, 1.02, 0.10), Vector3(0, 1.06, 0.56)]
 			for sp2 in spots:
-				var shard := add_cyl(rig, 0.13, 0.0, 0.62, sp2, Color(0.60, 0.95, 1.0))
-				shard.rotation.z = (sp2.x) * 0.5
-				shard.material_override = mat(Color(0.60, 0.95, 1.0), 2.2)
+				var shard := add_cyl(rig, 0.175, 0.0, 0.86, sp2, Color(0.45, 0.90, 1.0))
+				shard.rotation.z = (sp2.x) * 0.55
+				shard.material_override = mat(Color(0.45, 0.90, 1.0), 1.5)
 				ear_nodes.append(shard)
 			var gem := add_sphere(rig, 0.12, Vector3(0, 0.90, -0.48), Color(0.70, 1.0, 1.0))
 			gem.material_override = mat(Color(0.70, 1.0, 1.0), 2.6)
