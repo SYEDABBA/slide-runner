@@ -1,6 +1,6 @@
 {
- "version": "0.12.51",
- "code": 81,
+ "version": "0.12.52",
+ "code": 82,
  "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
- "note": "SFX bus trimmed 4 dB so stacked cues stop clipping at 0 dB (music bus untouched); ambience stays at -28 dB."
+ "note": "Eight premium skins as real models: Aqua Dragon, Galaxy Mole, Royal Penguin, Cyber Ninja Mole, Golden Emperor, Crystal Guardian, Tropical Explorer, Shadow Phantom."
 }
