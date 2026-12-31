@@ -5699,7 +5699,7 @@ func refresh_streak() -> void:
 	badge.add_child(bv)
 	var btier := Label.new()
 	btier.text = "%s TIER" % tier
-	btier.add_theme_font_size_override("font_size", 15)
+	btier.add_theme_font_size_override("font_size", 19)
 	btier.add_theme_color_override("font_color", tc)
 	bv.add_child(btier)
 	var bl := Label.new()
@@ -5712,13 +5712,13 @@ func refresh_streak() -> void:
 		lines = streak_msg + "\n" + lines
 	var info := Label.new()
 	info.text = lines
-	info.add_theme_font_size_override("font_size", 15)
+	info.add_theme_font_size_override("font_size", 18)
 	info.add_theme_color_override("font_color", UK_MUTED)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	streak_box.add_child(info)
 	var rt := Label.new()
 	rt.text = "MILESTONE REWARDS"
-	rt.add_theme_font_size_override("font_size", 15)
+	rt.add_theme_font_size_override("font_size", 18)
 	rt.add_theme_color_override("font_color", UK_MUTED)
 	streak_box.add_child(rt)
 	var rewards := {3: "100 coins", 5: "200 coins + 1 shield", 7: "Golden Legend bundle + 1 shield", 10: "400 coins"}
@@ -5746,12 +5746,12 @@ func refresh_streak() -> void:
 		mp.add_child(mv)
 		var md := Label.new()
 		md.text = "DAY %d" % m
-		md.add_theme_font_size_override("font_size", 15)
+		md.add_theme_font_size_override("font_size", 18)
 		md.add_theme_color_override("font_color", UK_GOLD if got else UK_MUTED)
 		mv.add_child(md)
 		var mr := Label.new()
 		mr.text = str(rewards[m])
-		mr.add_theme_font_size_override("font_size", 15)
+		mr.add_theme_font_size_override("font_size", 17)
 		mr.add_theme_color_override("font_color", UK_TEXT if got else UK_MUTED)
 		mr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mv.add_child(mr)
@@ -5775,7 +5775,7 @@ func refresh_streak() -> void:
 	for grp in [["DAILY MISSIONS", DAILY], ["WEEKLY MISSIONS", WEEKLY]]:
 		var gt := Label.new()
 		gt.text = grp[0]
-		gt.add_theme_font_size_override("font_size", 15)
+		gt.add_theme_font_size_override("font_size", 18)
 		gt.add_theme_color_override("font_color", UK_MUTED)
 		streak_box.add_child(gt)
 		for m in grp[1]:
@@ -5802,14 +5802,14 @@ func refresh_streak() -> void:
 			rv.add_child(top)
 			var ml := Label.new()
 			ml.text = str(m[1])
-			ml.add_theme_font_size_override("font_size", 18)
+			ml.add_theme_font_size_override("font_size", 22)
 			ml.add_theme_color_override("font_color", UK_TEXT)
 			ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			top.add_child(ml)
 			var cb := Button.new()
-			cb.add_theme_font_size_override("font_size", 15)
-			cb.custom_minimum_size = Vector2(150, 44)
+			cb.add_theme_font_size_override("font_size", 18)
+			cb.custom_minimum_size = Vector2(160, 50)
 			var cbs := StyleBoxFlat.new()
 			cbs.bg_color = Color(1, 1, 1, 0.06)
 			cbs.border_color = Color(1, 1, 1, 0.10)
@@ -5847,7 +5847,7 @@ func refresh_streak() -> void:
 			rv.add_child(bar)
 			var pl := Label.new()
 			pl.text = "%d / %d    +%d coins, +%d XP" % [mini(pg, need), need, int(m[3]), int(m[4])]
-			pl.add_theme_font_size_override("font_size", 15)
+			pl.add_theme_font_size_override("font_size", 17)
 			pl.add_theme_color_override("font_color", UK_MUTED)
 			rv.add_child(pl)
 
