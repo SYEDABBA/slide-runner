@@ -5,12 +5,12 @@ extends Node3D
 const CHUNK_LEN := 40.0
 const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
-const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM"]
-const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE"]
+const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM", "CELESTIAL AQUA: STARFALL RIVER"]
+const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE", "Celestial Aqua"]
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 72
+const APP_CODE := 73
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -127,7 +127,7 @@ var fb_lbl: Label = null
 var gsi = null
 var gsi_connected := false
 var gsi_busy := false
-var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0]
+var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
 var streak := 0
@@ -458,6 +458,7 @@ var LOOKS := [
 	[Color(0.45, 0.7, 0.95), Color(0.9, 0.97, 1.0), Color(0.7, 0.85, 1.0), Color(0.85, 0.95, 1.0), 0.009, Color(0.85, 0.92, 1.0), 0.9, Color(1.0, 0.95, 0.9), 1.0, Color(1.0, 1.0, 1.0)],
 	[Color(0.2, 0.45, 0.9), Color(0.75, 0.88, 1.0), Color(0.6, 0.75, 0.95), Color(0.7, 0.84, 1.0), 0.004, Color(0.8, 0.88, 1.0), 0.5, Color(1.0, 0.92, 0.75), 0.7, Color(1.0, 1.0, 0.8)],
 	[Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.05, 0.03), Color(0.45, 0.12, 0.06), 0.014, Color(1.0, 0.5, 0.4), 0.7, Color(1.0, 0.45, 0.25), 1.1, Color(1.0, 0.45, 0.1)],
+	[Color(0.02, 0.04, 0.16), Color(0.45, 0.98, 0.95), Color(0.06, 0.30, 0.42), Color(0.30, 0.60, 0.75), 0.009, Color(0.55, 0.80, 0.95), 0.9, Color(0.75, 0.90, 1.0), 0.9, Color(0.55, 0.95, 1.0)],
 ]
 var PLAYER_NAMES := ["Kenji", "Aiko", "Rahul", "Priya", "Lucas", "Sofia", "Mia", "Jonas", "Arjun", "Hana", "Noah", "Camila", "Yuki", "Ravi", "Emma", "Leo", "Sana", "Tomas", "Ananya", "Mateo", "Zoe", "Dev", "Ines", "Kai"]
 var PLAYER_CC := ["JP", "JP", "IN", "IN", "BR", "BR", "US", "DE", "IN", "JP", "US", "BR", "JP", "IN", "US", "DE", "IN", "DE", "IN", "BR", "US", "IN", "FR", "DE"]
@@ -575,7 +576,7 @@ func _ready() -> void:
 		starter_pu = pu_arg
 		wallet = maxi(wallet, 100)
 	if map_arg >= 0:
-		cur_map = clampi(map_arg, 0, 7)
+		cur_map = clampi(map_arg, 0, 8)
 	if mode_arg >= 0:
 		cur_mode = clampi(mode_arg, 0, MODES.size() - 1)
 	build_world()
@@ -624,7 +625,7 @@ func load_settings() -> void:
 		pads_on = bool(cf.get_value("g", "pads", false))
 		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
 		haptics_on = bool(cf.get_value("g", "haptics", true))
-		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 7)
+		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 8)
 		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, MODES.size() - 1)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
@@ -674,7 +675,7 @@ func load_settings() -> void:
 			country = "IN"
 	if not unlocked.has(0):
 		unlocked.append(0)
-	while best_map.size() < 8:
+	while best_map.size() < 9:
 		best_map.append(0)
 	while best_mode.size() < 13:
 		best_mode.append(0)
@@ -914,6 +915,9 @@ func water_mat() -> ShaderMaterial:
 	elif cur_map == 7:
 		m.set_shader_parameter("c1", Color(0.9, 0.15, 0.03))
 		m.set_shader_parameter("c2", Color(1.0, 0.65, 0.1))
+	elif cur_map == 8:
+		m.set_shader_parameter("c1", Color(0.06, 0.32, 0.55))
+		m.set_shader_parameter("c2", Color(0.45, 0.98, 0.95))
 	return m
 
 
@@ -5056,6 +5060,8 @@ func map_colors(i: int) -> Array:
 		return [Color(0.3, 0.6, 1.0), Color(1.0, 0.95, 0.85), Color(0.95, 0.95, 1.0), Color(0.9, 0.8, 0.4)]
 	if i == 7:
 		return [Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.1, 0.08), Color(1.0, 0.5, 0.1)]
+	if i == 8:
+		return [Color(0.03, 0.05, 0.20), Color(0.45, 0.98, 0.95), Color(0.06, 0.30, 0.42), Color(0.55, 0.85, 1.0)]
 	return [Color(0.04, 0.08, 0.22), Color(0.3, 0.35, 0.65), Color(0.12, 0.3, 0.28), Color(0.3, 0.25, 0.85)]
 
 
@@ -5076,7 +5082,7 @@ func refresh_maps() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	maps_box.add_child(grid)
-	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes"]
+	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes", "Star pools, crystal shards, night river"]
 	for i in range(8):
 		var cols: Array = map_colors(i)
 		var card := VBoxContainer.new()
@@ -8107,7 +8113,7 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["d"] = 0.3
 			o["c"] = Color(0.7, 0.5, 0.3)
 		elif variety == 7:
-			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1)][cur_map - 4]
+			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1), Color(0.45, 0.95, 1.0)][clampi(cur_map - 4, 0, 4)]
 			# body takes the map's own rock/ice tone instead of a hard near-black navy,
 			# so these blocks sit in the level instead of reading as placeholders
 			var rockc := bc.darkened(0.45)
@@ -8572,6 +8578,25 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var cp := wpos(rng.randf_range(-12.0, 12.0) + 12.0 * (1.0 if i % 2 == 0 else -1.0), cz, 0.0)
 			var cr := add_cyl(ch, 0.5, 0.0, 2.4, cp + Vector3(0, 1.2, 0), Color(0.5, 0.95, 1.0))
 			cr.material_override = mat(Color(0.5, 0.95, 1.0), 1.5)
+	elif zn == 8:
+		# crystal shards and star pools: a night river under a starfield
+		for i in range(4):
+			var cz := z0 - 4.0 - float(i) * 10.0
+			for sd in [-1.0, 1.0]:
+				var cp := wpos(float(sd) * rng.randf_range(13.0, 20.0), cz, 0.0)
+				var hh := rng.randf_range(6.0, 16.0)
+				var shard := add_box(ch, Vector3(1.6, hh, 1.6), cp + Vector3(0, hh * 0.5, 0), Color(0.35, 0.75, 0.95), 0.6)
+				shard.rotation.z = rng.randf_range(-0.22, 0.22)
+				glow_box(ch, Vector3(0.4, hh * 0.7, 0.4), cp + Vector3(0, hh * 0.55, 0.9), Color(0.55, 1.0, 0.98))
+		for i in range(3):
+			var spz := z0 - 6.0 - float(i) * 12.0
+			var spd := 1.0 if (i + idx) % 2 == 0 else -1.0
+			var pool := add_cyl(ch, 2.4, 2.4, 0.16, wpos(spd * rng.randf_range(9.0, 12.0), spz, 0.08), Color(0.45, 0.95, 1.0))
+			pool.material_override = mat(Color(0.45, 0.95, 1.0), 2.4)
+		for i in range(6):
+			var sz := z0 - rng.randf_range(0.0, 40.0)
+			var star := add_box(ch, Vector3(0.5, 0.5, 0.5), Vector3(curve(sz) + rng.randf_range(-16.0, 16.0), hgt(sz) + rng.randf_range(8.0, 20.0), sz), Color(0.7, 0.95, 1.0), 2.5)
+			drifters.append({"n": star, "x": star.position.x, "ph": rng.randf() * 6.0})
 	elif zn == 6:
 		for i in range(3):
 			var z := z0 - 5.0 - float(i) * 13.0
@@ -10142,6 +10167,7 @@ const ZONE_GRADE := [
 	Color(0.94, 0.98, 1.05),    # 5 Glacier & Lava
 	Color(0.94, 0.97, 1.05),    # 6 Sky Temple
 	Color(1.05, 0.94, 0.9),     # 7 Impossible
+	Color(0.94, 0.99, 1.06),    # 8 Celestial Aqua
 ]
 const RAIN_GRADE := Color(0.78, 0.85, 1.0)
 
