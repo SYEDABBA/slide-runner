@@ -16,6 +16,22 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 | 0.12.33 | 63 | v0.12.35 | STREAK & MISSIONS: bigger type, fixed the squashed "SILVERTIER" label |
 | 0.12.34 | 64 | v0.12.36 | SLIDE PASS text on the kit |
 | 0.12.35 | 65 | v0.12.37 | Arena result card shows placement instead of metres; open world MIC button removed |
+| 0.12.36 | 66 | - | Boss Rush (mode 11) built: looming boss, telegraphed meteor strikes, cores, boss HP bar. Tag v0.12.36 was already taken by build 0.12.34, so this build shipped as 0.12.38 |
+| 0.12.38 | 68 | v0.12.38 | Boss Rush shipped; tag now equals the app version |
+| 0.12.39 | 69 | v0.12.39 | Update popup shows once per version (seen version kept in user://upd.cfg) and can be closed; version.json moved off 0.9.5 to 0.12.39 |
+| 0.12.40 | 70 | v0.12.40 | Boss Rush strikes fixed: they were placed 4-13 m ahead of the player and could never hit; they now land where the player will be at the end of the 1.4 s telegraph |
+| 0.12.41 | 71 | v0.12.41 | Boss Rush balance: cores 4 HP each every 2.6 s, spawned 26 m ahead and drifting to the player (25/26 collected), strikes every 2.0 s aimed at the player |
+
+## Mode 11 (Boss Rush) - done
+
+- Boss kill 65.0 / 66.9 / 67.0 s across three seeds (spread 2 s), 100 HP drained by cores.
+- Cores: 25 of 26 collected per run, so the drain is deterministic rather than luck.
+- Strikes: 45-48 per run, every one aimed within 2.0 m of a straight-line player, telegraph 1.4 s.
+- Fairness measured on the real build: fence density 1.13 per 100 m, and a fence is on screen
+  1.83 s (worst case) to 3.85 s (median) before it can hit you. Nothing in the mode needs tuning.
+- QA-only bot fix (not shipped in the game): 170 m lookahead with lane commitment plus a hard
+  strike dodge. With it, a god-off run reached 67.5 s / 4103 m with the boss at 8 HP and died to a
+  meteor, so the fight is close rather than a cakewalk or impossible.
 
 Gameplay QA (all ten modes, real build, QA harness with a bot and per-second logging):
 
@@ -31,5 +47,5 @@ Gameplay QA (all ten modes, real build, QA harness with a bot and per-second log
 Found and fixed today: arena crash condition (already correct in code, verified), arena result card
 showing runner metrics, fake MIC button in the open world, MODE_COL out-of-bounds crash.
 
-Remaining: modes 11-13 (Boss Rush, Time Attack, Treasure Hunt), maps 9-12 (Celestial Aqua,
+Remaining: modes 12-13 (Time Attack, Treasure Hunt), maps 9-12 (Celestial Aqua,
 Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work in the 30-day spec.
