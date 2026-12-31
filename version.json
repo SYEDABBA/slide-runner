@@ -1,6 +1,6 @@
 {
- "version": "0.12.50",
- "code": 80,
+ "version": "0.12.51",
+ "code": 81,
  "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
- "note": "Per-map ambience layers (ocean swell, jungle rain, crystal shimmer, star wash) mixed under the existing music track. Music unchanged."
+ "note": "SFX bus trimmed 4 dB so stacked cues stop clipping at 0 dB (music bus untouched); ambience stays at -28 dB."
 }
