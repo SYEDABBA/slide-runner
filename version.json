@@ -1,6 +1,6 @@
 {
- "version": "0.12.54",
- "code": 84,
+ "version": "0.12.55",
+ "code": 85,
  "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
- "note": "Time Attack gets depth: checkpoints, speed gates and bronze/silver/gold medals."
+ "note": "Mode picker fix: the Time Attack, Treasure Hunt and Boss Rush cards now start the mode they name."
 }
