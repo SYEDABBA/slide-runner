@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 39
+const APP_CODE := 70
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -8683,8 +8683,9 @@ func clear_strikes() -> void:
 
 
 func spawn_strike(meteor: bool, lim: float) -> void:
-	var z := player.position.z - speed * 1.5 - 6.0
-	var uu := clampf(u_target + rng.randf_range(-2.8, 2.8), -lim, lim)
+	# land the strike where the player will be when the 1.4 s telegraph runs out, not far ahead of it
+	var z := player.position.z - speed * 1.4
+	var uu := clampf(u_target + rng.randf_range(-1.4, 1.4), -lim, lim)
 	var p := wpos(uu, z, 0.1)
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
