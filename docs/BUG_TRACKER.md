@@ -21,6 +21,8 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 | 15 | map 12 | Pale blue blobs in the track foreground | not a bug: they are the boost trail particles of the equipped skin | map 12 |
 | 16 | build process | Interstitial test ad covered QA capture frames | mitigated (QA copy skips \`open_modal(ad_panel)\`) | QA harness |
 | 17 | build process | \`sed\` map patch hit the wrong \`cur_map = 0\` line in the QA copy; captures silently ran the previous map | fixed (use \`--map=N\` on the command line) | QA harness |
+| 18 | modes | The Time Attack, Treasure Hunt and Boss Rush cards started the wrong mode: `MODES` lists 10/11/12 but the run dispatcher still used the old internal order (10 boss, 11 time attack, 12 treasure hunt) | fixed + verified | 0.12.55 / code 85 |
+| 19 | mode 11 | Main-track obstacles spawned inside the new branch lane, so choosing the fork crashed the run instead of paying the shortcut | fixed + verified | 0.12.56 / code 86 |
 
 Rules: a bug is only "verified" when the fixed build was run and the result was read back
 (screenshot, log line or downloaded APK), not when the code was changed.
