@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 71
+const APP_CODE := 72
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -177,7 +177,7 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
-const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (online)", "Race real players to the 1200 m finish. If nobody is found in 20 seconds, labelled bots join. Slipstream, overtake, podium rewards. Time Trial option too."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."], ["Canal & Farm Rush", "One seamless hybrid run: sakura canal, railway bridges and blue waterslide tunnels flow into golden wheat fields with barns, windmills, sheep, hay bales and boost ramps."], ["Boss Rush", "A giant boss looms over the slide and hammers it with telegraphed meteor strikes. Grab the glowing cores to break it and bring its health to zero before one of its strikes takes you out."]]
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (online)", "Race real players to the 1200 m finish. If nobody is found in 20 seconds, labelled bots join. Slipstream, overtake, podium rewards. Time Trial option too."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."], ["Canal & Farm Rush", "One seamless hybrid run: sakura canal, railway bridges and blue waterslide tunnels flow into golden wheat fields with barns, windmills, sheep, hay bales and boost ramps."], ["Time Attack", "40 seconds on the clock. Every coin you grab adds 0.03 s and every 250 m adds 1 s, so a clean fast line keeps the clock alive. Score is distance plus twice your coins."], ["Treasure Hunt", "Chests drop on the track. Grab five of them to finish the hunt; every chest pays coins and the payout grows with each one. Score is your total coin haul."], ["Boss Rush", "A giant boss looms over the slide and hammers it with telegraphed meteor strikes. Grab the glowing cores to break it and bring its health to zero before one of its strikes takes you out."]]
 const RACE_LEN := 1200.0
 const ARENA := Vector3(-300, 60, 300)
 var cur_mode := 0
@@ -188,6 +188,11 @@ var mode_score := -1
 var freeze_t := 0.0
 var mode_room := ""
 var last_wave := 0
+var ta_time := 40.0
+var ta_mark := 250.0
+var th_chests := 0
+var th_t := 0.0
+var th_nodes: Array = []
 var best_mode: Array = [0, 0, 0, 0, 0]
 var bots: Array = []
 var race_z0 := 0.0
@@ -6734,6 +6739,11 @@ func start_game() -> void:
 		setup_ow()
 	elif mode_run == 10:
 		boss_start()
+	elif mode_run == 11:
+		ta_time = 40.0
+		ta_mark = 250.0
+	elif mode_run == 12:
+		th_start()
 	hud_msg.text = ""
 	uk_result_hide()
 	if over_title != null:
@@ -7207,6 +7217,24 @@ func update_play(delta: float) -> void:
 		if boss_hp <= 0:
 			game_over("BOSS DEFEATED!", 200, "Boss down at %d m\n" % int(dist))
 			return
+	if mode_run == 11:
+		ta_time -= delta
+		if dist >= ta_mark:
+			ta_mark += 250.0
+			ta_time += 1.0
+			call_out("+1 s", 8, 4)
+			play_sfx("coin", -4.0)
+		if ta_time <= 0.0:
+			ta_time = 0.0
+			mode_score = int(dist) + coins * 2
+			game_over("TIME UP!")
+			return
+	if mode_run == 12:
+		th_tick(delta)
+		if th_chests >= 5:
+			mode_score = coins
+			game_over("TREASURE HAUL!")
+			return
 	if (mode_run == 4 or mode_run == 8) and mode_t >= 60.0:
 		mode_score = coins
 		game_over("TIME UP!")
@@ -7255,6 +7283,10 @@ func update_play(delta: float) -> void:
 		hud_mode.text = "Time %d   Combo x%d" % [maxi(0, 60 - int(mode_t)), clampi(1 + combo / 5, 1, 5)]
 	elif mode_run == 10:
 		hud_mode.text = "BOSS %d%%   %d m" % [boss_hp, int(dist)]
+	elif mode_run == 11:
+		hud_mode.text = "TIME %.1f   %d m" % [maxf(0.0, ta_time), int(dist)]
+	elif mode_run == 12:
+		hud_mode.text = "CHEST %d/5   %d m" % [th_chests, int(dist)]
 	if combo >= 2:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
@@ -8405,6 +8437,8 @@ func check_hits() -> void:
 			o["n"].visible = false
 			var cg := add_combo(1) * (2 if (mode_run == 4 or mode_run == 8) else 1)
 			coins += cg
+			if mode_run == 11:
+				ta_time += 0.03
 			burst(Color(1.0, 0.85, 0.2))
 			fx_label("+%d" % cg, Color(1.0, 0.87, 0.25))
 			play_sfx("coin", -6.0)
@@ -8575,6 +8609,69 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var em := add_sphere(ch, 0.2, Vector3(curve(ez) + rng.randf_range(-14.0, 14.0), hgt(ez) + rng.randf_range(2.0, 12.0), ez), Color(1.0, 0.5, 0.1))
 			em.material_override = mat(Color(1.0, 0.5, 0.1), 3.0)
 			drifters.append({"n": em, "x": em.position.x, "ph": rng.randf() * 6.0})
+
+
+# ---------------------------------------------------------------- treasure hunt (mode 12)
+func th_start() -> void:
+	th_chests = 0
+	th_t = 2.0
+	for c in th_nodes:
+		var nd = c["n"]
+		if nd != null and is_instance_valid(nd):
+			nd.queue_free()
+	th_nodes.clear()
+
+
+func th_spawn() -> void:
+	var z := player.position.z - 42.0
+	var uu := clampf(u + rng.randf_range(-3.4, 3.4), -5.0, 5.0)
+	var box := add_box(self, Vector3(1.3, 1.3, 1.3), wpos(uu, z, 1.3), Color(0.95, 0.72, 0.22), 1.6)
+	var lid := add_box(self, Vector3(1.5, 0.25, 1.5), wpos(uu, z, 2.1), Color(1.0, 0.88, 0.45), 2.4)
+	th_nodes.append({"n": box, "lid": lid, "u": uu, "z": z, "t": 0.0})
+
+
+func th_tick(delta: float) -> void:
+	th_t -= delta
+	if th_t <= 0.0 and th_nodes.size() < 2:
+		th_t = 8.0
+		th_spawn()
+	var pz := player.position.z
+	var keep: Array = []
+	for c in th_nodes:
+		var nd = c["n"]
+		if nd == null or not is_instance_valid(nd):
+			continue
+		c["t"] = float(c["t"]) + delta
+		var lift := 1.3 + 0.15 * sin(float(c["t"]) * 3.0)
+		nd.position = wpos(float(c["u"]), float(c["z"]), lift)
+		var lid = c["lid"]
+		if lid != null and is_instance_valid(lid):
+			lid.position = wpos(float(c["u"]), float(c["z"]), lift + 0.8)
+			lid.rotation.y += delta * 2.0
+		var dz := absf(pz - float(c["z"]))
+		var du := absf(u - float(c["u"]))
+		if dz < 2.6 and du < 2.0:
+			th_chests += 1
+			var pay := 50 + 25 * th_chests
+			coins += pay
+			add_combo(3)
+			boost_t = maxf(boost_t, 1.2)
+			shake = maxf(shake, 0.35)
+			burst(Color(1.0, 0.85, 0.3))
+			fx_label("+%d" % pay, Color(1.0, 0.88, 0.3))
+			call_out("CHEST %d/5  +%d" % [th_chests, pay], 8, 4)
+			play_sfx("coin")
+			if lid != null and is_instance_valid(lid):
+				lid.queue_free()
+			nd.queue_free()
+			continue
+		if dz > 90.0:
+			if lid != null and is_instance_valid(lid):
+				lid.queue_free()
+			nd.queue_free()
+			continue
+		keep.append(c)
+	th_nodes = keep
 
 
 # ---------------------------------------------------------------- boss rush (mode 10)
