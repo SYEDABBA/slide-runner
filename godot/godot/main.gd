@@ -5,12 +5,12 @@ extends Node3D
 const CHUNK_LEN := 40.0
 const ZONE_CHUNKS := 14
 const GRAVITY := 30.0
-const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM", "CELESTIAL AQUA: STARFALL RIVER"]
-const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE", "Celestial Aqua"]
+const NAMES := ["SAKURA CANAL & RAILWAY", "GOLDEN HARVEST VALLEY", "SUNSET CANYON & WATERFALL LAGOON", "MYSTIC TEMPLE RIVER & LANTERN FALLS", "NEON CYBER CANAL", "GLACIER & LAVA RIFT", "SKY TEMPLE CLOUDS", "IMPOSSIBLE: METEOR STORM", "CELESTIAL AQUA: STARFALL RIVER", "JUNGLE TEMPEST: CANOPY STORM"]
+const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic Temple", "Neon Cyber", "Glacier & Lava", "Sky Temple", "IMPOSSIBLE", "Celestial Aqua", "Jungle Tempest"]
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 74
+const APP_CODE := 75
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -127,7 +127,7 @@ var fb_lbl: Label = null
 var gsi = null
 var gsi_connected := false
 var gsi_busy := false
-var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+var best_map: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var tilt_on := false
 var pads_on := false
 var streak := 0
@@ -459,6 +459,7 @@ var LOOKS := [
 	[Color(0.2, 0.45, 0.9), Color(0.75, 0.88, 1.0), Color(0.6, 0.75, 0.95), Color(0.7, 0.84, 1.0), 0.004, Color(0.8, 0.88, 1.0), 0.5, Color(1.0, 0.92, 0.75), 0.7, Color(1.0, 1.0, 0.8)],
 	[Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.05, 0.03), Color(0.45, 0.12, 0.06), 0.014, Color(1.0, 0.5, 0.4), 0.7, Color(1.0, 0.45, 0.25), 1.1, Color(1.0, 0.45, 0.1)],
 	[Color(0.02, 0.04, 0.16), Color(0.45, 0.98, 0.95), Color(0.06, 0.30, 0.42), Color(0.30, 0.60, 0.75), 0.009, Color(0.55, 0.80, 0.95), 0.9, Color(0.75, 0.90, 1.0), 0.9, Color(0.55, 0.95, 1.0)],
+	[Color(0.10, 0.22, 0.14), Color(0.42, 0.62, 0.34), Color(0.16, 0.34, 0.18), Color(0.30, 0.48, 0.30), 0.016, Color(0.55, 0.70, 0.50), 0.8, Color(0.85, 0.95, 0.75), 0.85, Color(0.60, 0.90, 0.45)],
 ]
 var PLAYER_NAMES := ["Kenji", "Aiko", "Rahul", "Priya", "Lucas", "Sofia", "Mia", "Jonas", "Arjun", "Hana", "Noah", "Camila", "Yuki", "Ravi", "Emma", "Leo", "Sana", "Tomas", "Ananya", "Mateo", "Zoe", "Dev", "Ines", "Kai"]
 var PLAYER_CC := ["JP", "JP", "IN", "IN", "BR", "BR", "US", "DE", "IN", "JP", "US", "BR", "JP", "IN", "US", "DE", "IN", "DE", "IN", "BR", "US", "IN", "FR", "DE"]
@@ -576,7 +577,7 @@ func _ready() -> void:
 		starter_pu = pu_arg
 		wallet = maxi(wallet, 100)
 	if map_arg >= 0:
-		cur_map = clampi(map_arg, 0, 8)
+		cur_map = clampi(map_arg, 0, 9)
 	if mode_arg >= 0:
 		cur_mode = clampi(mode_arg, 0, MODES.size() - 1)
 	build_world()
@@ -625,7 +626,7 @@ func load_settings() -> void:
 		pads_on = bool(cf.get_value("g", "pads", false))
 		steer_sens = clampf(float(cf.get_value("g", "steer_sens", 1.0)), 0.4, 2.0)
 		haptics_on = bool(cf.get_value("g", "haptics", true))
-		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 8)
+		cur_map = clampi(int(cf.get_value("p", "map", 0)), 0, 9)
 		cur_mode = clampi(int(cf.get_value("p", "mode", 0)), 0, MODES.size() - 1)
 		best_mode = cf.get_value("p", "best_mode", [0, 0, 0, 0, 0])
 		wallet = int(cf.get_value("p", "wallet", 0))
@@ -675,7 +676,7 @@ func load_settings() -> void:
 			country = "IN"
 	if not unlocked.has(0):
 		unlocked.append(0)
-	while best_map.size() < 9:
+	while best_map.size() < 10:
 		best_map.append(0)
 	while best_mode.size() < 13:
 		best_mode.append(0)
@@ -918,6 +919,9 @@ func water_mat() -> ShaderMaterial:
 	elif cur_map == 8:
 		m.set_shader_parameter("c1", Color(0.06, 0.32, 0.55))
 		m.set_shader_parameter("c2", Color(0.45, 0.98, 0.95))
+	elif cur_map == 9:
+		m.set_shader_parameter("c1", Color(0.10, 0.30, 0.18))
+		m.set_shader_parameter("c2", Color(0.42, 0.78, 0.50))
 	return m
 
 
@@ -5062,6 +5066,8 @@ func map_colors(i: int) -> Array:
 		return [Color(0.05, 0.02, 0.04), Color(0.9, 0.2, 0.05), Color(0.2, 0.1, 0.08), Color(1.0, 0.5, 0.1)]
 	if i == 8:
 		return [Color(0.03, 0.05, 0.20), Color(0.45, 0.98, 0.95), Color(0.06, 0.30, 0.42), Color(0.55, 0.85, 1.0)]
+	if i == 9:
+		return [Color(0.08, 0.18, 0.10), Color(0.42, 0.62, 0.34), Color(0.16, 0.34, 0.18), Color(0.55, 0.90, 0.45)]
 	return [Color(0.04, 0.08, 0.22), Color(0.3, 0.35, 0.65), Color(0.12, 0.3, 0.28), Color(0.3, 0.25, 0.85)]
 
 
@@ -5082,7 +5088,7 @@ func refresh_maps() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	maps_box.add_child(grid)
-	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes", "Star pools, crystal shards, night river"]
+	var descs := ["Pink sakura, sparkling canal, trains", "Wheat waves, barns, windmills", "Canyon walls, lagoon, waterfalls", "Temple gates, lanterns, night river", "Neon grid, laser gates, synth sky", "Ice slides, lava pools, geysers", "Floating bridges, cloud river", "EXTREME: falling meteors, narrow lanes", "Star pools, crystal shards, night river", "Canopy, vines, rain curtains, fireflies"]
 	for i in range(8):
 		var cols: Array = map_colors(i)
 		var card := VBoxContainer.new()
@@ -8113,7 +8119,7 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			o["d"] = 0.3
 			o["c"] = Color(0.7, 0.5, 0.3)
 		elif variety == 7:
-			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1), Color(0.45, 0.95, 1.0)][clampi(cur_map - 4, 0, 4)]
+			var bc: Color = [Color(0.1, 1.0, 1.0), Color(0.6, 0.85, 1.0), Color(0.95, 0.8, 0.3), Color(1.0, 0.4, 0.1), Color(0.45, 0.95, 1.0), Color(0.45, 0.85, 0.35)][clampi(cur_map - 4, 0, 5)]
 			# body takes the map's own rock/ice tone instead of a hard near-black navy,
 			# so these blocks sit in the level instead of reading as placeholders
 			var rockc := bc.darkened(0.45)
@@ -8639,6 +8645,36 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			for sd2 in [-1.0, 1.0]:
 				add_cyl(ch, 1.1, 0.5, 6.4, Vector3(bcx + float(sd2) * 9.2, by + 3.2, bz), Color(0.20, 0.55, 0.70))
 				glow_box(ch, Vector3(0.5, 5.6, 0.5), Vector3(bcx + float(sd2) * 8.4, by + 3.0, bz), Color(0.55, 1.0, 0.95))
+	elif zn == 9:
+		# jungle canopy overhead, vines hanging to head height, rain curtains, fireflies
+		for i in range(2):
+			var cz := z0 - 8.0 - float(i) * 16.0
+			for sd in [-1.0, 1.0]:
+				var cp := wpos(float(sd) * rng.randf_range(9.0, 16.0), cz, 0.0)
+				var canopy := add_sphere(ch, rng.randf_range(4.5, 6.5), cp + Vector3(0, rng.randf_range(12.0, 16.0), 0), Color(0.10, 0.32, 0.14), Vector3(1.4, 0.55, 1.4))
+				canopy.material_override = mat(Color(0.10, 0.32, 0.14), 0.0)
+				add_cyl(ch, 1.2, 1.0, 9.0, cp + Vector3(0, 5.0, 0), Color(0.22, 0.16, 0.10))
+			# vines hanging into the track corridor
+			for k in range(2):
+				var vx := rng.randf_range(-6.0, 6.0)
+				var vh := rng.randf_range(7.0, 11.0)
+				var vine := add_box(ch, Vector3(0.28, vh, 0.28), Vector3(curve(cz) + vx, hgt(cz) + 14.0 - vh * 0.5, cz + rng.randf_range(-4.0, 4.0)), Color(0.20, 0.45, 0.20))
+				vine.rotation.z = rng.randf_range(-0.08, 0.08)
+				add_sphere(ch, 0.55, vine.position + Vector3(0, -vh * 0.5, 0), Color(0.35, 0.70, 0.30))
+		# rain curtains falling at the sides
+		for i in range(2):
+			var rz := z0 - 10.0 - float(i) * 20.0
+			var rsd := 1.0 if (i + idx) % 2 == 0 else -1.0
+			var rx := curve(rz) + rsd * rng.randf_range(13.0, 20.0)
+			for k in range(3):
+				var streak := add_box(ch, Vector3(0.5, rng.randf_range(9.0, 16.0), 0.5), Vector3(rx + rng.randf_range(-3.0, 3.0), 8.0, rz + rng.randf_range(-3.0, 3.0)), Color(0.75, 0.90, 0.95), 0.9)
+				streak.rotation.z = 0.10
+		# fireflies drifting low over the water
+		for i in range(4):
+			var fz := z0 - rng.randf_range(0.0, 40.0)
+			var fly := add_sphere(ch, 0.28, Vector3(curve(fz) + rng.randf_range(-9.0, 9.0), hgt(fz) + rng.randf_range(1.2, 3.4), fz), Color(0.95, 1.0, 0.55))
+			fly.material_override = mat(Color(0.95, 1.0, 0.55), 3.0)
+			drifters.append({"n": fly, "x": fly.position.x, "ph": rng.randf() * 6.0})
 	elif zn == 6:
 		for i in range(3):
 			var z := z0 - 5.0 - float(i) * 13.0
@@ -10210,6 +10246,7 @@ const ZONE_GRADE := [
 	Color(0.94, 0.97, 1.05),    # 6 Sky Temple
 	Color(1.05, 0.94, 0.9),     # 7 Impossible
 	Color(0.94, 0.99, 1.06),    # 8 Celestial Aqua
+	Color(0.96, 1.02, 0.94),    # 9 Jungle Tempest
 ]
 const RAIN_GRADE := Color(0.78, 0.85, 1.0)
 
