@@ -195,6 +195,13 @@ var mode_room := ""
 var last_wave := 0
 var ta_time := 40.0
 var ta_mark := 250.0
+var ta_cp_nodes: Array = []
+var ta_gate_nodes: Array = []
+var ta_cp_count := 0
+var ta_gate_count := 0
+var ta_next_cp := 200.0
+var ta_next_gate := 80.0
+var ta_medal := ""
 var th_chests := 0
 var th_t := 0.0
 var th_nodes: Array = []
@@ -7021,6 +7028,7 @@ func start_game() -> void:
 	elif mode_run == 11:
 		ta_time = 40.0
 		ta_mark = 250.0
+		ta_start()
 	elif mode_run == 12:
 		th_start()
 	hud_msg.text = ""
@@ -7092,6 +7100,9 @@ func game_over(why: String, bonus := 0, extra := "") -> void:
 	hud_msg.text = ""
 	uk_result_hide()
 	over_title.visible = false
+	if mode_run == 11:
+		var mline := ("MEDAL " + ta_medal) if ta_medal != "" else "No medal - bronze needs 300 m"
+		extra = mline + ("\n" + extra if extra != "" else "")
 	var disp_sc := sc
 	if mode_run == 2:
 		disp_sc = arena_place if arena_place > 0 else 1
@@ -7497,6 +7508,7 @@ func update_play(delta: float) -> void:
 			game_over("BOSS DEFEATED!", 200, "Boss down at %d m\n" % int(dist))
 			return
 	if mode_run == 11:
+		ta_tick(delta)
 		ta_time -= delta
 		if dist >= ta_mark:
 			ta_mark += 250.0
@@ -7563,7 +7575,7 @@ func update_play(delta: float) -> void:
 	elif mode_run == 10:
 		hud_mode.text = "BOSS %d%%   %d m" % [boss_hp, int(dist)]
 	elif mode_run == 11:
-		hud_mode.text = "TIME %.1f   %d m" % [maxf(0.0, ta_time), int(dist)]
+		hud_mode.text = "TIME %.1f   %d m   %s" % [maxf(0.0, ta_time), int(dist), ta_medal if ta_medal != "" else "%d m to BRONZE" % maxi(0, 300 - int(dist))]
 	elif mode_run == 12:
 		hud_mode.text = "CHEST %d/5   %d m" % [th_chests, int(dist)]
 	if combo >= 2:
@@ -9322,6 +9334,105 @@ func th_tick(delta: float) -> void:
 			continue
 		keep.append(c)
 	th_nodes = keep
+
+
+# ---------------------------------------------------------------- time attack depth (mode 11)
+func ta_start() -> void:
+	ta_cp_count = 0
+	ta_gate_count = 0
+	ta_next_cp = 200.0
+	ta_next_gate = 80.0
+	ta_medal = ""
+	for c in ta_cp_nodes:
+		var nd = c["n"]
+		if nd != null and is_instance_valid(nd):
+			nd.queue_free()
+	ta_cp_nodes.clear()
+	for c in ta_gate_nodes:
+		var nd2 = c["n"]
+		if nd2 != null and is_instance_valid(nd2):
+			nd2.queue_free()
+	ta_gate_nodes.clear()
+
+
+func ta_spawn_checkpoint(z: float) -> void:
+	var col := Color(1.0, 0.82, 0.25)
+	var grp := Node3D.new()
+	add_child(grp)
+	for sd in [-1.0, 1.0]:
+		var post := add_cyl(grp, 1.15, 1.15, 11.0, wpos(float(sd) * 8.4, z, 5.5), col)
+		post.material_override = mat(col, 2.0)
+		var cap := add_sphere(grp, 1.35, wpos(float(sd) * 8.4, z, 11.4), col)
+		cap.material_override = mat(col, 3.0)
+		var flag := add_box(grp, Vector3(2.6, 3.4, 0.35), wpos(float(sd) * 7.0, z, 9.2), Color(1.0, 0.45, 0.10), 2.0)
+		flag.material_override = mat(Color(1.0, 0.45, 0.10), 2.0)
+	var beam := add_box(grp, Vector3(19.2, 2.4, 1.8), wpos(0.0, z, 11.4), col, 2.4)
+	beam.material_override = mat(col, 2.4)
+	ta_cp_nodes.append({"n": grp, "z": z, "hit": false})
+
+
+func ta_spawn_gate(z: float) -> void:
+	var uu := rng.randf_range(-3.2, 3.2)
+	var col := Color(0.25, 1.0, 0.80)
+	var grp := Node3D.new()
+	add_child(grp)
+	for sd2 in [-1.0, 1.0]:
+		var post := add_cyl(grp, 0.52, 0.52, 6.2, wpos(uu + float(sd2) * 2.6, z, 3.1), col)
+		post.material_override = mat(col, 2.2)
+		var knob := add_sphere(grp, 0.66, wpos(uu + float(sd2) * 2.6, z, 6.4), col)
+		knob.material_override = mat(col, 2.8)
+	var bar := add_box(grp, Vector3(6.2, 0.55, 0.55), wpos(uu, z, 6.4), col)
+	bar.material_override = mat(col, 2.8)
+	var pad := add_box(grp, Vector3(5.0, 0.20, 5.0), wpos(uu, z, 0.10), col)
+	pad.material_override = mat(col, 1.4)
+	ta_gate_nodes.append({"n": grp, "z": z, "u": uu, "hit": false})
+
+
+func ta_tick(delta: float) -> void:
+	if dist >= ta_next_cp:
+		ta_next_cp += 200.0
+		ta_spawn_checkpoint(player.position.z - 58.0)
+	if dist >= ta_next_gate:
+		ta_next_gate += 80.0
+		ta_spawn_gate(player.position.z - 55.0)
+	ta_medal = "GOLD" if dist >= 800.0 else ("SILVER" if dist >= 550.0 else ("BRONZE" if dist >= 300.0 else ""))
+	var pz := player.position.z
+	var keep: Array = []
+	for c in ta_cp_nodes:
+		var nd = c["n"]
+		if nd == null or not is_instance_valid(nd):
+			continue
+		if not bool(c["hit"]) and pz <= float(c["z"]):
+			c["hit"] = true
+			ta_cp_count += 1
+			ta_time += 1.5
+			call_out("CHECKPOINT  +1.5 s", 9, 3)
+			play_sfx("coin", -3.0)
+			burst(Color(1.0, 0.85, 0.3))
+		if pz < float(c["z"]) - 60.0:
+			nd.queue_free()
+			continue
+		keep.append(c)
+	ta_cp_nodes = keep
+	keep = []
+	for c2 in ta_gate_nodes:
+		var nd2 = c2["n"]
+		if nd2 == null or not is_instance_valid(nd2):
+			continue
+		if not bool(c2["hit"]) and pz <= float(c2["z"]):
+			c2["hit"] = true
+			if absf(u - float(c2["u"])) < 2.2:
+				ta_gate_count += 1
+				ta_time += 1.0
+				boost_t = maxf(boost_t, 0.9)
+				call_out("SPEED GATE  +1 s", 9, 3)
+				play_sfx("boost", -4.0)
+				burst(Color(0.3, 1.0, 0.85))
+		if pz < float(c2["z"]) - 60.0:
+			nd2.queue_free()
+			continue
+		keep.append(c2)
+	ta_gate_nodes = keep
 
 
 # ---------------------------------------------------------------- boss rush (mode 10)
