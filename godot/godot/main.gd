@@ -68,6 +68,8 @@ var hud_banner: Label
 var sfx: Dictionary = {}
 var sfx_players: Array = []
 var sfx_i := 0
+# fixed trim on the SFX bus so stacked cues stop hitting 0 dB (music bus untouched)
+const SFX_TRIM := -4.0
 var music: AudioStreamPlayer
 var amb: AudioStreamPlayer
 var amb_zone := -1
@@ -6225,7 +6227,7 @@ func play_sfx(name: String, vol := 0.0) -> void:
 	var p: AudioStreamPlayer = sfx_players[sfx_i % sfx_players.size()]
 	sfx_i += 1
 	p.stream = sfx[name]
-	p.volume_db = vol + linear_to_db(maxf(sfx_vol, 0.0001))
+	p.volume_db = vol + linear_to_db(maxf(sfx_vol, 0.0001)) + SFX_TRIM
 	p.play()
 
 
