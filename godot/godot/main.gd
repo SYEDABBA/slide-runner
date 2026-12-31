@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 35
+const APP_CODE := 39
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -8259,8 +8259,17 @@ func _on_version(code: int, body: String) -> void:
 	var c := int(d.get("code", 0))
 	if c <= APP_CODE:
 		return
+	var v := str(d.get("version", ""))
+	# one popup per version, not one per launch: the version we already told them about
+	# is remembered on disk, so a user who closes it is not nagged every time they open the game
+	var uc := ConfigFile.new()
+	if uc.load("user://upd.cfg") == OK and v != "" and str(uc.get_value("u", "seen", "")) == v:
+		return
+	if v != "":
+		uc.set_value("u", "seen", v)
+		uc.save("user://upd.cfg")
 	upd_shown = true
-	show_update_popup(str(d.get("version", "")), str(d.get("url", "")))
+	show_update_popup(v, str(d.get("url", "")))
 
 
 func show_update_popup(ver: String, url: String) -> void:
