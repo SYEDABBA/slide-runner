@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 73
+const APP_CODE := 74
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -8597,6 +8597,48 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var sz := z0 - rng.randf_range(0.0, 40.0)
 			var star := add_box(ch, Vector3(0.5, 0.5, 0.5), Vector3(curve(sz) + rng.randf_range(-16.0, 16.0), hgt(sz) + rng.randf_range(8.0, 20.0), sz), Color(0.7, 0.95, 1.0), 2.5)
 			drifters.append({"n": star, "x": star.position.x, "ph": rng.randf() * 6.0})
+		# floating islands: the signature of this map, drifting outside the track at mixed heights
+		if idx % 2 == 0:
+			for i in range(2):
+				var iz := z0 - 8.0 - float(i) * 18.0
+				var isd := 1.0 if (i + idx) % 2 == 0 else -1.0
+				var iy := rng.randf_range(16.0, 40.0)
+				var ip := Vector3(curve(iz) + isd * rng.randf_range(26.0, 46.0), iy, iz)
+				var island := add_cyl(ch, rng.randf_range(6.0, 10.0), 0.6, 2.2, ip, Color(0.10, 0.28, 0.34))
+				var top := add_cyl(ch, 7.6, 7.0, 0.5, ip + Vector3(0, 1.2, 0), Color(0.30, 0.85, 0.80))
+				top.material_override = mat(Color(0.30, 0.85, 0.80), 0.5)
+				glow_box(ch, Vector3(0.6, 5.0, 0.6), ip + Vector3(0, 3.6, 0), Color(0.55, 1.0, 0.95))
+				for k in range(3):
+					var cq := add_box(ch, Vector3(1.0, rng.randf_range(2.0, 4.5), 1.0), ip + Vector3(rng.randf_range(-3.0, 3.0), 2.0, rng.randf_range(-3.0, 3.0)), Color(0.35, 0.75, 0.95), 0.8)
+					cq.rotation.y = rng.randf_range(0.0, 3.0)
+		# waterfalls: a bright sheet pouring into the river close to the track, so it reads in play
+		if idx % 2 == 0:
+			var wfz := player.position.z - 55.0
+			var wfsd := 1.0 if (idx / 2) % 2 == 0 else -1.0
+			var wfx := curve(wfz) + wfsd * 9.0
+			var wfh := 24.0
+			# the sheet itself, bright and wide enough to read from the track
+			var sheet := add_box(ch, Vector3(8.0, wfh, 0.7), Vector3(wfx, wfh * 0.5 + 1.0, wfz), Color(0.62, 0.98, 1.0), 1.8)
+			sheet.material_override = mat(Color(0.62, 0.98, 1.0), 1.6)
+			# the cliff lip it pours over, so the fall has a source
+			add_box(ch, Vector3(7.6, 3.0, 4.6), Vector3(wfx, wfh + 1.4, wfz - 2.0), Color(0.14, 0.38, 0.48))
+			add_box(ch, Vector3(7.8, 0.6, 4.8), Vector3(wfx, wfh + 2.9, wfz - 2.0), Color(0.30, 0.80, 0.78))
+			# splash pool and mist where it lands
+			var pool2 := add_cyl(ch, 4.2, 4.2, 0.2, Vector3(wfx, 0.1, wfz + 1.4), Color(0.70, 1.0, 1.0))
+			pool2.material_override = mat(Color(0.70, 1.0, 1.0), 1.8)
+			for k in range(6):
+				var mist := add_sphere(ch, rng.randf_range(1.0, 2.0), Vector3(wfx + rng.randf_range(-3.0, 3.0), 1.4 + float(k) * 0.7, wfz + 1.4 + rng.randf_range(-2.0, 2.0)), Color(0.85, 1.0, 1.0), Vector3(1.0, 0.45, 1.0))
+				mist.material_override = mat(Color(0.85, 1.0, 1.0), 2.0)
+		# crystal bridges: glowing translucent spans the player slides through
+		if idx % 3 == 1:
+			var bz := z0 - 16.0
+			var bcx := curve(bz)
+			var by := hgt(bz)
+			var span := add_box(ch, Vector3(20.0, 0.7, 2.6), Vector3(bcx, by + 6.4, bz), Color(0.45, 0.95, 1.0), 1.8)
+			span.material_override = mat(Color(0.45, 0.95, 1.0), 1.8)
+			for sd2 in [-1.0, 1.0]:
+				add_cyl(ch, 1.1, 0.5, 6.4, Vector3(bcx + float(sd2) * 9.2, by + 3.2, bz), Color(0.20, 0.55, 0.70))
+				glow_box(ch, Vector3(0.5, 5.6, 0.5), Vector3(bcx + float(sd2) * 8.4, by + 3.0, bz), Color(0.55, 1.0, 0.95))
 	elif zn == 6:
 		for i in range(3):
 			var z := z0 - 5.0 - float(i) * 13.0
