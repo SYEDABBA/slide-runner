@@ -7006,6 +7006,15 @@ func start_game() -> void:
 	update_streak()
 	state = 1
 	mode_run = cur_mode
+	# The per-mode blocks below still use the old internal numbering (10 boss, 11 time attack,
+	# 12 treasure hunt) while MODES lists 10 Time Attack, 11 Treasure Hunt, 12 Boss Rush.
+	# Map once here so the card a player picks is the mode they actually get.
+	if cur_mode == 10:
+		mode_run = 11
+	elif cur_mode == 11:
+		mode_run = 12
+	elif cur_mode == 12:
+		mode_run = 10
 	relay_leg = 400
 	mode_score = -1
 	reset_game()
