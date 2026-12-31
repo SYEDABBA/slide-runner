@@ -8842,14 +8842,14 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var gx := curve(gz2) + gsd * rng.randf_range(4.9, 6.1)
 			var gbase := add_cyl(ch, 2.4, 2.0, 1.0, Vector3(gx, hgt(gz2) + 0.5, gz2), Color(0.16, 0.14, 0.28))
 			gbase.material_override = mat(Color(0.16, 0.14, 0.28), 0.0)
-			var gshade := [Color(0.85, 1.0, 1.0), Color(0.55, 0.92, 1.0), Color(0.72, 1.0, 0.98), Color(0.45, 0.85, 0.98)]
+			var gshade := [Color(0.80, 0.98, 1.0), Color(0.42, 0.86, 1.0), Color(0.62, 0.96, 0.96), Color(0.30, 0.74, 0.94)]
 			var goff := [Vector3(-1.5, 0.0, 0.6), Vector3(1.4, 0.0, -0.5), Vector3(0.2, 0.0, 1.5), Vector3(-0.4, 0.0, -1.4)]
 			for k in range(4):
 				var gr := rng.randf_range(0.55, 0.95) * (1.0 if k > 0 else 1.15)
 				var gp: Vector3 = goff[k]
 				var gc: Color = gshade[k]
 				var geo := add_sphere(ch, gr, Vector3(gx + gp.x, hgt(gz2) + 1.0 + gr + float(k) * 0.35, gz2 + gp.z), gc)
-				geo.material_override = mat(gc, 3.4 - float(k) * 0.35)
+				geo.material_override = mat(gc, 2.1 - float(k) * 0.28)
 				geo.visibility_range_end = 130.0
 		# prism light shafts: thin additive cards, bright at the top and fading down
 		for i in range(2):
@@ -8857,42 +8857,45 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			prism_shaft(ch, Vector3(curve(lz) + rng.randf_range(-7.0, 7.0), hgt(lz) + 2.0, lz), rng.randf_range(14.0, 24.0), rng.randf_range(-0.26, 0.26), rng.randf_range(0.0, PI))
 	elif zn == 11:
 		# OCEAN TITAN: storm sea. Titan in the water, wave walls, foam rings, rain, storm clouds.
-		var tit_col := Color(0.17, 0.23, 0.29)
+		var tit_col := Color(0.27, 0.35, 0.41)
 		if idx % 2 == 0:
-			var tz := z0 - 28.0
+			var tz := z0 - 58.0
 			var tsd := 1.0 if int(idx / 2) % 2 == 0 else -1.0
-			var tx := curve(tz) + tsd * rng.randf_range(15.0, 21.0)
+			var tx := curve(tz) + tsd * rng.randf_range(11.5, 16.0)
 			var ty := hgt(tz) - 10.0
-			var torso := add_box(ch, Vector3(22.0, 44.0, 15.0), Vector3(tx, ty + 40.0, tz), tit_col)
+			var torso := add_box(ch, Vector3(16.0, 32.0, 11.0), Vector3(tx, ty + 29.0, tz), tit_col)
 			torso.material_override = mat(tit_col, 0.0)
-			var shoulders := add_sphere(ch, 12.0, Vector3(tx, ty + 60.0, tz), tit_col, Vector3(1.45, 0.6, 0.92))
+			var shoulders := add_sphere(ch, 8.8, Vector3(tx, ty + 44.0, tz), tit_col, Vector3(1.45, 0.6, 0.92))
 			shoulders.material_override = mat(tit_col, 0.0)
-			var head := add_sphere(ch, 7.4, Vector3(tx, ty + 70.0, tz), tit_col)
+			var head := add_sphere(ch, 5.4, Vector3(tx, ty + 51.5, tz), tit_col)
 			head.material_override = mat(tit_col, 0.0)
 			for esd in [-1.0, 1.0]:
-				var eye := add_sphere(ch, 1.5, Vector3(tx + float(esd) * 2.9, ty + 71.0, tz + 6.6), Color(0.45, 1.0, 1.0))
+				var eye := add_sphere(ch, 1.1, Vector3(tx + float(esd) * 2.1, ty + 52.2, tz + 4.8), Color(0.45, 1.0, 1.0))
 				eye.material_override = mat(Color(0.45, 1.0, 1.0), 4.5)
-			var arm := add_box(ch, Vector3(6.0, 34.0, 6.0), Vector3(tx - tsd * 14.0, ty + 62.0, tz), tit_col)
+			var arm := add_box(ch, Vector3(4.4, 25.0, 4.4), Vector3(tx - tsd * 10.2, ty + 45.5, tz), tit_col)
 			arm.material_override = mat(tit_col, 0.0)
 			arm.rotation.z = tsd * 0.5
-			var fist := add_sphere(ch, 4.2, Vector3(tx - tsd * 21.5, ty + 78.0, tz), tit_col)
+			var fist := add_sphere(ch, 3.1, Vector3(tx - tsd * 15.6, ty + 57.0, tz), tit_col)
 			fist.material_override = mat(tit_col, 0.0)
 			# storm backlight behind the titan so the silhouette reads
-			var halo := add_sphere(ch, 16.0, Vector3(tx, ty + 46.0, tz - 10.0), Color(0.60, 0.85, 1.0), Vector3(1.5, 1.15, 0.5))
+			var halo := add_sphere(ch, 12.0, Vector3(tx, ty + 34.0, tz - 8.0), Color(0.60, 0.85, 1.0), Vector3(1.5, 1.15, 0.5))
 			var hm := mat(Color(0.60, 0.85, 1.0), 1.0)
 			hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			hm.albedo_color = Color(0.60, 0.85, 1.0, 0.45)
 			halo.material_override = hm
 			halo.visibility_range_end = 360.0
 			# teal rim light so the silhouette reads against the storm sky
-			var rim := add_box(ch, Vector3(24.0, 0.9, 1.2), Vector3(tx, ty + 62.0, tz + 7.7), Color(0.35, 0.95, 1.0))
-			rim.material_override = mat(Color(0.35, 0.95, 1.0), 3.0)
+			var rim := add_box(ch, Vector3(19.0, 0.9, 1.1), Vector3(tx, ty + 46.0, tz + 5.7), Color(0.40, 0.98, 1.0))
+			rim.material_override = mat(Color(0.40, 0.98, 1.0), 3.2)
+			var rim2 := add_box(ch, Vector3(10.0, 0.7, 0.9), Vector3(tx, ty + 55.5, tz + 4.2), Color(0.40, 0.98, 1.0))
+			rim2.material_override = mat(Color(0.40, 0.98, 1.0), 2.6)
+			rim2.visibility_range_end = 360.0
 			for ck in range(2):
 				var crack := add_box(ch, Vector3(0.7, rng.randf_range(6.0, 12.0), 0.5), Vector3(tx + rng.randf_range(-5.0, 5.0), ty + rng.randf_range(22.0, 34.0), tz + 6.1), Color(0.30, 0.90, 1.0))
 				crack.material_override = mat(Color(0.30, 0.90, 1.0), 1.6)
 			for w in range(3):
 				var fl := rng.randf_range(8.0, 16.0)
-				var fall := add_box(ch, Vector3(1.6, fl, 1.6), Vector3(tx + rng.randf_range(-8.0, 8.0), ty + 36.0, tz + 5.0), Color(0.55, 0.85, 0.95))
+				var fall := add_box(ch, Vector3(1.2, fl, 1.2), Vector3(tx + rng.randf_range(-6.0, 6.0), ty + 26.0, tz + 4.0), Color(0.55, 0.85, 0.95))
 				var fm := mat(Color(0.55, 0.85, 0.95), 0.0)
 				fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				fm.albedo_color = Color(0.55, 0.85, 0.95, 0.34)
@@ -8912,7 +8915,7 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var wsd := 1.0 if (i + idx) % 2 == 0 else -1.0
 			var wx := curve(wz2) + wsd * rng.randf_range(9.6, 12.6)
 			var wh := rng.randf_range(8.0, 12.0)
-			var wcol := Color(0.05, 0.18, 0.26)
+			var wcol := Color(0.11, 0.32, 0.42)
 			# three stacked segments, each leaning further back: reads as a curling wave
 			for seg in range(3):
 				var sh := wh / 3.0
@@ -8920,7 +8923,7 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 				var sx := wx - wsd * float(seg) * 0.9
 				var sdepth := 11.0 - float(seg) * 2.2
 				var segm := add_box(ch, Vector3(1.0 + float(seg) * 0.25, sh, sdepth), Vector3(sx, sy, wz2), wcol)
-				segm.material_override = mat(wcol, 0.0)
+				segm.material_override = mat(wcol, 0.12)
 				segm.rotation.z = wsd * (-0.10 - float(seg) * 0.13)
 				segm.visibility_range_end = 170.0
 			# foam crest curling over the top
@@ -8929,10 +8932,10 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			crest.rotation.z = wsd * -0.36
 			crest.visibility_range_end = 170.0
 			# foam streaks running down the face
-			for fs in range(2):
-				var stk := add_box(ch, Vector3(0.35, rng.randf_range(1.8, 3.4), 0.9), Vector3(wx - wsd * 0.7, hgt(wz2) + wh * rng.randf_range(0.35, 0.8), wz2 + rng.randf_range(-4.0, 4.0)), Color(0.80, 0.96, 1.0))
-				stk.material_override = mat(Color(0.80, 0.96, 1.0), 1.4)
-				stk.visibility_range_end = 120.0
+			for fs in range(4):
+				var stk := add_box(ch, Vector3(0.32, rng.randf_range(1.6, 3.6), 0.8), Vector3(wx - wsd * rng.randf_range(0.3, 1.6), hgt(wz2) + wh * rng.randf_range(0.30, 0.85), wz2 + rng.randf_range(-4.5, 4.5)), Color(0.85, 0.98, 1.0))
+				stk.material_override = mat(Color(0.85, 0.98, 1.0), 1.8)
+				stk.visibility_range_end = 130.0
 			# foam ring on the water at the wave foot
 			var foam := add_cyl(ch, 2.6, 2.2, 0.10, Vector3(wx + wsd * 1.4, hgt(wz2) + 0.06, wz2), Color(0.75, 0.95, 1.0))
 			foam.material_override = mat(Color(0.75, 0.95, 1.0), 0.9)
@@ -8943,6 +8946,17 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var cl := add_sphere(ch, rng.randf_range(9.0, 14.0), Vector3(curve(cz2) + rng.randf_range(-26.0, 26.0), hgt(cz2) + rng.randf_range(30.0, 42.0), cz2), Color(0.09, 0.13, 0.18), Vector3(1.6, 0.5, 1.4))
 			cl.material_override = mat(Color(0.09, 0.13, 0.18), 0.0)
 			cl.visibility_range_end = 200.0
+		# lightning bolts in the storm sky
+		if idx % 3 == 0:
+			var lz2 := z0 - 30.0
+			var lsd := 1.0 if idx % 2 == 0 else -1.0
+			var lx := curve(lz2) + lsd * rng.randf_range(26.0, 40.0)
+			var ly := hgt(lz2) + rng.randf_range(26.0, 34.0)
+			for lb in range(3):
+				var bolt := add_box(ch, Vector3(0.5, rng.randf_range(7.0, 11.0), 0.5), Vector3(lx + float(lb) * lsd * 1.6, ly - float(lb) * 8.0, lz2), Color(0.85, 0.95, 1.0))
+				bolt.material_override = mat(Color(0.85, 0.95, 1.0), 4.0)
+				bolt.rotation.z = lsd * (0.18 if lb % 2 == 0 else -0.18)
+				bolt.visibility_range_end = 260.0
 		# rain streaks
 		for i in range(3):
 			var rz := z0 - rng.randf_range(0.0, CHUNK_LEN)
