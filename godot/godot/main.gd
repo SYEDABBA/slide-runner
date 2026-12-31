@@ -177,7 +177,7 @@ var paws: Array = []
 var ear_nodes: Array = []
 var trail_col := Color(0.75, 0.92, 1.0)
 var gfx_btn: Button
-const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (online)", "Race real players to the 1200 m finish. If nobody is found in 20 seconds, labelled bots join. Slipstream, overtake, podium rewards. Time Trial option too."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."], ["Canal & Farm Rush", "One seamless hybrid run: sakura canal, railway bridges and blue waterslide tunnels flow into golden wheat fields with barns, windmills, sheep, hay bales and boost ramps."]]
+const MODES := [["Solo Run", "Endless distance on your selected map. The classic."], ["Race (online)", "Race real players to the 1200 m finish. If nobody is found in 20 seconds, labelled bots join. Slipstream, overtake, podium rewards. Time Trial option too."], ["Knock-Out Arena", "Round floating platform with a shrinking safe zone. Dash and bump rivals off. Last one standing wins."], ["Meteor Survival", "Endless meteor waves and speed surges. Telegraph rings show where they land. Survive for distance."], ["Coin & Combo Frenzy", "60 seconds. Dense coin lines and ramps, double coin payout, chain combos."], ["Open World Social", "Roam a sunny social island with the squad: dance at the Club, chill at the Beach, run Delivery Jobs for coins and Pass XP, and play Police vs Chor tag."], ["Rising Hazard", "Endless run where the speed keeps climbing and meteors join in. Survive the rising hazard for distance."], ["Relay Squad", "Squad relay: a fresh teammate takes over every 400 m. How far can the squad chain go?"], ["Trick Combo", "60 seconds. Chain tricks, smashes and coins into a huge combo, double coin payout."], ["Canal & Farm Rush", "One seamless hybrid run: sakura canal, railway bridges and blue waterslide tunnels flow into golden wheat fields with barns, windmills, sheep, hay bales and boost ramps."], ["Boss Rush", "A giant boss looms over the slide and hammers it with telegraphed meteor strikes. Grab the glowing cores to break it and bring its health to zero before one of its strikes takes you out."]]
 const RACE_LEN := 1200.0
 const ARENA := Vector3(-300, 60, 300)
 var cur_mode := 0
@@ -217,6 +217,12 @@ var arena_end := -1.0
 var arena_place := 0
 var hit_cd := 0.0
 var strikes: Array = []
+var boss_hp := 100
+var boss_node: Node3D = null
+var boss_bar: ProgressBar = null
+var boss_cores: Array = []
+var boss_core_t := 0.0
+var boss_atk_t := 3.0
 var strike_t := 2.0
 var lobby: Node3D = null
 var hud_call: Label
@@ -665,7 +671,7 @@ func load_settings() -> void:
 		unlocked.append(0)
 	while best_map.size() < 8:
 		best_map.append(0)
-	while best_mode.size() < 10:
+	while best_mode.size() < 13:
 		best_mode.append(0)
 	while pu_lvl.size() < 6:
 		pu_lvl.append(0)
@@ -6726,6 +6732,8 @@ func start_game() -> void:
 		freeze_t = 3.4
 	elif mode_run == 5:
 		setup_ow()
+	elif mode_run == 10:
+		boss_start()
 	hud_msg.text = ""
 	uk_result_hide()
 	if over_title != null:
@@ -6739,6 +6747,11 @@ func start_game() -> void:
 
 func game_over(why: String, bonus := 0, extra := "") -> void:
 	state = 2
+	if boss_bar != null:
+		boss_bar.visible = false
+	if boss_node != null and is_instance_valid(boss_node):
+		boss_node.visible = false
+	clear_boss_cores()
 	over_count += 1
 	if ads_mock and over_count % 3 == 0:
 		call_deferred("start_ad", "interstitial")
@@ -7178,6 +7191,22 @@ func update_play(delta: float) -> void:
 			banner_t = 2.5
 		if int(mode_t) % 15 == 14 and boost_t <= 0.0:
 			boost_t = 1.4
+	if mode_run == 10:
+		boss_follow()
+		boss_atk_t -= delta
+		if boss_atk_t <= 0.0:
+			boss_atk_t = maxf(1.1, 2.6 - mode_t * 0.02)
+			spawn_strike(true, lim)
+		boss_core_t -= delta
+		if boss_core_t <= 0.0:
+			boss_core_t = 2.4
+			spawn_boss_core(lim)
+		update_boss_cores(delta)
+		if boss_bar != null:
+			boss_bar.value = boss_hp
+		if boss_hp <= 0:
+			game_over("BOSS DEFEATED!", 200, "Boss down at %d m\n" % int(dist))
+			return
 	if (mode_run == 4 or mode_run == 8) and mode_t >= 60.0:
 		mode_score = coins
 		game_over("TIME UP!")
@@ -7224,6 +7253,8 @@ func update_play(delta: float) -> void:
 		hud_mode.text = "LEG %d   %d m" % [maxi(1, int(relay_leg / 400)), int(dist)]
 	elif mode_run == 8:
 		hud_mode.text = "Time %d   Combo x%d" % [maxi(0, 60 - int(mode_t)), clampi(1 + combo / 5, 1, 5)]
+	elif mode_run == 10:
+		hud_mode.text = "BOSS %d%%   %d m" % [boss_hp, int(dist)]
 	if combo >= 2:
 		hud_combo.text = "COMBO x%d  (%d)" % [clampi(1 + combo / 5, 1, 5), combo]
 	else:
@@ -8535,6 +8566,100 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 			var em := add_sphere(ch, 0.2, Vector3(curve(ez) + rng.randf_range(-14.0, 14.0), hgt(ez) + rng.randf_range(2.0, 12.0), ez), Color(1.0, 0.5, 0.1))
 			em.material_override = mat(Color(1.0, 0.5, 0.1), 3.0)
 			drifters.append({"n": em, "x": em.position.x, "ph": rng.randf() * 6.0})
+
+
+# ---------------------------------------------------------------- boss rush (mode 10)
+func clear_boss_cores() -> void:
+	for c in boss_cores:
+		var nd = c["n"]
+		if nd != null and is_instance_valid(nd):
+			nd.queue_free()
+	boss_cores.clear()
+
+
+func boss_start() -> void:
+	boss_hp = 100
+	boss_core_t = 0.6
+	boss_atk_t = 3.0
+	clear_boss_cores()
+	if boss_node == null or not is_instance_valid(boss_node):
+		boss_node = Node3D.new()
+		add_child(boss_node)
+		add_sphere(boss_node, 3.4, Vector3.ZERO, Color(0.34, 0.24, 0.5))
+		add_sphere(boss_node, 0.55, Vector3(-1.25, 0.7, -2.7), Color(1.0, 0.4, 0.2)).material_override = mat(Color(1.0, 0.4, 0.2), 3.0)
+		add_sphere(boss_node, 0.55, Vector3(1.25, 0.7, -2.7), Color(1.0, 0.4, 0.2)).material_override = mat(Color(1.0, 0.4, 0.2), 3.0)
+		add_sphere(boss_node, 1.5, Vector3(0, -2.6, -1.2), Color(0.18, 0.12, 0.28))
+	boss_node.visible = true
+	boss_bar_show()
+
+
+func boss_bar_show() -> void:
+	if boss_bar == null:
+		boss_bar = ProgressBar.new()
+		boss_bar.max_value = 100
+		boss_bar.show_percentage = false
+		boss_bar.add_theme_stylebox_override("background", uk_bar_bg())
+		boss_bar.add_theme_stylebox_override("fill", uk_bar_fill(UK_MAGENTA))
+		boss_bar.anchor_left = 0.5
+		boss_bar.anchor_right = 0.5
+		boss_bar.offset_left = -190.0
+		boss_bar.offset_right = 190.0
+		boss_bar.offset_top = 150.0
+		boss_bar.offset_bottom = 178.0
+		if ui_layer != null:
+			ui_layer.add_child(boss_bar)
+	boss_bar.visible = true
+	boss_bar.value = boss_hp
+
+
+func boss_follow() -> void:
+	if boss_node == null or not is_instance_valid(boss_node):
+		return
+	var ahead := 30.0 + minf(12.0, mode_t * 0.25)
+	boss_node.position = wpos(clampf(u * 0.45, -3.0, 3.0), player.position.z - ahead, 12.5)
+	boss_node.rotation.y = 0.0
+
+
+func spawn_boss_core(lim: float) -> void:
+	var z := player.position.z - 46.0
+	var uu := clampf(u + rng.randf_range(-3.2, 3.2), -lim, lim)
+	var core := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.72
+	sm.height = 1.44
+	core.mesh = sm
+	core.material_override = mat(Color(1.0, 0.35, 0.55), 3.2)
+	core.position = wpos(uu, z, 1.5)
+	add_child(core)
+	boss_cores.append({"n": core, "u": uu, "z": z, "t": 0.0})
+
+
+func update_boss_cores(delta: float) -> void:
+	var pz := player.position.z
+	var keep: Array = []
+	for c in boss_cores:
+		var nd = c["n"]
+		if nd == null or not is_instance_valid(nd):
+			continue
+		c["t"] = float(c["t"]) + delta
+		nd.rotation.y += delta * 3.0
+		nd.position = wpos(float(c["u"]), float(c["z"]), 1.5 + 0.25 * sin(float(c["t"]) * 4.0))
+		var dz := absf(pz - float(c["z"]))
+		var du := absf(u - float(c["u"]))
+		if dz < 2.4 and du < 1.9:
+			boss_hp = maxi(0, boss_hp - 12)
+			coins += 25
+			smashed += 1
+			add_combo(2)
+			play_sfx("coin")
+			call_out("CORE HIT!  -12", 8, 4)
+			nd.queue_free()
+			continue
+		if dz > 70.0:
+			nd.queue_free()
+			continue
+		keep.append(c)
+	boss_cores = keep
 
 
 # ---------------------------------------------------------------- meteors and geysers (telegraphed)
