@@ -1,6 +1,6 @@
 {
-  "version": "0.12.45",
-  "code": 75,
-  "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
-  "note": "New map: Jungle Tempest."
+ "version": "0.12.46",
+ "code": 76,
+ "url": "https://github.com/SYEDABBA/slide-runner/releases/download/apk-latest/slide.apk",
+ "note": "Jungle Tempest rework: vines, thin rain, river with shoreline, fireflies, green tunnel, hazard blocks."
 }
