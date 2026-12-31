@@ -24,6 +24,7 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 | 18 | modes | The Time Attack, Treasure Hunt and Boss Rush cards started the wrong mode: `MODES` lists 10/11/12 but the run dispatcher still used the old internal order (10 boss, 11 time attack, 12 treasure hunt) | fixed + verified | 0.12.55 / code 85 |
 | 19 | mode 11 | Main-track obstacles spawned inside the new branch lane, so choosing the fork crashed the run instead of paying the shortcut | fixed + verified | 0.12.56 / code 86 |
 | 20 | settings | A fourth graphics tier crashed the lobby: `lobby_aura.amount` indexed an inline three-entry array with `gfx` | fixed + verified | 0.12.57 / code 87 |
+| 21 | map picker | The SELECT MAP sheet only built cards for the first 8 maps, so Celestial Aqua, Jungle Tempest, Crystal Kingdom and Ocean Titan could not be picked from it | fixed + verified | 0.12.58 / code 88 |
 
 Rules: a bug is only "verified" when the fixed build was run and the result was read back
 (screenshot, log line or downloaded APK), not when the code was changed.
