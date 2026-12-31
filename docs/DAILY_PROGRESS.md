@@ -21,6 +21,7 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 | 0.12.39 | 69 | v0.12.39 | Update popup shows once per version (seen version kept in user://upd.cfg) and can be closed; version.json moved off 0.9.5 to 0.12.39 |
 | 0.12.40 | 70 | v0.12.40 | Boss Rush strikes fixed: they were placed 4-13 m ahead of the player and could never hit; they now land where the player will be at the end of the 1.4 s telegraph |
 | 0.12.41 | 71 | v0.12.41 | Boss Rush balance: cores 4 HP each every 2.6 s, spawned 26 m ahead and drifting to the player (25/26 collected), strikes every 2.0 s aimed at the player |
+| 0.12.42 | 72 | v0.12.42 | Mode 12 Time Attack (40 s clock, +0.03 s per coin, +1 s per 250 m, score = distance + 2x coins) and Mode 13 Treasure Hunt (five chests, 50/75/100/125/150 coin payouts, boost per chest) |
 
 ## Mode 11 (Boss Rush) - done
 
@@ -29,6 +30,17 @@ AndroidManifest.xml, sha256 of the file apk-latest serves):
 - Strikes: 45-48 per run, every one aimed within 2.0 m of a straight-line player, telegraph 1.4 s.
 - Fairness measured on the real build: fence density 1.13 per 100 m, and a fence is on screen
   1.83 s (worst case) to 3.85 s (median) before it can hit you. Nothing in the mode needs tuning.
+## Modes 12 and 13 - built, tested with the god-off bot
+
+- Time Attack: TIME UP! at 57.2 s / 3464 m / 798 coins (seed 11) and 40.9 s / 2384 m / 365 coins
+  (earlier 30 s clock). Clock survives on coins and 250 m milestones.
+- Treasure Hunt: TREASURE HAUL! at 35.1 s / 2144 m / 846 coins with five chests (seed 11), and
+  30.1 s / 1901 m / 800 coins with the faster 5.5 s chest cadence.
+- Both screenshots read off the real build: "TIME 30.6  92 m" and "CHEST 1/5  94 m" with the
+  "+75" chest toast.
+- Not tested: a human playing either mode, and the mode-select card for the two new entries was
+  only exercised through the QA mode index, not by tapping the list.
+
 - QA-only bot fix (not shipped in the game): 170 m lookahead with lane commitment plus a hard
   strike dodge. With it, a god-off run reached 67.5 s / 4103 m with the boss at 8 HP and died to a
   meteor, so the fight is close rather than a cakewalk or impossible.
@@ -47,5 +59,5 @@ Gameplay QA (all ten modes, real build, QA harness with a bot and per-second log
 Found and fixed today: arena crash condition (already correct in code, verified), arena result card
 showing runner metrics, fake MIC button in the open world, MODE_COL out-of-bounds crash.
 
-Remaining: modes 12-13 (Time Attack, Treasure Hunt), maps 9-12 (Celestial Aqua,
+Remaining: maps 9-12 (Celestial Aqua,
 Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work in the 30-day spec.
