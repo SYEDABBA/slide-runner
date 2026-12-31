@@ -67,3 +67,4 @@ Remaining: maps 9-12 (Celestial Aqua,
 Jungle Tempest, Crystal Kingdom, Ocean Titan), and the premium visual/audio work in the 30-day spec.
 | 0.12.47 | 77 | 31 Dec 2026 | Map 11 Crystal Kingdom first build: tapered faceted spires with glow tips, crystal arch, geode clusters at the track edge, prism light shafts; perf 19.2-20.4 ms |
 | 0.12.48 | 78 | 31 Dec 2026 | Map 12 Ocean Titan first build: storm sea, colossal titan with glowing eyes, curling wave walls with foam crests, rain streaks, storm clouds; perf 19.5-19.9 ms |
+| 0.12.49 | 79 | 31 Dec 2026 | Map 12 polish (titan contrast, wave faces, lightning) + map 11 geode shading |
