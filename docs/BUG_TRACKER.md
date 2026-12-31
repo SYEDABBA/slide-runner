@@ -4,7 +4,7 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 
 | # | area | what | status | where |
 |---|---|---|---|---|
-| 1 | modes | Previewing mode 7 or later crashed: `MODE_COL[i]` with 10 modes and 6 colours | fixed + verified | 0.12.27 / code 57 |
+| 1 | modes | Previewing mode 7 or later crashed: \`MODE_COL[i]\` with 10 modes and 6 colours | fixed + verified | 0.12.27 / code 57 |
 | 2 | store | "No real payment is connected..." footer was clipped mid-sentence | fixed + verified | 0.12.32 / code 62 |
 | 3 | arena | Result card showed "0 m" and "Map best" for a mode with no distance | fixed + verified | 0.12.35 / code 65 |
 | 4 | open world | MIC button existed but voice chat is not wired to any server | fixed + verified | 0.12.35 / code 65 |
@@ -18,9 +18,10 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 | 12 | map 11 | Player looked pink-lavender: not a lighting bug, the save had the Berry Bunny skin equipped | not a bug (captures force skin 0) | 0.12.47 onward |
 | 13 | map 12 | Titan silhouette invisible against the dark storm sky | fixed + verified | 0.12.49 / code 79 |
 | 14 | map 12 | Titan head went off the top of the frame at 45 m distance | fixed + verified | 0.12.49 / code 79 |
-| 15 | map 12 | Unidentified pale blue blobs in the track foreground | open (visual, needs a debug dump) | map 12 |
-| 16 | build process | Interstitial test ad covered QA capture frames | mitigated (QA copy skips `open_modal(ad_panel)`) | QA harness |
-| 17 | build process | `sed` map patch hit the wrong `cur_map = 0` line in the QA copy; captures silently ran the previous map | fixed (use `--map=N` on the command line) | QA harness |
+| 15 | map 12 | Pale blue blobs in the track foreground | not a bug: they are the boost trail particles of the equipped skin | map 12 |
+| 16 | build process | Interstitial test ad covered QA capture frames | mitigated (QA copy skips \`open_modal(ad_panel)\`) | QA harness |
+| 17 | build process | \`sed\` map patch hit the wrong \`cur_map = 0\` line in the QA copy; captures silently ran the previous map | fixed (use \`--map=N\` on the command line) | QA harness |
 
 Rules: a bug is only "verified" when the fixed build was run and the result was read back
 (screenshot, log line or downloaded APK), not when the code was changed.
+
