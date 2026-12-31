@@ -23,6 +23,7 @@ Status values: open, fixed (shipped), verified (tested in a build), wontfix, blo
 | 17 | build process | \`sed\` map patch hit the wrong \`cur_map = 0\` line in the QA copy; captures silently ran the previous map | fixed (use \`--map=N\` on the command line) | QA harness |
 | 18 | modes | The Time Attack, Treasure Hunt and Boss Rush cards started the wrong mode: `MODES` lists 10/11/12 but the run dispatcher still used the old internal order (10 boss, 11 time attack, 12 treasure hunt) | fixed + verified | 0.12.55 / code 85 |
 | 19 | mode 11 | Main-track obstacles spawned inside the new branch lane, so choosing the fork crashed the run instead of paying the shortcut | fixed + verified | 0.12.56 / code 86 |
+| 20 | settings | A fourth graphics tier crashed the lobby: `lobby_aura.amount` indexed an inline three-entry array with `gfx` | fixed + verified | 0.12.57 / code 87 |
 
 Rules: a bug is only "verified" when the fixed build was run and the result was read back
 (screenshot, log line or downloaded APK), not when the code was changed.
