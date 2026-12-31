@@ -4155,7 +4155,7 @@ func refresh_pass() -> void:
 	hb.add_child(trow)
 	var kick := Label.new()
 	kick.text = "SLIDE PASS"
-	kick.add_theme_font_size_override("font_size", 15)
+	kick.add_theme_font_size_override("font_size", 18)
 	kick.add_theme_color_override("font_color", UK_MUTED)
 	trow.add_child(kick)
 	var spc := Control.new()
@@ -4163,7 +4163,7 @@ func refresh_pass() -> void:
 	trow.add_child(spc)
 	var chipl := Label.new()
 	chipl.text = "XP %d   COINS %d   DIAMONDS %d" % [pass_xp, wallet, dia]
-	chipl.add_theme_font_size_override("font_size", 15)
+	chipl.add_theme_font_size_override("font_size", 18)
 	chipl.add_theme_color_override("font_color", UK_MUTED)
 	trow.add_child(chipl)
 	var tl2 := Label.new()
@@ -4181,11 +4181,11 @@ func refresh_pass() -> void:
 	hb.add_child(pb)
 	var nx := Label.new()
 	nx.text = "MAX TIER" if t >= 30 else "%d XP to tier %d - every run, mission and streak adds XP" % [100 - pass_xp % 100, t + 1]
-	nx.add_theme_font_size_override("font_size", 15)
+	nx.add_theme_font_size_override("font_size", 18)
 	nx.add_theme_color_override("font_color", UK_MUTED)
 	hb.add_child(nx)
 	var pbtn := Button.new()
-	pbtn.add_theme_font_size_override("font_size", 20)
+	pbtn.add_theme_font_size_override("font_size", 22)
 	pbtn.custom_minimum_size = Vector2(0, 56)
 	var pst := StyleBoxFlat.new()
 	pst.bg_color = Color(UK_ORANGE.r, UK_ORANGE.g, UK_ORANGE.b, 0.16)
@@ -4212,13 +4212,13 @@ func refresh_pass() -> void:
 	pass_box.add_child(pbtn)
 	var fl := Label.new()
 	fl.text = "FREE TRACK - slide the row"
-	fl.add_theme_font_size_override("font_size", 15)
+	fl.add_theme_font_size_override("font_size", 18)
 	fl.add_theme_color_override("font_color", UK_CYAN)
 	pass_box.add_child(fl)
 	pass_box.add_child(pass_track(false, t))
 	var pl2 := Label.new()
 	pl2.text = "PREMIUM TRACK - slide the row" if pass_prem else "PREMIUM TRACK - locked, unlock above"
-	pl2.add_theme_font_size_override("font_size", 15)
+	pl2.add_theme_font_size_override("font_size", 18)
 	pl2.add_theme_color_override("font_color", UK_GOLD)
 	pass_box.add_child(pl2)
 	pass_box.add_child(pass_track(true, t))
@@ -4240,12 +4240,12 @@ func refresh_pass() -> void:
 	ncard.add_child(nv)
 	var nk := Label.new()
 	nk.text = "ALL FREE TIERS COMPLETE" if t >= 30 else "NEXT REWARD - TIER %d" % (t + 1)
-	nk.add_theme_font_size_override("font_size", 15)
+	nk.add_theme_font_size_override("font_size", 18)
 	nk.add_theme_color_override("font_color", UK_ORANGE)
 	nv.add_child(nk)
 	var nv2 := Label.new()
 	nv2.text = "Premium track still has 30 rewards" if t >= 30 else str(pass_reward(t + 1, false)["label"])
-	nv2.add_theme_font_size_override("font_size", 20)
+	nv2.add_theme_font_size_override("font_size", 22)
 	nv2.add_theme_color_override("font_color", UK_TEXT)
 	nv2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nv.add_child(nv2)
@@ -4266,12 +4266,12 @@ func refresh_pass() -> void:
 	fcard.add_child(frow)
 	var f1 := Label.new()
 	f1.text = "CLAIMED  FREE %d / 30    PREMIUM %d / 30" % [pass_cf.size(), pass_cp.size()]
-	f1.add_theme_font_size_override("font_size", 15)
+	f1.add_theme_font_size_override("font_size", 18)
 	f1.add_theme_color_override("font_color", UK_MUTED)
 	frow.add_child(f1)
 	var note := Label.new()
 	note.text = "Sandbox build: premium unlock uses mock diamonds, no real payment."
-	note.add_theme_font_size_override("font_size", 15)
+	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", UK_MUTED)
 	pass_box.add_child(note)
 
