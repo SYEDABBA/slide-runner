@@ -10,7 +10,7 @@ const MAP_SHORT := ["Sakura Canal", "Golden Harvest", "Sunset Canyon", "Mystic T
 
 
 # Update check: reads a small file from the web once per launch. Silent on failure.
-const APP_CODE := 75
+const APP_CODE := 35
 const VERSION_URL := "https://raw.githubusercontent.com/SYEDABBA/slide-runner/main/version.json"
 var upd_shown := false
 var ui_layer: CanvasLayer
@@ -841,6 +841,7 @@ uniform vec4 c2 : source_color = vec4(0.1, 0.88, 0.9, 1.0);
 uniform sampler2D refl_tex : hint_default_black, filter_linear;
 uniform float refl_amt = 0.0;
 uniform float wet = 0.0;
+uniform float spark_amt = 1.0;
 uniform vec4 sky_hi : source_color = vec4(0.55, 0.75, 1.0, 1.0);
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -851,7 +852,7 @@ void fragment() {
 	float foam = smoothstep(0.8, 0.96, e + 0.04 * sin(wp.z * 3.0 + TIME * 2.0));
 	float spark = pow(max(sin(wp.x * 9.0 + TIME * 4.0) * sin(wp.z * 7.0 - TIME * 3.0), 0.0), 8.0);
 	ALBEDO = mix(col, vec3(1.0), foam);
-	EMISSION = col * 0.15 + vec3(spark * 0.8);
+	EMISSION = col * 0.15 + vec3(spark * 0.8 * spark_amt);
 	ROUGHNESS = mix(0.25, 0.08, wet);
 	SPECULAR = 0.8;
 	// planar reflection: the mirror camera renders the world upside down from
@@ -920,8 +921,10 @@ func water_mat() -> ShaderMaterial:
 		m.set_shader_parameter("c1", Color(0.06, 0.32, 0.55))
 		m.set_shader_parameter("c2", Color(0.45, 0.98, 0.95))
 	elif cur_map == 9:
-		m.set_shader_parameter("c1", Color(0.10, 0.30, 0.18))
-		m.set_shader_parameter("c2", Color(0.42, 0.78, 0.50))
+		m.set_shader_parameter("c1", Color(0.04, 0.17, 0.14))
+		m.set_shader_parameter("c2", Color(0.19, 0.47, 0.37))
+		m.set_shader_parameter("spark_amt", 0.12)
+		m.set_shader_parameter("sky_hi", Color(0.13, 0.27, 0.20))
 	return m
 
 
@@ -7644,7 +7647,7 @@ func build_ground(z0: float, z1: float, zn: int, tun: bool) -> MeshInstance3D:
 			hs.append(prof(float(x), z0) + 0.0)
 	elif zn != 1:
 		xs = [-45.0, -12.0, -8.0, -6.5, 6.5, 8.0, 12.0, 45.0]
-		hs = [0.3, 0.3, 0.3, -0.2, -0.2, 0.3, 0.3, 0.3]
+		hs = [-0.15, -0.15, -0.15, -0.2, -0.2, -0.15, -0.15, -0.15]
 		cols = map_cols(zn)
 	else:
 		xs = [-45.0, -10.0, -2.8, 2.8, 10.0, 45.0]
@@ -7853,6 +7856,8 @@ func build_tunnel(z0: float, z1: float) -> MeshInstance3D:
 	m.cull_mode = BaseMaterial3D.CULL_FRONT
 	m.emission_enabled = true
 	m.emission = Color(0.1, 0.3, 0.6)
+	if cur_map == 9:
+		m.emission = Color(0.05, 0.16, 0.08)
 	mi.material_override = m
 	return mi
 
@@ -7888,6 +7893,8 @@ func tun_cols() -> Array:
 		return [Color(0.95, 0.5, 0.3), Color(0.2, 0.8, 0.85)]
 	if cur_map == 3:
 		return [Color(0.3, 0.25, 0.8), Color(0.2, 0.7, 0.8)]
+	if cur_map == 9:
+		return [Color(0.10, 0.25, 0.14), Color(0.13, 0.30, 0.17)]
 	return [Color(0.2, 0.6, 1.0), Color(0.35, 0.75, 1.0)]
 
 
@@ -8124,7 +8131,12 @@ func add_obstacle(ch: Node3D, kind: int, uu: float, z: float) -> void:
 			# so these blocks sit in the level instead of reading as placeholders
 			var rockc := bc.darkened(0.45)
 			add_box(n, Vector3(1.5, 1.5, 1.5), Vector3(0, 0.75, 0), rockc)
-			add_box(n, Vector3(1.1, 1.1, 1.6), Vector3(0, 0.75, 0), bc, 1.2)
+			add_box(n, Vector3(1.1, 1.1, 1.6), Vector3(0, 0.75, 0), bc, 0.30)
+			# hazard read: a lighter bevelled cap and two dark bands, so the block reads as
+			# an obstacle instead of a random coloured cube (hitbox unchanged)
+			add_box(n, Vector3(1.24, 0.14, 1.24), Vector3(0, 1.57, 0), bc.lightened(0.35))
+			add_box(n, Vector3(1.56, 0.16, 1.56), Vector3(0, 1.36, 0), Color(0.10, 0.10, 0.12))
+			add_box(n, Vector3(1.56, 0.12, 1.56), Vector3(0, 0.16, 0), Color(0.10, 0.10, 0.12))
 			o["w"] = 0.9
 			o["c"] = bc
 		elif variety == 5:
@@ -8646,34 +8658,67 @@ func decorate_new(ch: Node3D, idx: int, zn: int, z0: float) -> void:
 				add_cyl(ch, 1.1, 0.5, 6.4, Vector3(bcx + float(sd2) * 9.2, by + 3.2, bz), Color(0.20, 0.55, 0.70))
 				glow_box(ch, Vector3(0.5, 5.6, 0.5), Vector3(bcx + float(sd2) * 8.4, by + 3.0, bz), Color(0.55, 1.0, 0.95))
 	elif zn == 9:
-		# jungle canopy overhead, vines hanging to head height, rain curtains, fireflies
+		# canopy overhead: layered rounded crowns, darker green, set further back
 		for i in range(2):
 			var cz := z0 - 8.0 - float(i) * 16.0
 			for sd in [-1.0, 1.0]:
-				var cp := wpos(float(sd) * rng.randf_range(9.0, 16.0), cz, 0.0)
-				var canopy := add_sphere(ch, rng.randf_range(4.5, 6.5), cp + Vector3(0, rng.randf_range(12.0, 16.0), 0), Color(0.10, 0.32, 0.14), Vector3(1.4, 0.55, 1.4))
-				canopy.material_override = mat(Color(0.10, 0.32, 0.14), 0.0)
-				add_cyl(ch, 1.2, 1.0, 9.0, cp + Vector3(0, 5.0, 0), Color(0.22, 0.16, 0.10))
-			# vines hanging into the track corridor
+				var cxo := float(sd) * rng.randf_range(20.0, 28.0)
+				var cy := hgt(cz) + rng.randf_range(15.0, 18.0)
+				for q in range(3):
+					var qr := rng.randf_range(2.6, 4.2)
+					var qp := Vector3(curve(cz) + cxo + rng.randf_range(-3.5, 3.5), cy + rng.randf_range(-1.2, 1.8), cz + rng.randf_range(-3.5, 3.5))
+					var crown := add_sphere(ch, qr, qp, Color(0.10, 0.26, 0.13), Vector3(1.0, 0.82, 1.0))
+					crown.material_override = mat(Color(0.10, 0.26, 0.13), 0.0)
+					crown.visibility_range_end = 150.0
+				add_cyl(ch, 1.1, 0.9, 12.0, Vector3(curve(cz) + cxo, hgt(cz) + 6.0, cz), Color(0.17, 0.12, 0.08))
+			# vines hanging down INTO the corridor: thin stem, flat oval leaves
 			for k in range(2):
-				var vx := rng.randf_range(-6.0, 6.0)
-				var vh := rng.randf_range(7.0, 11.0)
-				var vine := add_box(ch, Vector3(0.28, vh, 0.28), Vector3(curve(cz) + vx, hgt(cz) + 14.0 - vh * 0.5, cz + rng.randf_range(-4.0, 4.0)), Color(0.20, 0.45, 0.20))
-				vine.rotation.z = rng.randf_range(-0.08, 0.08)
-				add_sphere(ch, 0.55, vine.position + Vector3(0, -vh * 0.5, 0), Color(0.35, 0.70, 0.30))
-		# rain curtains falling at the sides
-		for i in range(2):
-			var rz := z0 - 10.0 - float(i) * 20.0
-			var rsd := 1.0 if (i + idx) % 2 == 0 else -1.0
-			var rx := curve(rz) + rsd * rng.randf_range(13.0, 20.0)
-			for k in range(3):
-				var streak := add_box(ch, Vector3(0.5, rng.randf_range(9.0, 16.0), 0.5), Vector3(rx + rng.randf_range(-3.0, 3.0), 8.0, rz + rng.randf_range(-3.0, 3.0)), Color(0.75, 0.90, 0.95), 0.9)
-				streak.rotation.z = 0.10
-		# fireflies drifting low over the water
+				var vx := rng.randf_range(-4.2, 4.2)
+				var vz := cz + rng.randf_range(-5.0, 5.0)
+				var vh := rng.randf_range(8.0, 11.0)
+				var vtop := hgt(vz) + 15.0
+				var stem := add_box(ch, Vector3(0.20, vh, 0.20), Vector3(curve(vz) + vx, vtop - vh * 0.5, vz), Color(0.19, 0.36, 0.17))
+				stem.material_override = mat(Color(0.19, 0.36, 0.17), 0.0)
+				stem.visibility_range_end = 90.0
+				stem.visibility_range_begin = 7.0
+				stem.rotation.z = rng.randf_range(-0.08, 0.08)
+				for m in range(3):
+					var lr := rng.randf_range(0.45, 0.78)
+					var leaf := add_sphere(ch, lr, Vector3(curve(vz) + vx + rng.randf_range(-1.1, 1.1), vtop - vh * (0.10 + 0.10 * float(m)), vz + rng.randf_range(-1.0, 1.0)), Color(0.30, 0.74, 0.28), Vector3(1.0, 0.30, 0.72))
+					leaf.material_override = mat(Color(0.30, 0.74, 0.28), 0.0)
+					leaf.visibility_range_end = 90.0
+					leaf.visibility_range_begin = 7.0
+					leaf.rotation.y = rng.randf_range(0.0, 3.1)
+					leaf.rotation.z = rng.randf_range(-0.35, 0.35)
+		# river: grass banks either side, deeper water beyond, so the water reads as a body
+		for sd in [-1.0, 1.0]:
+			var shore := add_box(ch, Vector3(1.3, 0.10, CHUNK_LEN + 2.0), Vector3(curve(z0 - CHUNK_LEN * 0.5) + float(sd) * 8.6, hgt(z0 - CHUNK_LEN * 0.5) + 0.05, z0 - CHUNK_LEN * 0.5), Color(0.64, 0.68, 0.50))
+			shore.material_override = mat(Color(0.64, 0.68, 0.50), 0.0)
+			var deep := add_box(ch, Vector3(18.0, 0.4, CHUNK_LEN + 2.0), Vector3(curve(z0 - CHUNK_LEN * 0.5) + float(sd) * 30.0, hgt(z0 - CHUNK_LEN * 0.5) - 0.45, z0 - CHUNK_LEN * 0.5), Color(0.03, 0.15, 0.13))
+			deep.material_override = mat(Color(0.03, 0.15, 0.13), 0.0)
+		# rain: long slanted streaks across the corridor
 		for i in range(4):
-			var fz := z0 - rng.randf_range(0.0, 40.0)
-			var fly := add_sphere(ch, 0.28, Vector3(curve(fz) + rng.randf_range(-9.0, 9.0), hgt(fz) + rng.randf_range(1.2, 3.4), fz), Color(0.95, 1.0, 0.55))
-			fly.material_override = mat(Color(0.95, 1.0, 0.55), 3.0)
+			var rz := z0 - rng.randf_range(0.0, CHUNK_LEN)
+			var rx := curve(rz) + rng.randf_range(-11.0, 11.0)
+			var rl := rng.randf_range(7.0, 12.0)
+			var streak := add_box(ch, Vector3(0.16, rl, 0.16), Vector3(rx, hgt(rz) + rng.randf_range(6.0, 12.0), rz), Color(0.82, 0.92, 1.0), 0.0)
+			var sm := mat(Color(0.82, 0.92, 1.0), 0.0)
+			sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			sm.albedo_color = Color(0.82, 0.92, 1.0, 0.42)
+			sm.emission_enabled = true
+			sm.emission = Color(0.75, 0.88, 1.0)
+			sm.emission_energy_multiplier = 0.22
+			streak.material_override = sm
+			streak.rotation.z = 0.26
+			streak.rotation.x = 0.10
+		# fireflies over the water, mixed sizes and heights
+		for i in range(6):
+			var fz := z0 - rng.randf_range(0.0, CHUNK_LEN)
+			var fsd := 1.0 if i % 2 == 0 else -1.0
+			var fly := add_sphere(ch, rng.randf_range(0.30, 0.55), Vector3(curve(fz) + fsd * rng.randf_range(3.0, 9.0), hgt(fz) + rng.randf_range(2.0, 7.0), fz), Color(0.95, 1.0, 0.60))
+			fly.material_override = mat(Color(0.95, 1.0, 0.60), 1.5)
+			fly.visibility_range_end = 70.0
+			fly.visibility_range_begin = 8.0
 			drifters.append({"n": fly, "x": fly.position.x, "ph": rng.randf() * 6.0})
 	elif zn == 6:
 		for i in range(3):
